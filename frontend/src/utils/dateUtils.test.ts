@@ -95,6 +95,36 @@ describe("getDateRange", () => {
     });
   });
 
+  it("no truncates past periods at the day before the anchor", () => {
+    vi.setSystemTime(new Date("2026-03-06T15:00:00Z"));
+    useStore.setState({ serverTimeOffset: 0 });
+
+    // Hoy en Chile: 2026-03-06 (ayer: 2026-03-05). Los periodos ya cerrados
+    // deben entregar su cierre natural, no el dia anterior al ancla.
+    expect(getBusinessDateRangePreset("month", new Date("2026-02-15T15:00:00Z"))).toEqual({
+      startDate: "2026-02-01",
+      endDate: "2026-02-28",
+    });
+    expect(getBusinessDateRangePreset("quarter", new Date("2025-08-25T15:00:00Z"))).toEqual({
+      startDate: "2025-07-01",
+      endDate: "2025-09-30",
+    });
+    expect(getBusinessDateRangePreset("year", new Date("2025-11-25T15:00:00Z"))).toEqual({
+      startDate: "2025-01-01",
+      endDate: "2025-12-31",
+    });
+  });
+
+  it("does not invert the range on the first day of the current period", () => {
+    vi.setSystemTime(new Date("2026-03-01T15:00:00Z"));
+    useStore.setState({ serverTimeOffset: 0 });
+
+    expect(getBusinessDateRangePreset("month")).toEqual({
+      startDate: "2026-03-01",
+      endDate: "2026-03-01",
+    });
+  });
+
   it("parses business date-time in Chile timezone without ad hoc concatenation consumers", () => {
     expect(parseBusinessDateTimeCL("2026-03-06", "08:30:00").toISOString()).toBe(
       "2026-03-06T11:30:00.000Z",
