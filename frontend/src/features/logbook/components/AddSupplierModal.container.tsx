@@ -22,6 +22,8 @@ export interface AddSupplierModalContainerProps {
   initialData?: SupplierEntry | null;
   /** Se esta editando un registro. */
   isEditing: boolean;
+  /** Solicita la eliminación del registro en edición (abre la confirmación). */
+  onRequestDelete?: () => void;
 }
 
 const AddSupplierModalContainer: React.FC<AddSupplierModalContainerProps> = ({
@@ -30,6 +32,7 @@ const AddSupplierModalContainer: React.FC<AddSupplierModalContainerProps> = ({
   onSave,
   initialData,
   isEditing,
+  onRequestDelete,
 }) => {
   const controller = useSupplierFormController({
     isOpen,
@@ -42,6 +45,7 @@ const AddSupplierModalContainer: React.FC<AddSupplierModalContainerProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       isEditing={isEditing}
+      onRequestDelete={onRequestDelete}
       values={controller.values}
       getError={controller.getError}
       handleEntryTypeChange={controller.handleEntryTypeChange}

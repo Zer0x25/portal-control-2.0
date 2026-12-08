@@ -1,7 +1,7 @@
 import React from "react";
 import Button from "../../../components/ui/Button";
 import Input from "../../../components/ui/Input";
-import { ClockIcon, UsersIcon } from "../../../components/ui/icons/index";
+import { ClockIcon, UsersIcon, DeleteIcon } from "../../../components/ui/icons/index";
 import TimePickerDialog from "../../../components/ui/TimePickerDialog";
 import CinematicModal from "../../../components/ui/CinematicModal";
 import type { SupplierEntry } from "../../../types/index";
@@ -25,6 +25,8 @@ export interface AddSupplierModalViewProps {
   openTimePicker: () => void;
   closeTimePicker: () => void;
   isSubmitting: boolean;
+  /** Abre la confirmación de eliminación (solo en edición). */
+  onRequestDelete?: () => void;
   formProps: {
     id: string;
     noValidate: true;
@@ -60,6 +62,7 @@ const AddSupplierModalView: React.FC<AddSupplierModalViewProps> = ({
   openTimePicker,
   closeTimePicker,
   isSubmitting,
+  onRequestDelete,
   formProps,
 }) => {
   const reasonError = getError("reason");
@@ -296,18 +299,33 @@ const AddSupplierModalView: React.FC<AddSupplierModalViewProps> = ({
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 pt-1">
-          <Button type="button" onClick={onClose} variant="secondary" className="h-10 px-4">
-            Cancelar
-          </Button>
-          <Button
-            id={`${formProps.id}-submit`}
-            type="submit"
-            disabled={isSubmitting}
-            className="h-10 px-5"
-          >
-            {isEditing ? "Actualizar registro" : "Guardar registro"}
-          </Button>
+        <div className="flex items-center justify-between gap-2 pt-1">
+          {isEditing && onRequestDelete && (
+            <Button
+              type="button"
+              onClick={onRequestDelete}
+              variant="ghost"
+              aria-label="Eliminar registro"
+              title="Eliminar registro"
+              className="h-10 w-10 shrink-0 px-0! text-token-status-error-text hover:bg-token-status-error/10 hover:text-token-status-error-text"
+            >
+              <DeleteIcon className="w-4 h-4" />
+            </Button>
+          )}
+          {(!isEditing || !onRequestDelete) && <div aria-hidden="true" className="shrink-0" />}
+          <div className="flex justify-end gap-2">
+            <Button type="button" onClick={onClose} variant="secondary" className="h-10 px-4">
+              Cancelar
+            </Button>
+            <Button
+              id={`${formProps.id}-submit`}
+              type="submit"
+              disabled={isSubmitting}
+              className="h-10 px-5"
+            >
+              {isEditing ? "Actualizar registro" : "Guardar registro"}
+            </Button>
+          </div>
         </div>
       </form>
 

@@ -507,16 +507,20 @@ for (const role of ["Super_Administrador", "Administrador", "Reloj_Control"] as 
           await expect(noveltyDialog).toBeHidden();
           await expect(addNoveltyBtn).toBeFocused();
 
-          const editNoveltyBtn = page.getByRole("button", {
+          const editNoveltyRow = page.getByRole("button", {
             name: /Editar novedad: Revisión de tablero eléctrico/i,
           });
-          await tabTo(page, editNoveltyBtn, 10);
+          await tabTo(page, editNoveltyRow, 10);
           await page.keyboard.press("Enter");
           const editNoveltyDialog = page.getByRole("dialog", { name: /Editar novedad/i });
           await expect(editNoveltyDialog).toBeVisible();
+          // El borrado vive dentro del modal, alineado a la izquierda (solo icono).
+          await expect(
+            editNoveltyDialog.getByRole("button", { name: "Eliminar novedad" }),
+          ).toBeVisible();
           await page.keyboard.press("Escape");
           await expect(editNoveltyDialog).toBeHidden();
-          await expect(editNoveltyBtn).toBeFocused();
+          await expect(editNoveltyRow).toBeFocused();
 
           const addSupplierBtn = page.getByRole("button", { name: "Ingresar Proveedor" });
           await tabTo(page, addSupplierBtn, 10);
@@ -531,16 +535,19 @@ for (const role of ["Super_Administrador", "Administrador", "Reloj_Control"] as 
           await expect(page.getByRole("list", { name: "Novedades del turno" })).toBeVisible();
           await expect(page.getByRole("list", { name: "Ingresos de proveedores" })).toBeVisible();
 
-          const editNoveltyBtn = page.getByRole("button", {
+          const editNoveltyRow = page.getByRole("button", {
             name: /Editar novedad: Revisión de tablero eléctrico/i,
           });
-          await tabTo(page, editNoveltyBtn, 10);
+          await tabTo(page, editNoveltyRow, 10);
           await page.keyboard.press("Enter");
           const editNoveltyDialog = page.getByRole("dialog", { name: /Editar novedad/i });
           await expect(editNoveltyDialog).toBeVisible();
+          await expect(
+            editNoveltyDialog.getByRole("button", { name: "Eliminar novedad" }),
+          ).toBeVisible();
           await page.keyboard.press("Escape");
           await expect(editNoveltyDialog).toBeHidden();
-          await expect(editNoveltyBtn).toBeFocused();
+          await expect(editNoveltyRow).toBeFocused();
 
           const fabToggle = page.getByRole("button", { name: "Abrir acciones" });
           await tabTo(page, fabToggle, 20);

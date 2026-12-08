@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import LogEntriesCard from "../../../features/logbook/components/LogEntriesCard";
 import SupplierEntriesCard from "../../../features/logbook/components/SupplierEntriesCard";
@@ -92,10 +93,10 @@ describe.each(layouts)("Logbook action names in $name", ({ isMobile }) => {
       screen.getByRole("button", { name: "Editar novedad: Revisar filtro de aceite (09:30)" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", {
+      screen.queryByRole("button", {
         name: "Eliminar novedad: Revisar filtro de aceite (09:30)",
       }),
-    ).toBeInTheDocument();
+    ).not.toBeInTheDocument();
     if (isMobile) {
       expect(
         within(screen.getByRole("list", { name: "Novedades del turno" })).getAllByRole("listitem"),
@@ -120,10 +121,10 @@ describe.each(layouts)("Logbook action names in $name", ({ isMobile }) => {
       }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", {
+      screen.queryByRole("button", {
         name: "Eliminar proveedor: Acme (patente AB1234, 10:15)",
       }),
-    ).toBeInTheDocument();
+    ).not.toBeInTheDocument();
     if (isMobile) {
       expect(
         within(screen.getByRole("list", { name: "Ingresos de proveedores" })).getAllByRole(
@@ -131,5 +132,26 @@ describe.each(layouts)("Logbook action names in $name", ({ isMobile }) => {
         ),
       ).toHaveLength(1);
     }
+  });
+
+  it("opens the novelty editor from the row instead of the actions column", async () => {
+    setMobileLayout(isMobile);
+    const setShowLogEntryModal = vi.fn();
+    render(
+      <LogEntriesCard
+        activeShift={activeShift}
+        onUpdateShift={vi.fn().mockResolvedValue(undefined)}
+        showLogEntryModal={false}
+        setShowLogEntryModal={setShowLogEntryModal}
+      />,
+    );
+
+    const editTrigger = screen.getByRole("button", {
+      name: "Editar novedad: Revisar filtro de aceite (09:30)",
+    });
+    // Accesible por teclado: Enter abre el editor manteniendo el doble clic.
+    editTrigger.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(setShowLogEntryModal).toHaveBeenCalledWith(true);
   });
 });

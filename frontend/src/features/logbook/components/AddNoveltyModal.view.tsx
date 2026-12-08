@@ -1,6 +1,6 @@
 import React from "react";
 import Button from "../../../components/ui/Button";
-import { BookOpenIcon, ClockIcon } from "../../../components/ui/icons/index";
+import { BookOpenIcon, ClockIcon, DeleteIcon } from "../../../components/ui/icons/index";
 import TimePickerDialog from "../../../components/ui/TimePickerDialog";
 import CinematicModal from "../../../components/ui/CinematicModal";
 import type { LocalNoveltyFormValues } from "../../../schemas/forms/note";
@@ -17,6 +17,8 @@ export interface AddNoveltyModalViewProps {
   openTimePicker: () => void;
   closeTimePicker: () => void;
   isSubmitting: boolean;
+  /** Abre la confirmación de eliminación (solo en edición). */
+  onRequestDelete?: () => void;
   formProps: {
     id: string;
     noValidate: true;
@@ -37,6 +39,7 @@ const AddNoveltyModalView: React.FC<AddNoveltyModalViewProps> = ({
   openTimePicker,
   closeTimePicker,
   isSubmitting,
+  onRequestDelete,
   formProps,
 }) => {
   const annotationError = getError("annotation");
@@ -108,13 +111,28 @@ const AddNoveltyModalView: React.FC<AddNoveltyModalViewProps> = ({
           )}
         </div>
 
-        <div className="flex justify-end gap-2 pt-1">
-          <Button type="button" onClick={onClose} variant="secondary" className="h-10 px-4">
-            Cancelar
-          </Button>
-          <Button type="submit" variant="primary" disabled={isSubmitting} className="h-10 px-5">
-            {isEditing ? "Actualizar registro" : "Guardar registro"}
-          </Button>
+        <div className="flex items-center justify-between gap-2 pt-1">
+          {isEditing && onRequestDelete && (
+            <Button
+              type="button"
+              onClick={onRequestDelete}
+              variant="ghost"
+              aria-label="Eliminar novedad"
+              title="Eliminar novedad"
+              className="h-10 w-10 shrink-0 px-0! text-token-status-error-text hover:bg-token-status-error/10 hover:text-token-status-error-text"
+            >
+              <DeleteIcon className="w-4 h-4" />
+            </Button>
+          )}
+          {(!isEditing || !onRequestDelete) && <div aria-hidden="true" className="shrink-0" />}
+          <div className="flex justify-end gap-2">
+            <Button type="button" onClick={onClose} variant="secondary" className="h-10 px-4">
+              Cancelar
+            </Button>
+            <Button type="submit" variant="primary" disabled={isSubmitting} className="h-10 px-5">
+              {isEditing ? "Actualizar registro" : "Guardar registro"}
+            </Button>
+          </div>
         </div>
       </form>
 
