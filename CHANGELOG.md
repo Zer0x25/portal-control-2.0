@@ -1,5 +1,18 @@
 # Changelog
 
+## [8.45.1](https://github.com/Zer0x25/portal-control-2.0/compare/v8.45.0...v8.45.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **logbook:** show visit/provider and arrival mode in shift report print and exports ([d7a71f6](https://github.com/Zer0x25/portal-control-2.0/commit/d7a71f69d0513ac3bc9460bb46f807533cef3daa))
+* **supervisor-dashboard:** cap period presets at yesterday relative to today, not the anchor ([8e95e67](https://github.com/Zer0x25/portal-control-2.0/commit/8e95e67a0af4ce2d5b07a778d341194986087e99))
+* **supervisor-dashboard:** clamp previous-month navigation in KPI filter panel ([06d8d3a](https://github.com/Zer0x25/portal-control-2.0/commit/06d8d3a5f9a127fe9152ddae7c881ed9d6af4f77))
+* **supervisor-dashboard:** correct period preset ranges, logbook print fields and nested picker stacking ([accd56b](https://github.com/Zer0x25/portal-control-2.0/commit/accd56b064b09dd5e350da041310779b8aca62a6))
+* **ui:** render nested time and date pickers above parent modal ([f169ddb](https://github.com/Zer0x25/portal-control-2.0/commit/f169ddb660d4f5b88034b8ba0472fa7f0b8777f3))
+* **visual:** refresh stale e2e baselines and settle transient loading strips ([a5b1b90](https://github.com/Zer0x25/portal-control-2.0/commit/a5b1b9030549cc9781ec21ff9a0b789c788a4bbd))
+* **visual:** refresh stale e2e baselines and settle transient loading strips ([27fd438](https://github.com/Zer0x25/portal-control-2.0/commit/27fd438fcc91b2c930499d210aa1331d1c218d85))
+
 ## [8.45.0](https://github.com/Zer0x25/portal-control-2.0/compare/v8.44.0...v8.45.0) (2026-11-28)
 
 
