@@ -244,6 +244,16 @@ describe("DatePickerDialog (spec 031 AC7)", () => {
     trigger.focus();
     fireEvent.click(trigger);
     const calendar = screen.getByRole("dialog", { name: /seleccionar fecha/i });
+    const parent = screen.getByRole("dialog", { name: "Historial" });
+    // Apilado visual: el picker comparte la capa del padre (z-50) y su portal
+    // va despues en el DOM, por lo que pinta encima y no detras del modal.
+    expect(calendar.parentElement?.className).toContain("z-50");
+    expect(calendar.parentElement?.className).not.toContain("z-40");
+    expect(parent.parentElement?.className).toContain("z-50");
+    const bodyChildren = Array.from(document.body.children);
+    expect(bodyChildren.indexOf(calendar.parentElement!)).toBeGreaterThan(
+      bodyChildren.indexOf(parent.parentElement!),
+    );
     expect(calendar).toHaveFocus();
     expect(trigger.closest("[inert]")).not.toBeNull();
     fireEvent.keyDown(window, { key: "Escape" });

@@ -9,6 +9,8 @@ interface LogEntry {
 }
 
 interface SupplierEntry {
+  entryType?: "visit" | "provider";
+  arrivalMode?: "pedestrian" | "vehicle";
   time: string;
   company: string;
   driverName?: string;
@@ -196,6 +198,18 @@ export const exportToPDF = (
   return openHtmlPrintTab(fullHtml);
 };
 
+const getSupplierEntryTypeLabel = (entry: SupplierEntry): string | null => {
+  if (entry.entryType === "visit") return "Visita";
+  if (entry.entryType === "provider") return "Proveedor";
+  return null;
+};
+
+const getSupplierArrivalModeLabel = (entry: SupplierEntry): string | null => {
+  if (entry.arrivalMode === "pedestrian") return "A pie";
+  if (entry.arrivalMode === "vehicle") return "Automóvil";
+  return null;
+};
+
 export const exportShiftReportToPDF = (report: ShiftReport, responsibleName: string) => {
   const entries =
     typeof report.logEntries === "string" ? JSON.parse(report.logEntries) : report.logEntries;
@@ -219,27 +233,33 @@ export const exportShiftReportToPDF = (report: ShiftReport, responsibleName: str
   const suppliersContent =
     suppliers && suppliers.length > 0
       ? `
-      <h2>Ingresos de Proveedores</h2>
+      <h2>Ingresos de Proveedores y Visitas</h2>
       ${(suppliers as SupplierEntry[])
-        .map(
-          (s) => `
+        .map((s) => {
+          const badges = [getSupplierEntryTypeLabel(s), getSupplierArrivalModeLabel(s)]
+            .filter((label): label is string => label !== null)
+            .map((label) => `<span class="supplier-badge">${label}</span>`)
+            .join("");
+          const plate = s.licensePlate?.trim();
+          return `
         <div class="supplier-entry">
           <div class="supplier-header">
             <span class="supplier-name">${escapeHtml(s.company)}</span>
             <span class="time-stamp">${s.time}</span>
           </div>
+          ${badges ? `<div class="supplier-badges">${badges}</div>` : ""}
           <div class="supplier-reason">
             <strong>Conductor:</strong> ${escapeHtml(s.driverName || "N/A")} | <strong>Motivo:</strong> ${escapeHtml(s.reason)}
           </div>
           <div style="margin-top: 8px; display: flex; gap: 12px; align-items: center;">
-            <span class="supplier-plate">Patente: ${escapeHtml(s.licensePlate)}</span>
+            ${plate ? `<span class="supplier-plate">Patente: ${escapeHtml(plate)}</span>` : ""}
             <span style="font-size: 10px; font-weight: 700; color: #6366f1; text-transform: uppercase; letter-spacing: 0.05em;">
               Pax: ${s.paxCount || 1}
             </span>
           </div>
         </div>
-      `,
-        )
+      `;
+        })
         .join("")}
     `
       : "";
@@ -323,6 +343,8 @@ export const exportShiftReportToPDF = (report: ShiftReport, responsibleName: str
             .supplier-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
             .supplier-name { font-weight: 800; text-transform: uppercase; font-size: 12px; color: #0f172a; }
             .supplier-plate { font-size: 10px; font-weight: 700; background: #f1f5f9; padding: 4px 8px; border-radius: 2px; color: #475569; }
+            .supplier-badges { display: flex; gap: 6px; margin-bottom: 8px; }
+            .supplier-badge { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; padding: 2px 8px; border-radius: 9999px; background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
             .supplier-reason { font-size: 12px; color: #64748b; font-weight: 500; }
             .report-footer { text-align: center; font-size: 9px; color: #94a3b8; margin-top: 60px; padding-top: 20px; border-top: 2px solid #f1f5f9; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; }
             .status-badge { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 9999px; font-size: 9px; font-weight: 800; text-transform: uppercase; background: #dcfce7; color: #166534; }

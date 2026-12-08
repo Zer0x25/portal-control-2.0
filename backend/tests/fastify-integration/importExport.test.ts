@@ -268,6 +268,35 @@ describe("Spec021 import/export on Fastify", () => {
       JSON.stringify([{ detail: "Recovered", timestamp: "10" }, null]),
       JSON.stringify([{ company: "Legacy" }, null]),
     ],
+    [
+      "[]",
+      JSON.stringify([
+        {
+          id: "visit-pedestrian",
+          entryType: "visit",
+          arrivalMode: "pedestrian",
+          company: "Guest",
+          licensePlate: "",
+          driverName: "Ana",
+          paxCount: 1,
+          reason: "Reunión",
+          time: "09:15",
+          timestamp: 1,
+        },
+        {
+          id: "provider-vehicle",
+          entryType: "provider",
+          arrivalMode: "vehicle",
+          company: "ACME",
+          licensePlate: "AA-BB-11",
+          driverName: "Bruno",
+          paxCount: 2,
+          reason: "Entrega",
+          time: "10:00",
+          timestamp: 2,
+        },
+      ]),
+    ],
   ])(
     "generates shift PDF from normalized legacy entries (%s), returns 404 when missing/deleted, and sanitizes Content-Disposition",
     async (logEntries, supplierEntries) => {

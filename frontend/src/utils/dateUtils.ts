@@ -168,13 +168,16 @@ export const getBusinessDateRangePreset = (
   }
 
   const startDate = `${year}-${padTwo(startMonth)}-01`;
-  const endDate = `${year}-${padTwo(endMonth)}-${padTwo(getMonthLength(year, endMonth))}`;
-  const yesterday = addBusinessDaysCL(toBusinessDateChile(anchorDate), -1);
+  const periodEnd = `${year}-${padTwo(endMonth)}-${padTwo(getMonthLength(year, endMonth))}`;
+  // El tope es ayer respecto de HOY, no del ancla: acotar por el ancla
+  // truncaba los periodos ya cerrados (un mes anterior terminaba el dia
+  // previo al ancla) y el dia 1 del periodo en curso invertia el rango.
+  // El clamp al inicio garantiza endDate >= startDate en ese borde.
+  const yesterday = addBusinessDaysCL(toBusinessDateChile(), -1);
+  const cappedEnd = compareBusinessDate(periodEnd, yesterday) === 1 ? yesterday : periodEnd;
+  const endDate = compareBusinessDate(cappedEnd, startDate) === -1 ? startDate : cappedEnd;
 
-  return {
-    startDate,
-    endDate: compareBusinessDate(endDate, yesterday) === 1 ? yesterday : endDate,
-  };
+  return { startDate, endDate };
 };
 
 export const formatBusinessDate = (

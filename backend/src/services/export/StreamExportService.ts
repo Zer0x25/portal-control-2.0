@@ -611,13 +611,19 @@ export class StreamExportService {
 
       // Add Supplier Entries
       for (const se of supplierEntries) {
+        const arrivalLabel =
+          se.arrivalMode === "pedestrian"
+            ? "A pie"
+            : se.arrivalMode === "vehicle"
+              ? "Automóvil"
+              : null;
         worksheet
           .addRow({
             time: se.time,
-            type: "PROVEEDOR",
+            type: se.entryType === "visit" ? "VISITA" : "PROVEEDOR",
             detail: se.company,
-            responsible: se.licensePlate,
-            additional: `Cond: ${se.driverName}, Pax: ${se.paxCount}, Motivo: ${se.reason}`,
+            responsible: se.licensePlate?.trim() ? se.licensePlate : (arrivalLabel ?? ""),
+            additional: `${arrivalLabel ? `Llegada: ${arrivalLabel}, ` : ""}Cond: ${se.driverName}, Pax: ${se.paxCount}, Motivo: ${se.reason}`,
           })
           .commit();
       }

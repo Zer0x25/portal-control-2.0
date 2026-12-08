@@ -1,5 +1,5 @@
 import React, { useState, useEffect, FC } from "react";
-import { addMonths } from "date-fns";
+import { addMonths, subMonths } from "date-fns";
 import { useEmployees } from "../../../hooks/useEmployees";
 import { useBusinessNow } from "../../../hooks/useBusinessNow";
 import { usePeriodNavigator } from "../../../hooks/usePeriodNavigator";
@@ -116,10 +116,10 @@ const KpiFilterPanel: FC<KpiFilterPanelProps> = ({ onFiltersChange, isLoading })
     periodNavigator.setCurrentDate(newDate);
   };
 
+  // subMonths clampa el dia al ultimo del mes destino; restar el mes a mano
+  // con setUTCMonth desborda con dias 29-31 (31 mar -> 3 mar: no retrocede).
   const handlePrevMonth = () => {
-    const newDate = new Date(periodNavigator.currentDate);
-    newDate.setUTCMonth(newDate.getUTCMonth() - 1);
-    handleMonthChange(newDate);
+    handleMonthChange(subMonths(periodNavigator.currentDate, 1));
   };
 
   const handleNextMonth = () => {
