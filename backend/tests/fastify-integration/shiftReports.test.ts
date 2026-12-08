@@ -443,6 +443,53 @@ describe("Spec 017 shift reports on Fastify", () => {
     expect(missing.body).toEqual({ message: "Reporte no encontrado" });
     expect(missing.headers["content-type"]).toContain("application/json");
   });
+  it("exports entry type and arrival mode in the XLSX bitacora", async () => {
+    expect(
+      (
+        await http(
+          "POST",
+          "/api/shift-reports",
+          body({
+            supplierEntries: [
+              supplier({
+                id: "visit-pedestrian",
+                entryType: "visit",
+                arrivalMode: "pedestrian",
+                licensePlate: "",
+                company: "Guest",
+                timestamp: 20,
+              }),
+              supplier({
+                id: "provider-vehicle",
+                entryType: "provider",
+                arrivalMode: "vehicle",
+                licensePlate: "AA-BB-11",
+                timestamp: 30,
+              }),
+            ],
+          }),
+        )
+      ).status,
+    ).toBe(200);
+    const response = await http(
+      "GET",
+      "/api/shift-reports/export/shift-report",
+      undefined,
+      token,
+      true,
+    );
+    expect(response.status).toBe(200);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(response.bytes as any);
+    const worksheet = workbook.getWorksheet("Bitácora")!;
+    expect(worksheet.getCell("B3").value).toBe("VISITA");
+    expect(worksheet.getCell("C3").value).toBe("Guest");
+    expect(worksheet.getCell("D3").value).toBe("A pie");
+    expect(worksheet.getCell("E3").value).toContain("Llegada: A pie");
+    expect(worksheet.getCell("B4").value).toBe("PROVEEDOR");
+    expect(worksheet.getCell("D4").value).toBe("AA-BB-11");
+    expect(worksheet.getCell("E4").value).toContain("Llegada: Automóvil");
+  });
   it.each([
     ["not-json", "not-json", undefined],
     ["null", "{}", undefined],

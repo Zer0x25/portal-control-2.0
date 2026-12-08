@@ -26,6 +26,8 @@ interface LogEntry {
 }
 
 interface SupplierEntry {
+  entryType?: "visit" | "provider";
+  arrivalMode?: "pedestrian" | "vehicle";
   time: string;
   company: string;
   driverName: string;
@@ -1279,15 +1281,18 @@ export class ExportService {
       if (isSupplier) {
         const s = content as SupplierEntry;
         doc.fillColor("#111827").font("Helvetica-Bold").fontSize(10).text(s.company, contentX, y);
+        const meta: string[] = [];
+        if (s.entryType) meta.push(`Tipo: ${s.entryType === "visit" ? "Visita" : "Proveedor"}`);
+        if (s.arrivalMode)
+          meta.push(`Llegada: ${s.arrivalMode === "pedestrian" ? "A pie" : "Automóvil"}`);
+        meta.push(`Cond: ${s.driverName}`);
+        if (s.licensePlate?.trim()) meta.push(`Pat: ${s.licensePlate}`);
+        meta.push(`Pax: ${s.paxCount}`);
         doc
           .fillColor("#4B5563")
           .font("Helvetica")
           .fontSize(8)
-          .text(
-            `Cond: ${s.driverName} | Pat: ${s.licensePlate} | Pax: ${s.paxCount}`,
-            contentX,
-            doc.y + 1,
-          );
+          .text(meta.join(" | "), contentX, doc.y + 1);
         doc
           .fillColor("#6B7280")
           .font("Helvetica-Oblique")
@@ -1330,11 +1335,11 @@ export class ExportService {
       .fillColor("#10B981")
       .fontSize(12)
       .font("Helvetica-Bold")
-      .text(`INGRESOS DE PROVEEDORES`, startX);
+      .text(`INGRESOS DE PROVEEDORES Y VISITAS`, startX);
     doc
       .strokeColor("#10B981")
       .moveTo(startX, doc.y + 2)
-      .lineTo(startX + 180, doc.y + 2)
+      .lineTo(startX + 260, doc.y + 2)
       .lineWidth(1.5)
       .stroke();
     doc.moveDown(1.5);
@@ -1345,7 +1350,7 @@ export class ExportService {
         .fillColor("#9CA3AF")
         .fontSize(9)
         .font("Helvetica-Oblique")
-        .text("Sin ingresos de proveedores.", startX + 60);
+        .text("Sin ingresos de proveedores ni visitas.", startX + 60);
 
     const pageRange = doc.bufferedPageRange();
     for (let i = 0; i < pageRange.count; i++) {
