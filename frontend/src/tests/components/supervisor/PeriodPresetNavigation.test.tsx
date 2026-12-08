@@ -90,6 +90,37 @@ describe("navegación de presets de periodo", () => {
     );
   });
 
+  it("KpiFilterPanel emite rangos completos de preset al calcular", async () => {
+    const user = userEvent.setup();
+    const onFiltersChange = vi.fn();
+    render(<KpiFilterPanel onFiltersChange={onFiltersChange} />);
+
+    // Mensual en curso: Nov 1 al 24 (tope: ayer respecto de hoy, 25).
+    await user.click(screen.getByRole("button", { name: /calcular métricas/i }));
+    expect(onFiltersChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        startDate: "2026-11-01",
+        endDate: "2026-11-24",
+        employees: [],
+      }),
+    );
+
+    // Mes anterior ya cerrado: octubre completo, sin truncar al ancla.
+    await user.click(screen.getByRole("button", { name: "Mes anterior" }));
+    await user.click(screen.getByRole("button", { name: /calcular métricas/i }));
+    expect(onFiltersChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ startDate: "2026-10-01", endDate: "2026-10-31" }),
+    );
+
+    // Trimestre anterior ya cerrado: Jul–Sep completo.
+    await user.click(screen.getByRole("button", { name: "Trimestral" }));
+    await user.click(screen.getByTitle("Anterior"));
+    await user.click(screen.getByRole("button", { name: /calcular métricas/i }));
+    expect(onFiltersChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ startDate: "2026-07-01", endDate: "2026-09-30" }),
+    );
+  });
+
   it("KpiFilterPanel desplaza el rango personalizado manteniendo su duración", async () => {
     const user = userEvent.setup();
     render(<KpiFilterPanel onFiltersChange={vi.fn()} />);
