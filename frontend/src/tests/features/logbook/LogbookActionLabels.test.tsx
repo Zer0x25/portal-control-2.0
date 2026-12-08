@@ -121,10 +121,10 @@ describe.each(layouts)("Logbook action names in $name", ({ isMobile }) => {
       }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", {
+      screen.queryByRole("button", {
         name: "Eliminar proveedor: Acme (patente AB1234, 10:15)",
       }),
-    ).toBeInTheDocument();
+    ).not.toBeInTheDocument();
     if (isMobile) {
       expect(
         within(screen.getByRole("list", { name: "Ingresos de proveedores" })).getAllByRole(

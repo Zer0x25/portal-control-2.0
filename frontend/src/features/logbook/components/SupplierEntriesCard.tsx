@@ -6,7 +6,7 @@ import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
 import Badge from "../../../components/ui/Badge";
 import ConfirmationModal from "../../../components/ui/ConfirmationModal";
-import { PlusCircleIcon, EditIcon, DeleteIcon } from "../../../components/ui/icons/index";
+import { PlusCircleIcon, EditIcon } from "../../../components/ui/icons/index";
 import { idFactory } from "../../../utils/idFactory";
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
 import AddSupplierModal from "./AddSupplierModal.container";
@@ -22,7 +22,7 @@ const getEntryTypeLabel = (entry: SupplierEntry) => {
   return null;
 };
 
-const getSupplierActionLabel = (action: "Editar" | "Eliminar", entry: SupplierEntry) => {
+const getSupplierActionLabel = (action: "Editar", entry: SupplierEntry) => {
   const arrivalDetail = entry.licensePlate?.trim()
     ? `patente ${entry.licensePlate}`
     : entry.arrivalMode === "pedestrian"
@@ -120,6 +120,27 @@ const SupplierEntriesCard: React.FC<SupplierEntriesCardProps> = ({
     setShowSupplierEntryModal(true);
   };
 
+  /** Enter/Space sobre la fila abren el editor: doble clic sin depender del mouse. */
+  const handleSupplierRowKeyDown = (
+    event: React.KeyboardEvent<HTMLElement>,
+    entry: SupplierEntry,
+  ) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openEditSupplierEntryModal(entry);
+    }
+  };
+
+  /** El modal de edicion abre la confirmacion de borrado sobre el registro en curso. */
+  const handleRequestDeleteFromModal = () => {
+    if (!editingSupplierEntry) return;
+    setItemToDelete({
+      id: editingSupplierEntry.id,
+      type: "supplier",
+      name: editingSupplierEntry.company,
+    });
+  };
+
   const handleConfirmDelete = async () => {
     if (!itemToDelete) return;
     const updatedShift: ShiftReport = {
@@ -132,6 +153,8 @@ const SupplierEntriesCard: React.FC<SupplierEntriesCardProps> = ({
       await onUpdateShift(updatedShift);
       addToast("Registro de proveedor eliminado.", "success");
       setItemToDelete(null);
+      setShowSupplierEntryModal(false);
+      setEditingSupplierEntry(null);
     } catch {
       // Error toast already shown by onUpdateShift
     }
@@ -145,85 +168,71 @@ const SupplierEntriesCard: React.FC<SupplierEntriesCardProps> = ({
             <li
               key={se.id}
               style={{ animationDelay: `${Math.min(index, 10) * 50}ms` }}
-              data-list-group="activity-feed"
-              className="relative p-5 rounded-sm bg-token-surface-card border border-token-border-technical group shadow-sm animate-in fade-in slide-in-from-bottom-2"
+              className="relative"
             >
-              <div className="flex justify-between items-start mb-4">
-                <div className="flex flex-col">
-                  <h3 className="text-[15px] font-bold text-token-text-primary tracking-tight uppercase">
-                    {se.company}
-                  </h3>
-                  <div className="flex items-center gap-2 mt-1.5">
-                    {getEntryTypeLabel(se) && (
+              <div
+                role="button"
+                tabIndex={0}
+                onDoubleClick={() => openEditSupplierEntryModal(se)}
+                onKeyDown={(event) => handleSupplierRowKeyDown(event, se)}
+                title={getSupplierActionLabel("Editar", se)}
+                aria-label={getSupplierActionLabel("Editar", se)}
+                className="relative p-5 rounded-sm bg-token-surface-card border border-token-border-technical group shadow-sm cursor-pointer transition-colors hover:bg-token-surface-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-token-accent-brand animate-in fade-in slide-in-from-bottom-2"
+              >
+                <div className="flex justify-between items-start mb-4">
+                  <div className="flex flex-col">
+                    <h3 className="text-[15px] font-bold text-token-text-primary tracking-tight uppercase">
+                      {se.company}
+                    </h3>
+                    <div className="flex items-center gap-2 mt-1.5">
+                      {getEntryTypeLabel(se) && (
+                        <Badge
+                          variant="neutral"
+                          size="sm"
+                          className="bg-token-surface-stripe text-token-text-secondary border-token-border-subtle"
+                        >
+                          {getEntryTypeLabel(se)}
+                        </Badge>
+                      )}
                       <Badge
-                        variant="neutral"
+                        variant="success"
                         size="sm"
-                        className="bg-token-surface-stripe text-token-text-secondary border-token-border-subtle"
+                        fontMono
+                        className="bg-token-status-success/10 text-token-status-success-text border-token-status-success/20"
                       >
-                        {getEntryTypeLabel(se)}
+                        {getArrivalBadgeText(se)}
                       </Badge>
-                    )}
-                    <Badge
-                      variant="success"
-                      size="sm"
-                      fontMono
-                      className="bg-token-status-success/10 text-token-status-success-text border-token-status-success/20"
-                    >
-                      {getArrivalBadgeText(se)}
-                    </Badge>
-                    <span className="typo-list-value text-token-text-tertiary">{se.time}</span>
+                      <span className="typo-list-value text-token-text-tertiary">{se.time}</span>
+                    </div>
                   </div>
+                  <EditIcon className="w-3.5 h-3.5 text-token-text-tertiary opacity-60" />
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={() => openEditSupplierEntryModal(se)}
-                    className="p-2 rounded-sm text-token-text-tertiary hover:text-token-status-success-text hover:bg-token-status-success/10 transition-colors"
-                    aria-label={getSupplierActionLabel("Editar", se)}
-                    title={getSupplierActionLabel("Editar", se)}
-                  >
-                    <EditIcon className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    onClick={() =>
-                      setItemToDelete({
-                        id: se.id,
-                        type: "supplier",
-                        name: se.company,
-                      })
-                    }
-                    className="p-2 rounded-sm text-token-text-tertiary hover:text-token-status-error-text hover:bg-token-status-error/10 transition-colors"
-                    aria-label={getSupplierActionLabel("Eliminar", se)}
-                    title={getSupplierActionLabel("Eliminar", se)}
-                  >
-                    <DeleteIcon className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
 
-              <div className="bg-token-surface-stripe rounded-sm p-4 space-y-4 border border-token-border-subtle">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="flex flex-col gap-1">
-                    <span className="typo-list-secondary text-token-text-tertiary uppercase">
-                      Conductor
-                    </span>
-                    <span className="typo-list-primary text-token-text-primary truncate">
-                      {se.driverName}
-                    </span>
+                <div className="bg-token-surface-stripe rounded-sm p-4 space-y-4 border border-token-border-subtle">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="flex flex-col gap-1">
+                      <span className="typo-list-secondary text-token-text-tertiary uppercase">
+                        Conductor
+                      </span>
+                      <span className="typo-list-primary text-token-text-primary truncate">
+                        {se.driverName}
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-1 text-right">
+                      <span className="typo-list-secondary text-token-text-tertiary uppercase">
+                        Operadores
+                      </span>
+                      <span className="typo-list-primary text-token-text-primary">
+                        {se.paxCount > 0 ? `+${se.paxCount} PAX` : "Individual"}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex flex-col gap-1 text-right">
-                    <span className="typo-list-secondary text-token-text-tertiary uppercase">
-                      Operadores
+                  <div className="pt-3 border-t border-token-border-subtle">
+                    <span className="typo-list-secondary text-token-text-tertiary uppercase block mb-1.5">
+                      Motivo de Ingreso
                     </span>
-                    <span className="typo-list-primary text-token-text-primary">
-                      {se.paxCount > 0 ? `+${se.paxCount} PAX` : "Individual"}
-                    </span>
+                    <p className="typo-list-note text-token-text-secondary">{se.reason}</p>
                   </div>
-                </div>
-                <div className="pt-3 border-t border-token-border-subtle">
-                  <span className="typo-list-secondary text-token-text-tertiary uppercase block mb-1.5">
-                    Motivo de Ingreso
-                  </span>
-                  <p className="typo-list-note text-token-text-secondary">{se.reason}</p>
                 </div>
               </div>
             </li>
@@ -264,15 +273,22 @@ const SupplierEntriesCard: React.FC<SupplierEntriesCardProps> = ({
               <th className="px-6 py-4 text-left border-b border-token-border-technical typo-list-header text-token-text-tertiary">
                 Motivo Operativo
               </th>
-              <th className="px-6 py-4 text-right border-b border-token-border-technical typo-list-header text-token-text-tertiary">
-                Acciones
-              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-token-border-subtle">
             {activeShift.supplierEntries.map((se) => (
-              <tr key={se.id} className="group hover:bg-token-status-success/5 transition-colors">
-                <td className="px-6 py-4 whitespace-nowrap typo-list-value text-token-text-tertiary w-20">
+              <tr
+                key={se.id}
+                role="button"
+                tabIndex={0}
+                onDoubleClick={() => openEditSupplierEntryModal(se)}
+                onKeyDown={(event) => handleSupplierRowKeyDown(event, se)}
+                title={getSupplierActionLabel("Editar", se)}
+                aria-label={getSupplierActionLabel("Editar", se)}
+                className="group hover:bg-token-status-success/5 transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-token-accent-brand"
+              >
+                <td className="px-6 py-4 whitespace-nowrap typo-list-value text-token-text-tertiary w-20 flex items-center gap-2">
+                  <EditIcon className="w-3.5 h-3.5 text-token-text-tertiary opacity-60" />
                   {se.time}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
@@ -317,32 +333,6 @@ const SupplierEntriesCard: React.FC<SupplierEntriesCardProps> = ({
                   <p className="typo-list-note text-token-text-tertiary truncate" title={se.reason}>
                     {se.reason}
                   </p>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-right text-sm">
-                  <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-all">
-                    <button
-                      onClick={() => openEditSupplierEntryModal(se)}
-                      className="p-2 rounded-sm text-token-text-tertiary hover:text-token-status-success-text hover:bg-token-status-success/10 transition-colors"
-                      aria-label={getSupplierActionLabel("Editar", se)}
-                      title={getSupplierActionLabel("Editar", se)}
-                    >
-                      <EditIcon className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() =>
-                        setItemToDelete({
-                          id: se.id,
-                          type: "supplier",
-                          name: se.company,
-                        })
-                      }
-                      className="p-2 rounded-sm text-token-text-tertiary hover:text-token-status-error-text hover:bg-token-status-error/10 transition-colors"
-                      aria-label={getSupplierActionLabel("Eliminar", se)}
-                      title={getSupplierActionLabel("Eliminar", se)}
-                    >
-                      <DeleteIcon className="w-4 h-4" />
-                    </button>
-                  </div>
                 </td>
               </tr>
             ))}
@@ -398,6 +388,7 @@ const SupplierEntriesCard: React.FC<SupplierEntriesCardProps> = ({
         }}
         onSave={saveSupplierEntry}
         isEditing={!!editingSupplierEntry}
+        onRequestDelete={editingSupplierEntry ? handleRequestDeleteFromModal : undefined}
         initialData={editingSupplierEntry}
       />
 

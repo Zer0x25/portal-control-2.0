@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { fn, userEvent, expect, within } from "storybook/test";
 import AddSupplierModal from "./AddSupplierModal.view";
 
 const meta = {
@@ -7,7 +8,7 @@ const meta = {
   component: AddSupplierModal,
   args: {
     isOpen: true,
-    onClose: () => undefined,
+    onClose: fn(),
     isEditing: false,
     values: {
       entryType: "provider",
@@ -20,22 +21,22 @@ const meta = {
       time: "08:30",
     },
     getError: () => undefined,
-    handleEntryTypeChange: () => undefined,
-    handleArrivalModeChange: () => undefined,
-    handleLicensePlateChange: () => undefined,
-    handleDriverNameChange: () => undefined,
-    handleCompanyChange: () => undefined,
-    handleReasonChange: () => undefined,
-    handlePaxCountChange: () => undefined,
-    handleTimeChange: () => undefined,
+    handleEntryTypeChange: fn(),
+    handleArrivalModeChange: fn(),
+    handleLicensePlateChange: fn(),
+    handleDriverNameChange: fn(),
+    handleCompanyChange: fn(),
+    handleReasonChange: fn(),
+    handlePaxCountChange: fn(),
+    handleTimeChange: fn(),
     isTimePickerOpen: false,
-    openTimePicker: () => undefined,
-    closeTimePicker: () => undefined,
+    openTimePicker: fn(),
+    closeTimePicker: fn(),
     isSubmitting: false,
     formProps: {
       id: "supplier-story",
       noValidate: true,
-      onSubmit: () => undefined,
+      onSubmit: fn(),
       "data-app-form": "storybook",
     },
   },
@@ -72,6 +73,30 @@ export const PedestrianVisitor: Story = {
       reason: "Auditoría de seguridad",
       time: "10:15",
     },
+  },
+};
+
+/** La edición expone el borrado a la izquierda de la fila de acciones, solo icono. */
+export const EditingEntryRequestsDeletion: Story = {
+  args: {
+    isEditing: true,
+    onRequestDelete: fn(),
+    values: {
+      entryType: "provider",
+      arrivalMode: "vehicle",
+      licensePlate: "AB-CD-12",
+      driverName: "Juan Pérez",
+      paxCount: 2,
+      company: "Transportes Sur",
+      reason: "Mantención",
+      time: "08:30",
+    },
+  },
+  play: async ({ canvasElement, args }) => {
+    // CinematicModal vuela en portal a body: el scope es todo el documento.
+    const modal = within(canvasElement.ownerDocument.body);
+    await userEvent.click(modal.getByRole("button", { name: "Eliminar registro" }));
+    await expect(args.onRequestDelete).toHaveBeenCalled();
   },
 };
 
