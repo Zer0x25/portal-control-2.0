@@ -74,10 +74,12 @@ const DatePickerDialogContent: React.FC<Omit<DatePickerDialogProps, "isOpen">> =
   };
 
   return (
+    /* Z.max: este dialogo se abre anidado sobre modales padres
+       (CinematicModal por defecto usa Z.max); con Z.modal quedaba detras. */
     <CinematicModal
       isOpen={true}
       onClose={onClose}
-      zClass={Z.modal}
+      zClass={Z.max}
       maxWidth="max-w-[320px]"
       showHeader={false}
       ariaLabelledBy={titleId}

@@ -30,6 +30,17 @@ const shift: ShiftReport = {
   isDeleted: false,
 };
 
+const overlayOfPanel = (testId: string) => screen.getByTestId(testId).parentElement!;
+
+/** El portal del dialogo anidado debe pintar sobre el del modal padre. */
+const expectOverlayOnTopOf = (topOverlay: HTMLElement, bottomOverlay: HTMLElement) => {
+  expect(topOverlay.className).toContain("z-50");
+  expect(topOverlay.className).not.toContain("z-40");
+  expect(bottomOverlay.className).toContain("z-50");
+  const bodyChildren = Array.from(document.body.children);
+  expect(bodyChildren.indexOf(topOverlay)).toBeGreaterThan(bodyChildren.indexOf(bottomOverlay));
+};
+
 const enter = (element: HTMLElement) => {
   const event = new KeyboardEvent("keydown", {
     key: "Enter",
@@ -183,5 +194,39 @@ describe("compact logbook entry modals", () => {
       licensePlate: "AB-12-CD",
       paxCount: 2,
     });
+  });
+
+  it("opens the time picker above the novelty modal and applies the chosen time", async () => {
+    render(
+      <AddNoveltyModal
+        isOpen
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+        isEditing={false}
+        initialTime="08:30"
+      />,
+    );
+    const parentOverlay = overlayOfPanel("modal-dialog");
+
+    fireEvent.click(screen.getByRole("button", { name: "Hora del evento" }));
+    const pickerPanel = await screen.findByTestId("time-picker-dialog");
+    expectOverlayOnTopOf(pickerPanel.parentElement!, parentOverlay);
+
+    fireEvent.click(screen.getByRole("button", { name: "09" }));
+    fireEvent.click(screen.getByRole("button", { name: "45" }));
+    fireEvent.click(screen.getByRole("button", { name: /confirmar/i }));
+    expect(screen.getByRole("button", { name: "Hora del evento" })).toHaveTextContent("09:45");
+    await waitFor(() => expect(screen.queryByTestId("time-picker-dialog")).not.toBeInTheDocument());
+    // Al cerrar el picker, el modal padre sigue abierto.
+    expect(screen.getByTestId("modal-dialog")).toBeInTheDocument();
+  });
+
+  it("opens the time picker above the supplier modal", async () => {
+    render(<AddSupplierModal isOpen onClose={vi.fn()} onSave={vi.fn()} isEditing={false} />);
+    const parentOverlay = overlayOfPanel("modal-dialog");
+
+    fireEvent.click(screen.getByRole("button", { name: "Hora de ingreso" }));
+    const pickerPanel = await screen.findByTestId("time-picker-dialog");
+    expectOverlayOnTopOf(pickerPanel.parentElement!, parentOverlay);
   });
 });

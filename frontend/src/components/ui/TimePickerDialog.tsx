@@ -38,10 +38,12 @@ const TimePickerDialog: React.FC<TimePickerDialogProps> = ({
     accentColor === "token-accent-brand" ? "bg-token-accent-brand" : "bg-token-status-success";
 
   return (
+    /* Z.max: este dialogo se abre anidado sobre el modal padre
+       (CinematicModal por defecto usa Z.max); con Z.modal quedaba detras. */
     <CinematicModal
       isOpen={isOpen}
       onClose={onClose}
-      zClass={Z.modal}
+      zClass={Z.max}
       maxWidth="max-w-[320px]"
       showHeader={false}
       ariaLabel="Seleccionar Hora"

@@ -10,9 +10,11 @@
  * | `sticky`   | `z-10` | cabeceras y tablas sticky, celdas          |
  * | `dropdown` | `z-20` | menus y popovers (posicion `fixed`)        |
  * | `overlay`  | `z-30` | drawers, backdrops y superficies flotantes |
- * | `modal`    | `z-40` | modales de dominio, dialogos y paneles de |
- * |            |        | selector anclados con `fixed`              |
- * | `max`      | `z-50` | modales de app (CinematicModal, About)     |
+ * | `modal`    | `z-40` | modales de dominio y paneles anclados con  |
+ * |            |        | `fixed` bajo un modal de app               |
+ * | `max`      | `z-50` | modales de app (CinematicModal) y dialogos |
+ * |            |        | anidados sobre ellos (confirmaciones,      |
+ * |            |        | pickers de fecha/hora)                     |
  * | `toast`    | `z-60` | toasts, loading bar y overlays de pantalla |
  *
  * Uso: `className={`${Z.modal} flex items-center`}`.
