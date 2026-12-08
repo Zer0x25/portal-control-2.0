@@ -23,6 +23,8 @@ export interface AddNoveltyModalContainerProps {
   initialTime?: string;
   /** Se esta editando una novedad. */
   isEditing: boolean;
+  /** Solicita la eliminación de la novedad en edición (abre la confirmación). */
+  onRequestDelete?: () => void;
 }
 
 const AddNoveltyModalContainer: React.FC<AddNoveltyModalContainerProps> = ({
@@ -32,6 +34,7 @@ const AddNoveltyModalContainer: React.FC<AddNoveltyModalContainerProps> = ({
   initialText,
   initialTime,
   isEditing,
+  onRequestDelete,
 }) => {
   const controller = useNoveltyFormController({
     isOpen,
@@ -45,6 +48,7 @@ const AddNoveltyModalContainer: React.FC<AddNoveltyModalContainerProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       isEditing={isEditing}
+      onRequestDelete={onRequestDelete}
       values={controller.values}
       getError={controller.getError}
       handleAnnotationChange={controller.handleAnnotationChange}

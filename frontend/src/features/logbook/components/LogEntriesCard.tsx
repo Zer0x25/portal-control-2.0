@@ -6,17 +6,21 @@ import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
 import Badge from "../../../components/ui/Badge";
 import ConfirmationModal from "../../../components/ui/ConfirmationModal";
-import { PlusCircleIcon, EditIcon, DeleteIcon } from "../../../components/ui/icons/index";
+import { PlusCircleIcon, EditIcon } from "../../../components/ui/icons/index";
 import { idFactory } from "../../../utils/idFactory";
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
 import AddNoveltyModal from "./AddNoveltyModal.container";
 
-const getLogEntryActionLabel = (action: "Editar" | "Eliminar", entry: LogbookEntryItem) => {
+const getLogEntryContext = (entry: LogbookEntryItem) => {
   const annotation = entry.annotation.replace(/\s+/g, " ").trim();
   const excerpt = annotation.length > 72 ? `${annotation.slice(0, 69)}…` : annotation;
   const context = excerpt ? `: ${excerpt}` : "";
-  return `${action} novedad${context} (${entry.time})`;
+  return `${context} (${entry.time})`;
 };
+
+/** Etiqueta accesible del disparador "doble clic en la fila" (reemplaza al botón Editar). */
+const getLogEntryEditLabel = (entry: LogbookEntryItem) =>
+  `Editar novedad${getLogEntryContext(entry)}`;
 
 type ItemToDelete = { id: string; type: "log" | "supplier"; name: string };
 
@@ -76,6 +80,27 @@ const LogEntriesCard: React.FC<LogEntriesCardProps> = ({
     setShowLogEntryModal(true);
   };
 
+  /** Enter/Space sobre la fila abren el editor: doble clic sin depender del mouse. */
+  const handleLogEntryRowKeyDown = (
+    event: React.KeyboardEvent<HTMLElement>,
+    entry: LogbookEntryItem,
+  ) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openEditLogEntryModal(entry);
+    }
+  };
+
+  /** El modal de edición abre la confirmación de borrado sobre la novedad en curso. */
+  const handleRequestDeleteFromModal = () => {
+    if (!editingLogEntry) return;
+    setItemToDelete({
+      id: editingLogEntry.id,
+      type: "log",
+      name: editingLogEntry.annotation.substring(0, 30),
+    });
+  };
+
   const handleConfirmDelete = async () => {
     if (!itemToDelete) return;
     const updatedShift: ShiftReport = {
@@ -89,6 +114,8 @@ const LogEntriesCard: React.FC<LogEntriesCardProps> = ({
       await onUpdateShift(updatedShift);
       addToast("Novedad eliminada.", "success");
       setItemToDelete(null);
+      setShowLogEntryModal(false);
+      setEditingLogEntry(null);
     } catch {
       // Error toast already shown by onUpdateShift
     }
@@ -102,48 +129,35 @@ const LogEntriesCard: React.FC<LogEntriesCardProps> = ({
             <li
               key={le.id}
               style={{ animationDelay: `${Math.min(index, 10) * 50}ms` }}
-              className="relative p-5 rounded-sm bg-token-surface-card border border-token-border-technical group shadow-sm animate-in fade-in slide-in-from-bottom-2"
+              className="relative"
             >
-              <div className="flex justify-between items-start mb-3">
-                <div className="flex items-center gap-2">
-                  <Badge
-                    variant="primary"
-                    size="sm"
-                    fontMono
-                    className="bg-token-accent-brand/10 text-token-accent-brand border-token-accent-brand/20"
-                  >
-                    {le.time}
-                  </Badge>
+              <div
+                role="button"
+                tabIndex={0}
+                onDoubleClick={() => openEditLogEntryModal(le)}
+                onKeyDown={(event) => handleLogEntryRowKeyDown(event, le)}
+                title={getLogEntryEditLabel(le)}
+                aria-label={getLogEntryEditLabel(le)}
+                className="relative p-5 rounded-sm bg-token-surface-card border border-token-border-technical group shadow-sm cursor-pointer transition-colors hover:bg-token-surface-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-token-accent-brand animate-in fade-in slide-in-from-bottom-2"
+              >
+                <div className="flex justify-between items-start mb-3">
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      variant="primary"
+                      size="sm"
+                      fontMono
+                      className="bg-token-accent-brand/10 text-token-accent-brand border-token-accent-brand/20"
+                    >
+                      {le.time}
+                    </Badge>
+                  </div>
+                  <EditIcon className="w-3.5 h-3.5 text-token-text-tertiary opacity-60" />
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={() => openEditLogEntryModal(le)}
-                    className="p-2 rounded-sm text-token-text-tertiary hover:text-token-accent-brand hover:bg-token-accent-brand/10 transition-colors"
-                    aria-label={getLogEntryActionLabel("Editar", le)}
-                    title={getLogEntryActionLabel("Editar", le)}
-                  >
-                    <EditIcon className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    onClick={() =>
-                      setItemToDelete({
-                        id: le.id,
-                        type: "log",
-                        name: le.annotation.substring(0, 30),
-                      })
-                    }
-                    className="p-2 rounded-sm text-token-text-tertiary hover:text-token-status-error-text hover:bg-token-status-error/10 transition-colors"
-                    aria-label={getLogEntryActionLabel("Eliminar", le)}
-                    title={getLogEntryActionLabel("Eliminar", le)}
-                  >
-                    <DeleteIcon className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
 
-              <p className="typo-list-note text-token-text-primary whitespace-pre-wrap">
-                {le.annotation}
-              </p>
+                <p className="typo-list-note text-token-text-primary whitespace-pre-wrap">
+                  {le.annotation}
+                </p>
+              </div>
             </li>
           ))}
         </ul>
@@ -176,45 +190,26 @@ const LogEntriesCard: React.FC<LogEntriesCardProps> = ({
               <th className="px-6 py-4 text-left border-b border-token-border-technical typo-list-header text-token-text-tertiary">
                 Anotación Operativa
               </th>
-              <th className="px-6 py-4 text-right border-b border-token-border-technical typo-list-header text-token-text-tertiary">
-                Acciones
-              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-token-border-subtle">
             {activeShift.logEntries.map((le) => (
-              <tr key={le.id} className="group hover:bg-token-accent-brand/2 transition-colors">
-                <td className="px-6 py-4 whitespace-nowrap typo-list-value text-token-accent-brand w-24">
+              <tr
+                key={le.id}
+                role="button"
+                tabIndex={0}
+                onDoubleClick={() => openEditLogEntryModal(le)}
+                onKeyDown={(event) => handleLogEntryRowKeyDown(event, le)}
+                title={getLogEntryEditLabel(le)}
+                aria-label={getLogEntryEditLabel(le)}
+                className="group hover:bg-token-accent-brand/2 transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-token-accent-brand"
+              >
+                <td className="px-6 py-4 whitespace-nowrap typo-list-value text-token-accent-brand w-24 flex items-center gap-2">
+                  <EditIcon className="w-3.5 h-3.5 text-token-text-tertiary opacity-60" />
                   {le.time}
                 </td>
                 <td className="px-6 py-4 typo-list-note text-token-text-primary">
                   {le.annotation}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-right text-sm">
-                  <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-all">
-                    <button
-                      onClick={() => openEditLogEntryModal(le)}
-                      className="p-2 rounded-sm text-token-text-tertiary hover:text-token-accent-brand hover:bg-token-accent-brand/10 transition-colors"
-                      aria-label={getLogEntryActionLabel("Editar", le)}
-                      title={getLogEntryActionLabel("Editar", le)}
-                    >
-                      <EditIcon className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() =>
-                        setItemToDelete({
-                          id: le.id,
-                          type: "log",
-                          name: le.annotation.substring(0, 30),
-                        })
-                      }
-                      className="p-2 rounded-sm text-token-text-tertiary hover:text-token-status-error-text hover:bg-token-status-error/10 transition-colors"
-                      aria-label={getLogEntryActionLabel("Eliminar", le)}
-                      title={getLogEntryActionLabel("Eliminar", le)}
-                    >
-                      <DeleteIcon className="w-4 h-4" />
-                    </button>
-                  </div>
                 </td>
               </tr>
             ))}
@@ -269,6 +264,7 @@ const LogEntriesCard: React.FC<LogEntriesCardProps> = ({
         }}
         onSave={saveLogEntry}
         isEditing={!!editingLogEntry}
+        onRequestDelete={editingLogEntry ? handleRequestDeleteFromModal : undefined}
         initialText={editingLogEntry?.annotation}
         initialTime={editingLogEntry?.time}
       />

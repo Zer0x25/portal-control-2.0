@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { fn, userEvent, expect, within } from "storybook/test";
 import AddNoveltyModal from "./AddNoveltyModal.view";
 
 const meta = {
@@ -7,20 +8,20 @@ const meta = {
   component: AddNoveltyModal,
   args: {
     isOpen: true,
-    onClose: () => undefined,
+    onClose: fn(),
     isEditing: false,
     values: { annotation: "Entrega de turno realizada", time: "08:30" },
     getError: () => undefined,
-    handleAnnotationChange: () => undefined,
-    handleTimeChange: () => undefined,
+    handleAnnotationChange: fn(),
+    handleTimeChange: fn(),
     isTimePickerOpen: false,
-    openTimePicker: () => undefined,
-    closeTimePicker: () => undefined,
+    openTimePicker: fn(),
+    closeTimePicker: fn(),
     isSubmitting: false,
     formProps: {
       id: "novelty-story",
       noValidate: true,
-      onSubmit: () => undefined,
+      onSubmit: fn(),
       "data-app-form": "storybook",
     },
   },
@@ -48,6 +49,21 @@ export const EditingEntry: Story = {
   args: {
     isEditing: true,
     values: { annotation: "Relevo sin novedades críticas", time: "20:00" },
+  },
+};
+
+/** La edición expone el borrado a la izquierda de la fila de acciones, solo icono. */
+export const EditingEntryRequestsDeletion: Story = {
+  args: {
+    isEditing: true,
+    onRequestDelete: fn(),
+    values: { annotation: "Relevo sin novedades críticas", time: "20:00" },
+  },
+  play: async ({ canvasElement, args }) => {
+    // CinematicModal vuela en portal a body: el scope es todo el documento.
+    const modal = within(canvasElement.ownerDocument.body);
+    await userEvent.click(modal.getByRole("button", { name: "Eliminar novedad" }));
+    await expect(args.onRequestDelete).toHaveBeenCalled();
   },
 };
 
