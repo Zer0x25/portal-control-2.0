@@ -53,6 +53,7 @@ describe("Shared auth flows", () => {
         token: "access",
         mustChangePassword: true,
         mfaEnabled: false,
+        permissions: expect.arrayContaining(["records.read", "users.write"]),
         message: "Login exitoso",
       },
     });

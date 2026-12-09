@@ -207,7 +207,7 @@ const App: React.FC = () => {
 
           <Route
             element={
-              <ProtectedRoute requiredRoles={[ROLES.ADMIN, ROLES.SUPERVISOR_ELEVATED]}>
+              <ProtectedRoute requiredPermissions={["email.read"]}>
                 <Outlet />
               </ProtectedRoute>
             }
@@ -224,9 +224,7 @@ const App: React.FC = () => {
 
           <Route
             element={
-              <ProtectedRoute
-                requiredRoles={[ROLES.ADMIN, ROLES.SUPERVISOR_ELEVATED, ROLES.AUDITOR]}
-              >
+              <ProtectedRoute requiredPermissions={["audit.read"]}>
                 <Outlet />
               </ProtectedRoute>
             }
@@ -244,7 +242,7 @@ const App: React.FC = () => {
           <Route
             path={ROUTES.ADMIN_TOOLS}
             element={
-              <ProtectedRoute requiredRoles={[ROLES.ADMIN]}>
+              <ProtectedRoute requiredPermissions={["admin.read"]}>
                 <Navigate to={`${ROUTES.GOVERNANCE_HUB}?tab=system`} replace />
               </ProtectedRoute>
             }
@@ -287,15 +285,7 @@ const App: React.FC = () => {
             <Route
               path={ROUTES.TIME_CONTROL}
               element={
-                <ProtectedRoute
-                  requiredRoles={[
-                    ROLES.CLOCK_CONTROL,
-                    ROLES.ADMIN,
-                    ROLES.SUPERVISOR_ELEVATED,
-                    ROLES.SUPERVISOR,
-                    ROLES.AUDITOR,
-                  ]}
-                >
+                <ProtectedRoute requiredPermissions={["records.indicators"]}>
                   <RenderProfiler id="time-control">
                     <TimeControlPage
                       isControlInternoEnabled={isControlInternoEnabled}
@@ -311,9 +301,7 @@ const App: React.FC = () => {
                 <Route
                   path={ROUTES.LOGBOOK}
                   element={
-                    <ProtectedRoute
-                      requiredRoles={[ROLES.ADMIN, ROLES.SUPERVISOR_ELEVATED, ROLES.CLOCK_CONTROL]}
-                    >
+                    <ProtectedRoute requiredPermissions={["notes.read"]}>
                       <RenderProfiler id="logbook">
                         <LogbookPage />
                       </RenderProfiler>
@@ -323,9 +311,7 @@ const App: React.FC = () => {
                 <Route
                   path={ROUTES.METER_READINGS}
                   element={
-                    <ProtectedRoute
-                      requiredRoles={[ROLES.CLOCK_CONTROL, ROLES.ADMIN, ROLES.SUPERVISOR_ELEVATED]}
-                    >
+                    <ProtectedRoute requiredPermissions={["meters.read"]}>
                       <MeterReadingsPage />
                     </ProtectedRoute>
                   }
@@ -352,7 +338,7 @@ const App: React.FC = () => {
             <Route
               path={ROUTES.CONFIGURATION}
               element={
-                <ProtectedRoute requiredRoles={[ROLES.ADMIN, ROLES.SUPERVISOR_ELEVATED]}>
+                <ProtectedRoute requiredPermissions={["configs.readSensitive"]}>
                   <ConfigurationPage />
                 </ProtectedRoute>
               }
@@ -360,7 +346,7 @@ const App: React.FC = () => {
             <Route
               path={ROUTES.USER_MANAGEMENT}
               element={
-                <ProtectedRoute requiredRoles={[ROLES.ADMIN, ROLES.SUPERVISOR_ELEVATED]}>
+                <ProtectedRoute requiredPermissions={["users.read"]}>
                   <Navigate to={`${ROUTES.PERSONNEL_MANAGEMENT}?tab=users`} replace />
                 </ProtectedRoute>
               }
@@ -368,14 +354,7 @@ const App: React.FC = () => {
             <Route
               path={ROUTES.EMPLOYEE_MANAGEMENT}
               element={
-                <ProtectedRoute
-                  requiredRoles={[
-                    ROLES.ADMIN,
-                    ROLES.SUPERVISOR,
-                    ROLES.SUPERVISOR_ELEVATED,
-                    ROLES.CLOCK_CONTROL,
-                  ]}
-                >
+                <ProtectedRoute requiredPermissions={["employees.write"]}>
                   <Navigate to={`${ROUTES.PERSONNEL_MANAGEMENT}?tab=employees`} replace />
                 </ProtectedRoute>
               }
@@ -383,14 +362,7 @@ const App: React.FC = () => {
             <Route
               path={ROUTES.PERSONNEL_MANAGEMENT}
               element={
-                <ProtectedRoute
-                  requiredRoles={[
-                    ROLES.ADMIN,
-                    ROLES.SUPERVISOR,
-                    ROLES.SUPERVISOR_ELEVATED,
-                    ROLES.CLOCK_CONTROL,
-                  ]}
-                >
+                <ProtectedRoute requiredPermissions={["employees.write"]}>
                   <PersonnelManagementPage />
                 </ProtectedRoute>
               }
@@ -398,9 +370,7 @@ const App: React.FC = () => {
             <Route
               path={ROUTES.THEORETICAL_SHIFTS}
               element={
-                <ProtectedRoute
-                  requiredRoles={[ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.SUPERVISOR_ELEVATED]}
-                >
+                <ProtectedRoute requiredPermissions={["shifts.write"]}>
                   <TheoreticalShiftsPage />
                 </ProtectedRoute>
               }
@@ -408,9 +378,7 @@ const App: React.FC = () => {
             <Route
               path={ROUTES.MONTHLY_PLANNING}
               element={
-                <ProtectedRoute
-                  requiredRoles={[ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.SUPERVISOR_ELEVATED]}
-                >
+                <ProtectedRoute requiredPermissions={["shifts.write"]}>
                   <RenderProfiler id="planner">
                     <MonthlyPlanningPage />
                   </RenderProfiler>
@@ -420,16 +388,7 @@ const App: React.FC = () => {
             <Route
               path={ROUTES.SHIFT_CALENDAR}
               element={
-                <ProtectedRoute
-                  requiredRoles={[
-                    ROLES.USER,
-                    ROLES.CLOCK_CONTROL,
-                    ROLES.SUPERVISOR,
-                    ROLES.ADMIN,
-                    ROLES.SUPERVISOR_ELEVATED,
-                    ROLES.AUDITOR,
-                  ]}
-                >
+                <ProtectedRoute requiredPermissions={["shifts.read"]}>
                   <ShiftCalendarPage />
                 </ProtectedRoute>
               }
@@ -447,9 +406,7 @@ const App: React.FC = () => {
             <Route
               path={ROUTES.GOVERNANCE_HUB}
               element={
-                <ProtectedRoute
-                  requiredRoles={[ROLES.ADMIN, ROLES.SUPERVISOR_ELEVATED, ROLES.AUDITOR]}
-                >
+                <ProtectedRoute requiredPermissions={["audit.read"]}>
                   <GovernanceHubPage />
                 </ProtectedRoute>
               }
@@ -457,7 +414,7 @@ const App: React.FC = () => {
             <Route
               path={ROUTES.DESIGN_SYSTEM}
               element={
-                <ProtectedRoute requiredRoles={[ROLES.ADMIN]}>
+                <ProtectedRoute requiredPermissions={["admin.read"]}>
                   <Suspense fallback={<LoadingSpinner fullScreen />}>
                     <DesignSystemCatalogPage />
                   </Suspense>

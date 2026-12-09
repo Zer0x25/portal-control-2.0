@@ -17,6 +17,7 @@ export const sessionResponse = {
     token: string,
     mustChangePassword: { type: "boolean" },
     mfaEnabled: { type: "boolean" },
+    permissions: { type: "array", items: string },
     message: string,
   },
 };

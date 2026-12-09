@@ -15,6 +15,7 @@ export interface LoginResponse {
   mfaToken?: string;
   mustChangePassword?: boolean;
   mfaEnabled?: boolean;
+  permissions?: string[];
   message?: string;
 }
 

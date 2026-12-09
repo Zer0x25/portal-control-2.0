@@ -32,7 +32,7 @@ import { systemOperationService } from "../services/systemOperationService";
 import { auditService } from "../services/auditService";
 import { closeDatabase } from "../services/db";
 import { AppError } from "../utils/AppError";
-import { createDbPermissionResolver } from "../services/permissions/dbResolver";
+import { getConfiguredPermissionResolver } from "../services/permissions/configuredResolver";
 import { getAllowedOrigins } from "../utils/corsPolicy";
 
 export function createFastifyRuntime(config?: FastifyConfig) {
@@ -68,10 +68,8 @@ export function createFastifyRuntime(config?: FastifyConfig) {
         workCoordinator.closeAdmission();
       },
       authenticate: authenticateAccessToken,
-      // Matriz RBAC: código por defecto; BD solo con PERMISSIONS_SOURCE=db (spec 124).
-      ...(process.env.PERMISSIONS_SOURCE === "db"
-        ? { permissionResolver: createDbPermissionResolver() }
-        : {}),
+      // Matriz RBAC según PERMISSIONS_SOURCE (default: código; spec 124).
+      permissionResolver: getConfiguredPermissionResolver(),
       // better-auth handler inyectado (strangler fig): solo existe con flag true.
       // Se construye de forma lazy dentro del handler para no exigir
       // BETTER_AUTH_* al arrancar en modo legacy.

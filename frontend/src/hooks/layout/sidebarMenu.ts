@@ -15,8 +15,8 @@ import {
   SparklesIcon,
 } from "../../components/ui/icons/index";
 import { ROUTES } from "../../constants";
-import { ROLES } from "../../utils/mappings";
 import type { UserRole } from "../../types";
+import { hasPermission } from "../../utils/permissions";
 
 export interface SidebarMenuItem {
   to: string;
@@ -29,20 +29,24 @@ export interface SidebarMenuItem {
 
 interface SidebarMenuParams {
   role?: UserRole;
+  permissions?: string[];
   isControlInternoEnabled: boolean;
 }
 
 export const buildSidebarMenuByRole = ({
   role,
+  permissions,
   isControlInternoEnabled,
 }: SidebarMenuParams): SidebarMenuItem[] => {
-  const isElevatedRole =
-    role && ["Supervisor", "Super_Administrador", "Administrador"].includes(role);
-  const isAdminOrElevated = role && (role === "Super_Administrador" || role === "Administrador");
+  // Visibilidad por permiso efectivo (spec 124); sin permisos en sesión se
+  // deriva del rol como fallback (ver utils/permissions).
+  const subject = { role: role ?? "Usuario", permissions };
+  const can = (permission: string) => hasPermission(subject, permission);
+  const isElevatedRole = can("shifts.write");
+  const isAdminOrElevated = can("users.read");
   const isWorkerRole = role === "Usuario";
   const isAuditorRole = role === "Fiscalizador";
-  const canManageEmployees =
-    role && ["Super_Administrador", "Administrador", "Supervisor", "Reloj_Control"].includes(role);
+  const canManageEmployees = can("employees.write");
 
   if (isAuditorRole) {
     return [
@@ -79,18 +83,12 @@ export const buildSidebarMenuByRole = ({
 
   items.push({ to: ROUTES.TIME_CONTROL, icon: ClockIcon, label: "Control" });
 
-  if (
-    ["Super_Administrador", "Administrador", "Reloj_Control"].includes(role || "") &&
-    isControlInternoEnabled
-  ) {
+  if (can("meters.read") && isControlInternoEnabled) {
     items.push({ to: ROUTES.LOGBOOK, icon: BookOpenIcon, label: "Libro" });
     items.push({ to: ROUTES.METER_READINGS, icon: CalculatorIcon, label: "Medidores" });
   }
 
-  if (
-    ["Reloj_Control", "Super_Administrador", "Administrador", "Supervisor"].includes(role || "") &&
-    isControlInternoEnabled
-  ) {
+  if (can("notes.read") && isControlInternoEnabled) {
     items.push({ to: ROUTES.COMMUNICATIONS, icon: ChatBubbleLeftRightIcon, label: "Comunicados" });
   }
 
@@ -116,16 +114,14 @@ export const buildSidebarMenuByRole = ({
 
   if (isAdminOrElevated) {
     items.push({ to: ROUTES.PERSONNEL_MANAGEMENT, icon: UserPlusIcon, label: "Dotación" });
-    if (role === "Super_Administrador" || role === "Administrador") {
-      items.push({ to: ROUTES.GOVERNANCE_HUB, icon: ShieldIcon, label: "Gobernanza" });
-    }
+    items.push({ to: ROUTES.GOVERNANCE_HUB, icon: ShieldIcon, label: "Gobernanza" });
   }
 
-  if (role === "Super_Administrador") {
+  if (can("admin.read")) {
     items.push({ to: ROUTES.DESIGN_SYSTEM, icon: SparklesIcon, label: "Design System" });
   }
 
-  if (role === ROLES.ADMIN || role === ROLES.SUPERVISOR_ELEVATED) {
+  if (can("configs.readSensitive")) {
     items.push({ to: ROUTES.CONFIGURATION, icon: CogIcon, label: "Config" });
   }
   return items;

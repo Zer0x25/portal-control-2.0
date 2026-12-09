@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useAuth } from "../../../hooks/useAuth";
 import { ROLES } from "../../../utils/mappings";
+import { hasPermission } from "../../../utils/permissions";
 
-export type GovernanceTabId = "integrity" | "security" | "audit" | "system" | "health";
+export type GovernanceTabId =
+  "integrity" | "security" | "audit" | "system" | "health" | "permissions";
 
 interface UseGovernanceDataParams {
   defaultTab?: GovernanceTabId;
@@ -24,15 +26,14 @@ export const useGovernanceData = ({ defaultTab = "integrity" }: UseGovernanceDat
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get("tab");
 
+  const currentRole = currentUser?.role;
+  const currentPermissions = currentUser?.permissions;
   const allowedTabs = useMemo<GovernanceTabId[]>(() => {
-    if (currentUser?.role === ROLES.ADMIN) {
-      return ALL_TABS;
-    }
-    if (currentUser?.role === ROLES.SUPERVISOR_ELEVATED || currentUser?.role === ROLES.AUDITOR) {
-      return LIMITED_GOVERNANCE_TABS;
-    }
-    return LIMITED_GOVERNANCE_TABS;
-  }, [currentUser?.role]);
+    const base = currentRole === ROLES.ADMIN ? ALL_TABS : LIMITED_GOVERNANCE_TABS;
+    // La matriz RBAC solo se expone a quien puede administrarla (spec 124).
+    const subject = { role: currentRole ?? "Usuario", permissions: currentPermissions };
+    return hasPermission(subject, "permissions.manage") ? [...base, "permissions"] : base;
+  }, [currentRole, currentPermissions]);
 
   const fallbackTab: GovernanceTabId = allowedTabs.includes(defaultTab) ? defaultTab : "integrity";
 

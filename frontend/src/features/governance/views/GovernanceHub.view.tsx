@@ -17,8 +17,14 @@ const SecurityInsightsView = React.lazy(() => import("../containers/SecurityInsi
 const AuditLogsView = React.lazy(() => import("../containers/AuditLogsView.container"));
 const SystemMaintenanceView = React.lazy(() => import("../containers/SystemMaintenance.container"));
 const HealthStatusView = React.lazy(() => import("../components/HealthStatusView"));
+const PermissionMatrixView = React.lazy(() =>
+  import("../containers/PermissionMatrix.container").then((m) => ({
+    default: m.PermissionMatrixContainer,
+  })),
+);
 
-export type GovernanceHubTabId = "integrity" | "security" | "audit" | "system" | "health";
+export type GovernanceHubTabId =
+  "integrity" | "security" | "audit" | "system" | "health" | "permissions";
 
 export interface GovernanceHubViewProps {
   activeTab: GovernanceHubTabId;
@@ -32,10 +38,11 @@ const tabs: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: "integrity", label: "Integridad", icon: ShieldCheckIcon },
-  { id: "security", label: "Seguridad", icon: KeyIcon },
+  { id: "security", label: "Seguridad", icon: ShieldIcon },
   { id: "audit", label: "Auditoría", icon: ClockIcon },
   { id: "system", label: "Mantenimiento", icon: CogIcon },
   { id: "health", label: "Salud", icon: ActivityIcon },
+  { id: "permissions", label: "Permisos", icon: KeyIcon },
 ];
 
 /* UI-PROTECTED: EDIT ONLY WITH HUMAN APPROVAL
@@ -86,6 +93,7 @@ export const GovernanceHubView: React.FC<GovernanceHubViewProps> = ({
             {resolvedActiveTab === "audit" && <AuditLogsView />}
             {resolvedActiveTab === "system" && <SystemMaintenanceView />}
             {resolvedActiveTab === "health" && <HealthStatusView />}
+            {resolvedActiveTab === "permissions" && <PermissionMatrixView />}
           </Suspense>
         </div>
       </div>

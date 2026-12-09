@@ -34,8 +34,8 @@ Orden = fases del plan; no avanzar de fase sin tests de la anterior en verde.
 
 ## Fase 5 — Frontend por permisos + UI de matriz
 
-- [ ] T16: Consumo de permisos efectivos: `ProtectedRoute`, sidebar, `App.tsx` y hooks dejan de listar roles (AC7)
-- [ ] T17: Pantalla de matriz rol×permiso en gobernanza (solo `permissions.manage`), con confirmación de diff y story CSF3 (AC6, AC7)
+- [x] T16: Consumo de permisos efectivos: `ProtectedRoute`, sidebar, `App.tsx` y hooks dejan de listar roles (AC7)
+- [x] T17: Pantalla de matriz rol×permiso en gobernanza (solo `permissions.manage`), con confirmación de diff y story CSF3 (AC6, AC7)
 
 ## Fase 6 — Endurecimiento y cierre
 

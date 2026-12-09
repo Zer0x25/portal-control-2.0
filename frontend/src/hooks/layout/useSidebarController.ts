@@ -87,6 +87,7 @@ export const useSidebarController = ({ isOpen, toggleSidebar }: UseSidebarContro
 
   const menuItems = buildSidebarMenuByRole({
     role: currentUser?.role,
+    permissions: currentUser?.permissions,
     isControlInternoEnabled,
   });
 
