@@ -33,6 +33,7 @@ import { assertMigratedRouteContracts } from "./routeContracts";
 import type { PermissionResolver } from "./permissions/resolver";
 import { codePermissionResolver } from "./permissions/resolver";
 import {
+  getHookNote,
   getHookPermissions,
   recordPermissionRoute,
   resetPermissionRouteIndex,
@@ -184,6 +185,7 @@ export function buildFastifyApp(
     };
     const hooks = Array.isArray(route.preHandler) ? route.preHandler : [route.preHandler];
     const permissions = [...new Set(requestHooks.flatMap((hook) => getHookPermissions(hook)))];
+    const note = requestHooks.map((hook) => getHookNote(hook)).find((value) => value !== undefined);
     for (const method of Array.isArray(route.method) ? route.method : [route.method]) {
       manifest.push({
         method,
@@ -196,6 +198,7 @@ export function buildFastifyApp(
         url: route.url,
         authenticated: route.config?.requiresAuth === true,
         permissions,
+        ...(note ? { note } : {}),
       });
     }
   });

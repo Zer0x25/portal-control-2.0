@@ -37,6 +37,23 @@ export function requirePermission(permission: PermissionKey): onRequestHookHandl
   return Object.assign(handler, { requiredPermissions: [permission] as readonly PermissionKey[] });
 }
 
+/**
+ * Metadato declarativo (spec 126): la ruta exige también una regla contextual
+ * que decide el handler (p. ej. `users.write` **o** el propio usuario). Este
+ * hook no autoriza nada: solo etiqueta el permiso y la nota para que el
+ * índice de rutas no mienta mostrando la ruta como «solo autenticada».
+ */
+export function conditionalPermission(
+  permission: PermissionKey,
+  note: string,
+): onRequestHookHandler {
+  const handler: onRequestHookHandler = async () => undefined;
+  return Object.assign(handler, {
+    requiredPermissions: [permission] as readonly PermissionKey[],
+    permissionNote: note,
+  });
+}
+
 /** Pase si el sujeto tiene al menos uno de los permisos (p. ej. records.punch | kiosk.punch). */
 export function requireAnyPermission(...permissions: PermissionKey[]): onRequestHookHandler {
   const handler: onRequestHookHandler = async (request) => {

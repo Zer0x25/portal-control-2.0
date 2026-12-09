@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  conditionalPermission,
   requireAnyPermission,
   requirePermission,
 } from "../../src/platform/fastify/permissions/guard";
 import {
+  getHookNote,
   getHookPermissions,
   permissionRouteIndex,
   recordPermissionRoute,
@@ -20,6 +22,17 @@ describe("etiquetado de guards de permisos (spec 125 AC1)", () => {
       "records.punch",
       "kiosk.punch",
     ]);
+  });
+
+  it("conditionalPermission etiqueta permiso y nota sin autorizar (spec 126 AC4)", async () => {
+    const hook = conditionalPermission("users.write", "o el propio usuario (solo su contraseña)");
+    expect(getHookPermissions(hook)).toEqual(["users.write"]);
+    expect(getHookNote(hook)).toBe("o el propio usuario (solo su contraseña)");
+    await expect(
+      (hook as (req: unknown, reply: unknown) => Promise<unknown>)({}, {}),
+    ).resolves.toBeUndefined();
+    expect(getHookNote(requirePermission("records.read"))).toBeUndefined();
+    expect(getHookNote(undefined)).toBeUndefined();
   });
 
   it("un hook sin etiquetar (p. ej. authenticate) no aporta permisos", () => {

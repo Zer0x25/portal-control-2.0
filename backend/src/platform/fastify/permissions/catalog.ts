@@ -70,6 +70,13 @@ export const PERMISSIONS: readonly PermissionDefinition[] = [
     category: "records",
     roles: SUPERVISOR_OPS,
   },
+  {
+    // Spec 126: antes los exports de reportes solo exigían autenticación.
+    key: "records.export",
+    description: "Exportar reportes de jornadas en PDF o Excel",
+    category: "records",
+    roles: ALL_AUTH,
+  },
   // correcciones
   {
     key: "corrections.read",
@@ -371,6 +378,35 @@ export const PERMISSIONS: readonly PermissionDefinition[] = [
     category: "permissions",
     requiresMfa: true,
     roles: [SA],
+  },
+  // Páginas del frontend (spec 126): la visibilidad de cada vista se deriva
+  // de estos permisos, con defaults equivalentes a los requiredRoles previos.
+  // No gatean rutas HTTP: son UI-only, pero viven en el mismo catálogo para
+  // que la matriz las gobierne. SA incluye workerPortal por el invariante
+  // «SA tiene todo el staff» (salvedad de la spec 126, AC3).
+  {
+    key: "pages.dashboard",
+    description: "Acceder al Dashboard principal",
+    category: "pages",
+    roles: [SA, AD, RC],
+  },
+  {
+    key: "pages.supervisor",
+    description: "Acceder al panel del Supervisor",
+    category: "pages",
+    roles: [SA, AD, SU],
+  },
+  {
+    key: "pages.communications",
+    description: "Acceder a Comunicaciones",
+    category: "pages",
+    roles: [SA, AD, SU, RC, FI],
+  },
+  {
+    key: "pages.workerPortal",
+    description: "Acceder al Portal del trabajador",
+    category: "pages",
+    roles: [SA, US],
   },
   // credencial kiosco: solo marcaje por PIN
   {
