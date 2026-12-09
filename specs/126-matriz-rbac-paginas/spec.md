@@ -1,6 +1,6 @@
 # Spec 126: Matriz RBAC v3 — páginas gobernadas y reglas contextuales visibles
 
-- Estado: Aprobado
+- Estado: Implementado
 - Autor: zer0x
 - Fecha: 2026-12-09
 - ADR relacionado: ADR-0036 (no lo modifica; extiende el catálogo y hace visibles sus reglas)
