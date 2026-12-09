@@ -22,9 +22,9 @@ Orden = fases del plan; no avanzar de fase sin tests de la anterior en verde.
 
 ## Fase 3 — Persistencia (BD)
 
-- [ ] T10: Schema expand-only (`Permission`, `Role`, `RolePermission`, `UserRoleAssignment`, `PermissionRevision`) + migración `--create-only` auditada y aplicada con `DIRECT_URL` (AC4)
-- [ ] T11: Seed idempotente desde catálogo + backfill `User.role`→asignación; test doble seed sin duplicados (AC4)
-- [ ] T12: `DbPermissionResolver` con caché por `PermissionRevision` y fallback fail-safe a defaults; switch `PERMISSIONS_SOURCE`; + integración con/set (AC5)
+- [x] T10: Schema expand-only (`Permission`, `Role`, `RolePermission`, `UserRoleAssignment`, `PermissionRevision`) + migración `--create-only` auditada y aplicada con `DIRECT_URL` (AC4)
+- [x] T11: Seed idempotente desde catálogo + backfill `User.role`→asignación; test doble seed sin duplicados (AC4)
+- [x] T12: `DbPermissionResolver` con caché por `PermissionRevision` y fallback fail-safe a defaults; switch `PERMISSIONS_SOURCE`; + integración con/set (AC5)
 
 ## Fase 4 — API de matriz administrable
 

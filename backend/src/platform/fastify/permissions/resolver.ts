@@ -8,6 +8,7 @@ import { permissionsForRole, type PermissionKey } from "./catalog";
  * (asignaciones editables) sin tocar consumidores.
  */
 export interface PermissionSubject {
+  id?: string;
   role: string;
   permissions?: readonly string[];
 }
