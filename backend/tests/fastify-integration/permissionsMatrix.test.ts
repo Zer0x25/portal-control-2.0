@@ -4,6 +4,7 @@ import { createFastifyRuntime } from "../../src/fastify/runtime";
 import { prismaDirect } from "../../src/services/db";
 import { AuthService } from "../../src/services/AuthService";
 import { seedPermissionCatalog } from "../../src/services/permissions/seedCatalog";
+import { permissionUsageTracker } from "../../src/services/permissions/permissionUsageTracker";
 import { assertConnectedToTestDb, resetIntegrationDb } from "../integration/_support/testDb";
 
 let fastify: FastifyInstance;
@@ -175,6 +176,32 @@ describe("Spec124 permission matrix API", () => {
       payload: { permissions: ["records.read"] },
     });
     expect(badRole.statusCode).toBe(404);
+  });
+
+  it("el uso registrado en el guard se refleja en la matriz tras el flush (spec 128)", async () => {
+    for (let i = 0; i < 2; i += 1) {
+      const res = await fastify.inject({ url: "/api/records", headers: auth(userToken) });
+      expect(res.statusCode).toBe(200);
+    }
+    await permissionUsageTracker.flush();
+
+    const res = await fastify.inject({
+      url: "/api/admin/permissions/matrix",
+      headers: auth(adminToken),
+    });
+    expect(res.statusCode).toBe(200);
+    const permissions: {
+      key: string;
+      usage: { lastUsedAt: string | null; useCount: number };
+    }[] = res.json().data.permissions;
+    const recordsRead = permissions.find((p) => p.key === "records.read");
+    expect(recordsRead?.usage.useCount).toBeGreaterThanOrEqual(2);
+    expect(recordsRead?.usage.lastUsedAt).not.toBeNull();
+    expect(Number.isNaN(Date.parse(recordsRead?.usage.lastUsedAt ?? ""))).toBe(false);
+    // Todo permiso declara usage (forma estable, AC3).
+    for (const permission of permissions) {
+      expect(typeof permission.usage.useCount).toBe("number");
+    }
   });
 
   it("PUT como Usuario responde 403 aunque el rol tenga el permiso en BD", async () => {
