@@ -3,12 +3,12 @@
 # - Misma topología que compose.yaml (db -> pgbouncer -> backend -> frontend -> gateway),
 #   NODE_ENV=production y migraciones/seed por DIRECT_URL.
 # - Las imágenes se CONSTRUYEN localmente con los Dockerfiles de producción
-#   (no se usa GHCR ni Portainer, no se tocan los tags pineados de compose.yaml).
+#   (no se usa GHCR, no se tocan los tags pineados de compose.yaml).
 # - OJO PG 18+: `PGDATA` es `/var/lib/postgresql/<major>/docker`; el entrypoint
 #   ABORTA si el volumen se monta en `/var/lib/postgresql/data` (ver #37).
 # - Aislado del DB-only local (compose.db.dev.yaml) y de prod (compose.yaml):
-#   proyecto, volúmenes, red y base de datos propios; sin proxy_net ni rutas /srv
-#   del servidor.
+#   proyecto, volúmenes, red y base de datos propios; sin proxy_net ni rutas
+#   de datos de producción.
 # - Único punto de entrada: el gateway en http://localhost:${STAGING_PORT:-8080}.
 #
 # Uso (siempre con env-file dedicado para no compartir `.env` con dev):

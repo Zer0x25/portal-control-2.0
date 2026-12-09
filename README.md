@@ -1,25 +1,24 @@
-# 🌐 Portal Control Interno (Server.lab)
+# Portal Control
 
-Esta es la configuración de despliegue para el **Portal Control**, integrado en la infraestructura de **Server.lab**.
+Guía de despliegue, configuración y desarrollo para **Portal Control**.
 
 ## 1. Arquitectura de Despliegue
 
-Este servicio se despliega como un Stack en **Server.lab** con la siguiente topología:
+La aplicación se despliega mediante Docker Compose (`compose.yaml`) con una topología agnóstica de infraestructura:
 
-- **Public Link:** `https://portal.tu-dominio.com`
-- **Ingress Proxy:** Caddy -> gateway (Nginx Custom Build)
+- **Ingress / Reverse Proxy:** Proxy inverso externo (ej. Caddy, Nginx, Traefik o Cloudflare Tunnel) conectado a la red Docker `proxy_net` apuntando al servicio `gateway`.
 - **Servicios Internos:**
-  - `gateway`: Gateway de la aplicación (Construido vía `nginx/Dockerfile`).
-  - `frontend`: Aplicación React/Vite.
-  - `backend`: API Node.js/Prisma.
+  - `gateway`: Gateway HTTP/Nginx de la aplicación (`nginx/Dockerfile`).
+  - `frontend`: Aplicación React/Vite (`frontend/Dockerfile`).
+  - `backend`: API Fastify/Node.js/Prisma (`backend/Dockerfile`).
   - `db`: PostgreSQL 18.4.
-  - `pgbouncer`: Gestor de conexiones a BD.
+  - `pgbouncer`: Pooler de conexiones a BD en modo `transaction`.
 
 ## 2. Configuración de Entorno
 
-### 2.1 Variables de Portainer
+### 2.1 Variables de Entorno de Producción
 
-Para mayor seguridad y compatibilidad GitOps, las variables de entorno se gestionan directamente en **Portainer (Stacks -> Environment Variables)**. No se requieren archivos físicos `.env` o `backend.env` en el servidor:
+Las variables de entorno se inyectan mediante un archivo `.env` junto a `compose.yaml` o desde el gestor de secretos/orquestador de tu servidor:
 
 1.  **Variables Críticas**:
     - `DB_PASSWORD`: Clave de PostgreSQL.
@@ -33,31 +32,30 @@ Para mayor seguridad y compatibilidad GitOps, las variables de entorno se gestio
 2.  **Opcionales**:
     - `EMAIL_*`: Configuración SMTP.
     - `PORT`: Puerto interno (default 4000).
-    - `BACKUP_HOST_PATH`: ruta persistente del host para respaldos. Recomendado: `/srv/server-lab/data/portal-control/backups`.
-    - `UPLOADS_HOST_PATH`: ruta persistente del host para uploads. Recomendado: `/srv/server-lab/data/portal-control/uploads`.
+    - `BACKUP_HOST_PATH`: Ruta persistente del host para respaldos (default `./data/backups`).
+    - `UPLOADS_HOST_PATH`: Ruta persistente del host para uploads (default `./data/uploads`).
 
-## 3. Despliegue GitOps (Portainer + GHCR)
+## 3. Despliegue (Docker Compose + GHCR)
 
-1.  Usa el archivo `compose.yaml` como manifiesto principal.
-2.  GitHub Actions construye y publica las imágenes en `ghcr.io` para `backend`, `frontend` y `gateway`.
-3.  Portainer debe desplegar el stack usando esas imágenes prebuild, no `build:` en el servidor.
-4.  El portal se integra automáticamente a la red `proxy_net`.
+1.  Usa `compose.yaml` como manifiesto principal en cualquier host con Docker Engine y el plugin Compose (`amd64` o `arm64`).
+2.  GitHub Actions valida las imágenes candidatas con Playwright y publica manifests multi-arch (`linux/amd64` y `linux/arm64`) en `ghcr.io` para `backend`, `frontend` y `gateway`, pinneando los digests en `compose.yaml`.
+3.  El servidor despliega usando esas imágenes preconstruidas (`docker compose pull && docker compose up -d`), sin compilar (`build:`) en producción.
+4.  La red externa `proxy_net` debe existir previamente (`docker network create proxy_net`) si usas un proxy inverso externo.
 
-### 3.1 Variables recomendadas para Portainer
+### 3.1 Variables opcionales de imágenes y almacenamiento
 
-- `IMAGE_TAG`: tag a desplegar. Default recomendado: `latest` para `main`.
-- `BACKEND_IMAGE`: opcional; por defecto `ghcr.io/zer0x25/portal-control-2-0-backend`
-- `FRONTEND_IMAGE`: opcional; por defecto `ghcr.io/zer0x25/portal-control-2-0-frontend`
-- `GATEWAY_IMAGE`: opcional; por defecto `ghcr.io/zer0x25/portal-control-2-0-gateway`
-- `BACKUP_HOST_PATH`: opcional; por defecto `/srv/server-lab/data/portal-control/backups`
-- `UPLOADS_HOST_PATH`: opcional; por defecto `/srv/server-lab/data/portal-control/uploads`
+- `BACKEND_IMAGE`: Sobrescribe la imagen pineada en `compose.yaml` (ej. `ghcr.io/zer0x25/portal-control-2-0-backend:latest`).
+- `FRONTEND_IMAGE`: Sobrescribe la imagen pineada en `compose.yaml` (ej. `ghcr.io/zer0x25/portal-control-2-0-frontend:latest`).
+- `GATEWAY_IMAGE`: Sobrescribe la imagen pineada en `compose.yaml` (ej. `ghcr.io/zer0x25/portal-control-2-0-gateway:latest`).
+- `BACKUP_HOST_PATH`: Opcional; por defecto `./data/backups`.
+- `UPLOADS_HOST_PATH`: Opcional; por defecto `./data/uploads`.
 
 ### 3.2 Flujo recomendado
 
 1.  Cambios locales en este repo.
 2.  `commit` + `push` a GitHub.
-3.  GitHub Actions valida, builda y publica imágenes.
-4.  Portainer hace redeploy del stack usando el nuevo tag.
+3.  GitHub Actions valida, construye, testea y publica las imágenes multi-arch en `ghcr.io`, actualizando los digests en `compose.yaml`.
+4.  En el servidor de producción: `git pull` (o actualización del manifiesto) seguido de `docker compose pull && docker compose up -d`.
 
 ### 3.3 Convención de commits
 
@@ -89,7 +87,7 @@ Cambios incompatibles deben marcarse explícitamente:
 - **Red:** Conectado a `proxy_net` (externa).
 - **Logs:** Configurados con rotación (10MB, max 3 archivos).
 - **Persistencia:** Datos almacenados en el volumen Docker `postgres_data`.
-- **Backups:** Deben escribirse en una ruta fija del host, fuera de `/data/compose/<stack-id>/`, para evitar dependencia del workspace interno de Portainer.
+- **Backups:** Se escriben en `BACKUP_HOST_PATH` (por defecto `./data/backups`), ruta persistente en el host fuera del ciclo de vida de los contenedores.
 - **Uploads:** Los archivos cargados por la aplicación, incluido `company-policy`, deben persistirse en una ruta fija del host para sobrevivir a redeploys y recreación de contenedores.
 
 ## 5. Desarrollo Local
@@ -137,17 +135,17 @@ En producción, `JWT_SECRET` se inyecta como secreto del orquestador; nunca se e
 
 ### 5.3 Staging local (ensayo del deploy de producción)
 
-`compose.staging.yaml` replica la topología de producción (`db` → `pgbouncer` → `backend` → `frontend` → `gateway`, `NODE_ENV=production`) en tu máquina, construyendo las imágenes con los Dockerfiles de producción. Está aislado de dev y de prod: proyecto Compose `portal-control-staging`, volúmenes, red y base de datos (`pweb3_staging`) propios, sin `proxy_net` ni rutas `/srv/...`.
+`compose.staging.yaml` replica la topología de producción (`db` → `pgbouncer` → `backend` → `frontend` → `gateway`, `NODE_ENV=production`) en tu máquina, construyendo las imágenes con los Dockerfiles de producción. Está aislado de dev y de prod: proyecto Compose `portal-control-staging`, volúmenes, red y base de datos (`pweb3_staging`) propios, sin `proxy_net` ni rutas de datos de producción.
 
-|                  | **Dev**                                     | **Staging local**                           | **Producción**        |
-| ---------------- | ------------------------------------------- | ------------------------------------------- | --------------------- |
-| Manifiesto       | `compose.db.dev.yaml`                       | `compose.staging.yaml`                      | `compose.yaml`        |
-| Proyecto Compose | `portal-control-localdb`                    | `portal-control-staging`                    | (Portainer)           |
-| Imágenes         | PostgreSQL en Docker; apps en host          | build `Dockerfile` de prod                  | GHCR `sha-*` prebuild |
-| `NODE_ENV`       | `development`                               | `production`                                | `production`          |
-| Base de datos    | `pweb3_dev` directa (host `5433`)           | `pweb3_staging` vía PgBouncer (host `5434`) | `pweb3` vía PgBouncer |
-| Acceso           | `:5173` (Vite), `:4000` (API), `:5433` (DB) | `http://localhost:8080` (gateway)           | dominio vía Caddy     |
-| Secretos         | defaults de dev                             | obligatorios en `.env.staging`              | Portainer             |
+|                  | **Dev**                                     | **Staging local**                           | **Producción**               |
+| ---------------- | ------------------------------------------- | ------------------------------------------- | ---------------------------- |
+| Manifiesto       | `compose.db.dev.yaml`                       | `compose.staging.yaml`                      | `compose.yaml`               |
+| Proyecto Compose | `portal-control-localdb`                    | `portal-control-staging`                    | Docker Compose / orquestador |
+| Imágenes         | PostgreSQL en Docker; apps en host          | build `Dockerfile` de prod                  | GHCR multi-arch por digest   |
+| `NODE_ENV`       | `development`                               | `production`                                | `production`                 |
+| Base de datos    | `pweb3_dev` directa (host `5433`)           | `pweb3_staging` vía PgBouncer (host `5434`) | `pweb3` vía PgBouncer        |
+| Acceso           | `:5173` (Vite), `:4000` (API), `:5433` (DB) | `http://localhost:8080` (gateway)           | dominio vía proxy inverso    |
+| Secretos         | defaults de dev                             | obligatorios en `.env.staging`              | `.env` o gestor de secretos  |
 
 ```bash
 cp .env.staging.example .env.staging   # completar JWT_SECRET y SEED_ADMIN_PASSWORD

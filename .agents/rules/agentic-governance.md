@@ -9,7 +9,7 @@ description: Invariants for agentic workflow, rule hygiene, AGENTS.md budget, an
 
 - **`AGENTS.md` (Always-On Global)**: Invariantes críticas del proyecto que aplican a toda tarea. Límite estricto: &le; 120 líneas (&le; 8 KB) para evitar truncamiento en el system prompt.
 - **`.agents/rules/*.md` (On-Demand)**: Directrices técnicas detalladas de un dominio específico (BD, API, linting, CI). Siempre deben incluir YAML frontmatter con `trigger: model_decision` y una `description` concisa.
-- **`README.md` (Operación Humana)**: Topología de infraestructura, configuración de Portainer, setup local para desarrolladores.
+- **`README.md` (Operación Humana)**: Topología de infraestructura, configuración de despliegue en producción, setup local para desarrolladores.
 - **`specs/` y `docs/` (Histórico & Producto)**: Especificaciones BDD/TDD, deudas de módulos, backlogs y ADRs.
 
 ## 2. Prohibiciones de Inclusión en AGENTS.md

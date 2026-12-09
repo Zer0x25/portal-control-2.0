@@ -87,8 +87,8 @@ services:
       echo '>>> [DOCKER] Servidor iniciando (via PgBouncer)...' &&
       npm start"
     volumes:
-      - ${BACKUP_HOST_PATH:-/srv/server-lab/data/portal-control/backups}:/app/backups
-      - ${UPLOADS_HOST_PATH:-/srv/server-lab/data/portal-control/uploads}:/app/uploads
+      - ${BACKUP_HOST_PATH:-./data/backups}:/app/backups
+      - ${UPLOADS_HOST_PATH:-./data/uploads}:/app/uploads
     depends_on:
       pgbouncer:
         condition: service_healthy

@@ -36,7 +36,7 @@ Service-level observability baseline for `portal-control` on top of the shared `
 
 - backend memory growth over time
 - DB storage growth inside `postgres_data`
-- backup and uploads growth at `/srv/server-lab/services/portal-control`
+- backup and uploads growth in the configured host paths (`BACKUP_HOST_PATH` / `UPLOADS_HOST_PATH`)
 - CPU spikes during migrations, seeding, or backup operations
 
 ## Dashboard Needed
