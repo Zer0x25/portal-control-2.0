@@ -144,6 +144,25 @@ describe("permissionMatrixService (spec 124 AC6)", () => {
     expect(matrix.roles.find((r) => r.key === "Usuario")?.permissions).toContain("records.punch");
   });
 
+  it("getMatrix incluye routes del índice inyectado (spec 125 AC3)", async () => {
+    const { deps } = fakeDeps(fakeState());
+    const routes = [
+      { method: "GET", url: "/api/records", authenticated: true, permissions: ["records.read"] },
+      { method: "GET", url: "/api/health", authenticated: false, permissions: [] },
+    ] as unknown as ReturnType<NonNullable<PermissionMatrixDeps["routeIndex"]>>;
+    deps.routeIndex = () => routes;
+    const service = createPermissionMatrixService(deps);
+    const matrix = await service.getMatrix();
+    expect(matrix.routes).toEqual(routes);
+  });
+
+  it("getMatrix sin índice inyectado devuelve routes vacío", async () => {
+    const { deps } = fakeDeps(fakeState());
+    const service = createPermissionMatrixService(deps);
+    const matrix = await service.getMatrix();
+    expect(matrix.routes).toEqual([]);
+  });
+
   it("getMatrix con BD vacía cae al catálogo en código", async () => {
     const state = fakeState();
     state.permissions.clear();

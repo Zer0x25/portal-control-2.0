@@ -26,17 +26,20 @@ function assertMfaIfRequired(
 }
 
 export function requirePermission(permission: PermissionKey): onRequestHookHandler {
-  return async (request) => {
+  const handler: onRequestHookHandler = async (request) => {
     if (!request.user || !subjectHasAnyPermission(request.user, [permission])) {
       throw new ForbiddenError(`Acceso denegado: se requiere el permiso ${permission}`);
     }
     assertMfaIfRequired(request.user, [permission]);
   };
+  // Etiqueta para el índice de rutas (spec 125): `getHookPermissions` la lee
+  // al registrar la ruta; no altera la ejecución del guard.
+  return Object.assign(handler, { requiredPermissions: [permission] as readonly PermissionKey[] });
 }
 
 /** Pase si el sujeto tiene al menos uno de los permisos (p. ej. records.punch | kiosk.punch). */
 export function requireAnyPermission(...permissions: PermissionKey[]): onRequestHookHandler {
-  return async (request) => {
+  const handler: onRequestHookHandler = async (request) => {
     if (!request.user || !subjectHasAnyPermission(request.user, permissions)) {
       throw new ForbiddenError(
         `Acceso denegado: se requiere alguno de los permisos ${permissions.join(", ")}`,
@@ -44,4 +47,7 @@ export function requireAnyPermission(...permissions: PermissionKey[]): onRequest
     }
     assertMfaIfRequired(request.user, permissions);
   };
+  return Object.assign(handler, {
+    requiredPermissions: [...permissions] as readonly PermissionKey[],
+  });
 }

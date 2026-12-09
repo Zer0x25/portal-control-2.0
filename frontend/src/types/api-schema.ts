@@ -4803,7 +4803,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Obtener la matriz de permisos por rol (spec 124) */
+    /** Obtener la matriz de permisos por rol con el índice de rutas por permiso (spec 124, spec 125) */
     get: {
       parameters: {
         query?: never;

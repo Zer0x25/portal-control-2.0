@@ -1,9 +1,18 @@
 import { request as apiRequest } from "./apiClient";
 
+export interface PermissionRouteEntry {
+  method: string;
+  url: string;
+  authenticated: boolean;
+  permissions: string[];
+}
+
 export interface PermissionMatrixData {
   source: "db" | "code";
   permissions: { key: string; description: string; category: string; requiresMfa: boolean }[];
   roles: { key: string; name: string; permissions: string[] }[];
+  /** Rutas registradas con el permiso que exige cada una (spec 125). */
+  routes: PermissionRouteEntry[];
 }
 
 export interface RolePermissionsResult {

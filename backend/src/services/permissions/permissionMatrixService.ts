@@ -7,6 +7,7 @@ import {
   isPermissionKey,
   permissionsForRole,
 } from "../../platform/fastify/permissions/catalog";
+import type { PermissionRouteEntry } from "../../platform/fastify/permissions/routeIndex";
 
 export interface PermissionMatrixAuditEntry {
   actorUsername: string;
@@ -23,12 +24,16 @@ export interface PermissionMatrixDeps {
   >;
   withTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
   audit(entry: PermissionMatrixAuditEntry): Promise<void>;
+  /** Índice de rutas del proceso (spec 125); ausente en tests puros de servicio. */
+  routeIndex?: () => PermissionRouteEntry[];
 }
 
 export interface PermissionMatrixView {
   source: "db" | "code";
   permissions: { key: string; description: string; category: string; requiresMfa: boolean }[];
   roles: { key: string; name: string; permissions: string[] }[];
+  /** Rutas registradas con el permiso que exige cada una (spec 125, AC3). */
+  routes: PermissionRouteEntry[];
 }
 
 export interface RolePermissionsUpdate {
@@ -56,6 +61,7 @@ function catalogMatrix(): PermissionMatrixView {
       name: key,
       permissions: [...permissionsForRole(key)],
     })),
+    routes: [],
   };
 }
 
@@ -76,7 +82,8 @@ export function createPermissionMatrixService(deps: PermissionMatrixDeps) {
           },
         }),
       ]);
-      if (permissions.length === 0 || roles.length === 0) return catalogMatrix();
+      const routes = deps.routeIndex?.() ?? [];
+      if (permissions.length === 0 || roles.length === 0) return { ...catalogMatrix(), routes };
       return {
         source: "db",
         permissions,
@@ -85,6 +92,7 @@ export function createPermissionMatrixService(deps: PermissionMatrixDeps) {
           name: role.name,
           permissions: role.permissions.map(({ permission }) => permission.key),
         })),
+        routes,
       };
     },
 

@@ -65,6 +65,37 @@ describe("Spec124 permission matrix API", () => {
     expect(sa.permissions).toContain("permissions.manage");
   });
 
+  it("GET matrix incluye el índice de rutas derivado de los guards (spec 125)", async () => {
+    const res = await fastify.inject({
+      url: "/api/admin/permissions/matrix",
+      headers: auth(adminToken),
+    });
+    expect(res.statusCode).toBe(200);
+    const routes: {
+      method: string;
+      url: string;
+      authenticated: boolean;
+      permissions: string[];
+    }[] = res.json().data.routes;
+    expect(routes.length).toBeGreaterThan(100);
+    const byRoute = (method: string, url: string) =>
+      routes.find((r) => r.method === method && r.url === url);
+    expect(byRoute("GET", "/api/records")?.permissions).toEqual([
+      "records.read",
+      "records.readOwn",
+    ]);
+    expect(byRoute("POST", "/api/records/punch")?.permissions).toEqual([
+      "records.punch",
+      "kiosk.punch",
+    ]);
+    expect(byRoute("GET", "/api/admin/permissions/matrix")?.permissions).toEqual([
+      "permissions.read",
+    ]);
+    const health = byRoute("GET", "/api/health");
+    expect(health?.permissions).toEqual([]);
+    expect(health?.authenticated).toBe(false);
+  });
+
   it("GET matrix sin permissions.read responde 403", async () => {
     const res = await fastify.inject({
       url: "/api/admin/permissions/matrix",

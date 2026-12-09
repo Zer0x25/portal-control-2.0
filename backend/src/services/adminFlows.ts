@@ -15,11 +15,14 @@ import { systemOperationService } from "./systemOperationService";
 import { runtimeControlService } from "./runtimeControlService";
 import prisma, { withDirectTransaction } from "./db";
 import { createPermissionMatrixService } from "./permissions/permissionMatrixService";
+import { permissionRouteIndex } from "../platform/fastify/permissions/routeIndex";
 
 const permissionMatrixService = createPermissionMatrixService({
   client: prisma,
   withTransaction: (fn) => withDirectTransaction(fn),
   audit: (entry) => auditService.log(entry),
+  // Late-bound: el índice se puebla durante el registro de rutas de la app.
+  routeIndex: () => permissionRouteIndex.routes,
 });
 const flows = createAdminFlows({
   stats: () => AdminService.getSystemStats(),
