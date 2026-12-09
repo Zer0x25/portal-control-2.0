@@ -95,6 +95,9 @@ services:
       DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-password}@pgbouncer:5432/${DB_NAME:-pweb3_staging}?schema=public&pgbouncer=true&connection_limit=1
       DIRECT_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-password}@db:5432/${DB_NAME:-pweb3_staging}?schema=public
       # Correo vacío por defecto: staging local no debe enviar correos reales.
+      # RBAC (spec 124/126): fuente de la matriz y exigencia MFA en sensibles.
+      PERMISSIONS_SOURCE: ${PERMISSIONS_SOURCE:-code}
+      PERMISSIONS_REQUIRE_MFA: ${PERMISSIONS_REQUIRE_MFA:-true}
       EMAIL_HOST: ${EMAIL_HOST:-}
       EMAIL_PORT: ${EMAIL_PORT:-587}
       EMAIL_USER: ${EMAIL_USER:-}
