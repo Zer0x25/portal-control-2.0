@@ -86,3 +86,49 @@ test("restored candidates must match source, owner, local tags and every image I
   delete missing.images.gateway;
   assert.throws(() => verifyManifest(missing, expected, inspect), /Missing/);
 });
+
+test("publish-amd64 + publish-multiarch creates multi-arch manifest and pins it", (t) => {
+  const f = fixture(t);
+  const arm64Digest = "sha256:" + "c".repeat(64);
+  const multiDigest = "sha256:" + "d".repeat(64);
+  const commands = [];
+  const runMulti = (cmd) =>
+    require("./release-images.cjs").main(cmd, path.join(f.dir, "release-images.json"), (...args) => {
+      commands.push(args);
+      if (args[0] === "image") return "tested";
+      if (args[0] === "push") return `image: digest: ${digest} size: 123`;
+      if (args[0] === "buildx" && args[1] === "imagetools" && args[2] === "inspect") {
+        const ref = args[3];
+        return ref.endsWith("-arm64") ? `Digest:    ${arm64Digest}\n` : `Digest:    ${multiDigest}\n`;
+      }
+      return "";
+    });
+
+  runMulti("publish-amd64");
+  const afterAmd64 = JSON.parse(fs.readFileSync(path.join(f.dir, "release-images.json")));
+  assert.equal(afterAmd64.publishedAt, undefined);
+  assert.equal(afterAmd64.images.backend.amd64, `ghcr.io/owner/portal-control-2-0-backend@${digest}`);
+  assert.throws(() => runMulti("pin"), /not published/);
+
+  runMulti("publish-multiarch");
+  const afterMulti = JSON.parse(fs.readFileSync(path.join(f.dir, "release-images.json")));
+  assert.ok(afterMulti.publishedAt);
+  assert.equal(afterMulti.images.backend.arm64, `ghcr.io/owner/portal-control-2-0-backend@${arm64Digest}`);
+  assert.equal(afterMulti.images.backend.published, `ghcr.io/owner/portal-control-2-0-backend@${multiDigest}`);
+
+  const createCalls = commands.filter((args) => args[0] === "buildx" && args[2] === "create");
+  assert.equal(createCalls.length, 3);
+  assert.ok(createCalls[0].includes("-t"));
+  assert.ok(createCalls[0].includes(`ghcr.io/owner/portal-control-2-0-backend@${digest}`));
+  assert.ok(createCalls[0].includes(`ghcr.io/owner/portal-control-2-0-backend@${arm64Digest}`));
+
+  fs.copyFileSync(path.join(f.previous, "compose.yaml"), path.join(f.dir, "compose.yaml"));
+  runMulti("pin");
+  const composed = fs.readFileSync("compose.yaml", "utf8");
+  assert.equal((composed.match(new RegExp(`@${multiDigest}`, "g")) || []).length, 3);
+});
+
+test("publish-multiarch rejects missing amd64 digest", (t) => {
+  const f = fixture(t);
+  assert.throws(() => f.run("publish-multiarch"), /Invalid digest reference/);
+});

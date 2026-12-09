@@ -161,17 +161,17 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publish tested images without rebuilding
+      - name: Publish tested amd64 images without rebuilding
         env:
           TAG_INPUT: ${{ inputs.tag_name || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
         run: |
           node scripts/release-images.cjs verify
-          node scripts/release-images.cjs publish
-      - name: Save published manifest for pinning
+          node scripts/release-images.cjs publish-amd64
+      - name: Save amd64 manifest for multi-arch merge
         id: manifest
         uses: actions/upload-artifact@v4
         with:
-          name: published-images-${{ github.run_id }}-${{ github.run_attempt }}
+          name: amd64-images-${{ github.run_id }}-${{ github.run_attempt }}
           path: release-images.json
           retention-days: 7
           if-no-files-found: error
@@ -191,8 +191,73 @@ jobs:
       - name: Clean isolated stack
         if: always()
         run: docker compose down -v --remove-orphans
+  publish-arm64:
+    name: Build ARM64 and publish multi-arch
+    needs: [build, release]
+    # Uses QEMU on ubuntu-latest for universal compatibility; can switch to ubuntu-24.04-arm (and drop setup-qemu-action) if native ARM64 runners are available.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    outputs:
+      manifest_artifact_id: ${{ steps.manifest.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build.outputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Restore amd64 manifest
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.release.outputs.manifest_artifact_id }}
+          merge-multiple: true
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Resolve lowercase image owner
+        run: echo "IMAGE_OWNER_LOWER=${IMAGE_OWNER,,}" >> "$GITHUB_ENV"
+      - name: Build and push ARM64 images
+        uses: docker/bake-action@v6
+        env:
+          BACKEND_IMAGE: ghcr.io/${{ env.IMAGE_OWNER_LOWER }}/portal-control-2-0-backend:sha-${{ needs.build.outputs.source_sha }}-arm64
+          FRONTEND_IMAGE: ghcr.io/${{ env.IMAGE_OWNER_LOWER }}/portal-control-2-0-frontend:sha-${{ needs.build.outputs.source_sha }}-arm64
+          GATEWAY_IMAGE: ghcr.io/${{ env.IMAGE_OWNER_LOWER }}/portal-control-2-0-gateway:sha-${{ needs.build.outputs.source_sha }}-arm64
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+        with:
+          files: docker-bake.hcl
+          targets: backend,frontend,gateway
+          push: true
+          set: |
+            *.platform=linux/arm64
+            backend.cache-from=type=gha,scope=portal-control-2-0-backend-arm64
+            backend.cache-to=type=gha,mode=max,scope=portal-control-2-0-backend-arm64
+            frontend.cache-from=type=gha,scope=portal-control-2-0-frontend-arm64
+            frontend.cache-to=type=gha,mode=max,scope=portal-control-2-0-frontend-arm64
+            gateway.cache-from=type=gha,scope=portal-control-2-0-gateway-arm64
+            gateway.cache-to=type=gha,mode=max,scope=portal-control-2-0-gateway-arm64
+      - name: Publish multi-arch manifests (amd64 + arm64)
+        env:
+          TAG_INPUT: ${{ inputs.tag_name || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
+        run: node scripts/release-images.cjs publish-multiarch
+      - name: Save published manifest for pinning
+        id: manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: published-images-${{ github.run_id }}-${{ github.run_attempt }}
+          path: release-images.json
+          retention-days: 7
+          if-no-files-found: error
   pin-stack-images:
-    needs: release
+    needs: publish-arm64
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -204,7 +269,7 @@ jobs:
           ref: main
       - uses: actions/download-artifact@v4
         with:
-          artifact-ids: ${{ needs.release.outputs.manifest_artifact_id }}
+          artifact-ids: ${{ needs.publish-arm64.outputs.manifest_artifact_id }}
           merge-multiple: true
           path: release-validation
       - name: Pin published digests
