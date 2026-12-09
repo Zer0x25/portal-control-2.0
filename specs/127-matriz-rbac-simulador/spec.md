@@ -1,6 +1,6 @@
 # Spec 127: Simulador de acceso efectivo, alertas SoD y export CSV de la matriz
 
-- Estado: Aprobado
+- Estado: Implementado
 - Autor: zer0x
 - Fecha: 2026-12-09
 - ADR relacionado: ADR-0036 (RBAC híbrido, specs 124–126)

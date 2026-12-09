@@ -1445,6 +1445,13 @@ export const CERTIFIED_DESIGN_SYSTEM_STORIES = [
       "totalPermissions",
       "onToggleCategory",
       "onJumpToPermission",
+      "simulatorRoleKey",
+      "onSelectSimulatorRole",
+      "simulatorUsesDraft",
+      "simulation",
+      "simulatorGrouped",
+      "sodWarnings",
+      "onExportCsv",
     ],
   },
   {
