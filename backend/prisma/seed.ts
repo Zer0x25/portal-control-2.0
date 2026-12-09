@@ -1,6 +1,7 @@
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcryptjs";
+import { seedPermissionCatalog } from "../src/services/permissions/seedCatalog";
 import process from "process";
 
 // Seed explicito (Prisma 7 ya no auto-ejecuta seed en migrate). Misma
@@ -73,6 +74,10 @@ async function main() {
   // (compose.staging.yaml); never on real prod. Idempotent + non-destructive.
   await ensureBetterAuthCredentialAccount(admin);
 
+  // Catálogo RBAC (spec 124): idempotente; en prod cubre el backfill de
+  // usuarios existentes antes de la salida temprana.
+  await seedPermissionCatalog(prisma);
+
   const seedE2eUsers = (process.env.SEED_E2E_USERS || "").trim() === "1";
   if (isProd && !seedE2eUsers) {
     console.log("Production mode: seeded admin user only.");
@@ -120,6 +125,9 @@ async function main() {
       });
 
   await ensureBetterAuthCredentialAccount(testUser);
+
+  // Segundo pase: asigna rol DB al usuario recién creado en dev.
+  await seedPermissionCatalog(prisma);
 
   console.log({
     adminUsername: admin.username,

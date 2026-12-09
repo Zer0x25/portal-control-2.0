@@ -12,7 +12,7 @@ import {
   ShiftQuerySchema,
 } from "../../../models/schemas/shift.schemas";
 import { validateRequest } from "../../../platform/fastify/validation";
-import { ForbiddenError } from "../../../utils/AppError";
+import { requirePermission } from "../../../platform/fastify/permissions";
 import type { ShiftFlows } from "../application/flows";
 import type {
   ShiftQuery,
@@ -26,15 +26,14 @@ export const shiftsPlugin: FastifyPluginAsync<{
   service: ShiftFlows;
   authenticate: onRequestHookHandler;
 }> = async (app, options) => {
-  const supervisor: onRequestHookHandler = async (req) => {
-    if (
-      !req.user?.role ||
-      !["Super_Administrador", "Administrador", "Supervisor"].includes(req.user.role)
-    )
-      throw new ForbiddenError("Acceso denegado: Se requieren permisos de Supervisor o superior");
-  };
-  const read = { config: { requiresAuth: true }, onRequest: options.authenticate },
-    write = { config: { requiresAuth: true }, onRequest: [options.authenticate, supervisor] };
+  const read = {
+      config: { requiresAuth: true },
+      onRequest: [options.authenticate, requirePermission("shifts.read")],
+    },
+    write = {
+      config: { requiresAuth: true },
+      onRequest: [options.authenticate, requirePermission("shifts.write")],
+    };
   const params = z.object({ id: z.string() });
   // Query validators on legacy schedule routes are markers; application keeps manual checks.
   const manual = validateRequest("query", z.unknown());

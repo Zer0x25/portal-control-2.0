@@ -13,7 +13,7 @@ import {
 } from "../../../models/schemas/time-correction.schemas";
 import { validateRequest } from "../../../platform/fastify/validation";
 import { sendHttpStream } from "../../../platform/fastify/stream";
-import { ForbiddenError } from "../../../utils/AppError";
+import { requireAnyPermission, requirePermission } from "../../../platform/fastify/permissions";
 import type { ExcelHttpStream } from "../../../utils/httpStream";
 import type { RecordFlows } from "../application/flows";
 import type {
@@ -38,37 +38,21 @@ export const recordsPlugin: FastifyPluginAsync<{
   service: RecordsHttpService;
   authenticate: onRequestHookHandler;
 }> = async (app, options) => {
-  const supervisor: onRequestHookHandler = async (request) => {
-    if (
-      !request.user?.role ||
-      !["Super_Administrador", "Administrador", "Supervisor", "Reloj_Control"].includes(
-        request.user.role,
-      )
-    )
-      throw new ForbiddenError("Acceso denegado: Se requieren permisos de Supervisor o superior");
+  const read = {
+    config: { requiresAuth: true },
+    onRequest: [options.authenticate, requirePermission("records.read")],
   };
-  const punchAllowed: onRequestHookHandler = async (request) => {
-    if (request.user?.role === "Fiscalizador" || request.user?.role === "Supervisor") {
-      throw new ForbiddenError("Acceso denegado: Este rol es de solo lectura para marcajes");
-    }
-  };
-  const writer: onRequestHookHandler = async (request) => {
-    if (
-      !request.user?.role ||
-      !["Super_Administrador", "Administrador", "Reloj_Control"].includes(request.user.role)
-    ) {
-      throw new ForbiddenError("Acceso denegado: Este rol es de solo lectura para jornadas");
-    }
-  };
-  const read = { config: { requiresAuth: true }, onRequest: options.authenticate };
   const punchGuard = {
     config: { requiresAuth: true },
-    onRequest: [options.authenticate, punchAllowed],
+    onRequest: [options.authenticate, requireAnyPermission("records.punch", "kiosk.punch")],
   };
-  const write = { config: { requiresAuth: true }, onRequest: [options.authenticate, writer] };
+  const write = {
+    config: { requiresAuth: true },
+    onRequest: [options.authenticate, requirePermission("records.write")],
+  };
   const integrityRead = {
     config: { requiresAuth: true },
-    onRequest: [options.authenticate, supervisor],
+    onRequest: [options.authenticate, requirePermission("records.integrityVerify")],
   };
   const params = z.object({ id: z.string() });
   app.post<{ Body: PunchInput }>(
@@ -78,30 +62,19 @@ export const recordsPlugin: FastifyPluginAsync<{
   );
   app.get<{ Querystring: RecordQuery }>(
     "/api/records",
-    { ...read, preHandler: validateRequest("query", TimeRecordQuerySchema) },
+    {
+      ...read,
+      // El kiosco solo lee lo propio: el servicio acota por employeeId del token.
+      onRequest: [options.authenticate, requireAnyPermission("records.read", "records.readOwn")],
+      preHandler: validateRequest("query", TimeRecordQuerySchema),
+    },
     (req) => options.service.list(req.query, req.user),
   );
   app.get<{ Querystring: { ids: string } }>(
     "/api/records/indicators",
     {
       ...read,
-      onRequest: [
-        options.authenticate,
-        async (request) => {
-          if (
-            !request.user?.role ||
-            ![
-              "Super_Administrador",
-              "Administrador",
-              "Supervisor",
-              "Reloj_Control",
-              "Fiscalizador",
-            ].includes(request.user.role)
-          ) {
-            throw new ForbiddenError("Acceso denegado");
-          }
-        },
-      ],
+      onRequest: [options.authenticate, requirePermission("records.indicators")],
       preHandler: validateRequest(
         "query",
         z.object({

@@ -75,6 +75,9 @@ services:
       EMAIL_PASS: ${EMAIL_PASS}
       # Auditoria e Integridad
       DISABLE_INTEGRITY_AUDIT: ${DISABLE_INTEGRITY_AUDIT:-false}
+      # RBAC (spec 124): fuente de la matriz y exigencia MFA en permisos sensibles.
+      PERMISSIONS_SOURCE: ${PERMISSIONS_SOURCE:-code}
+      PERMISSIONS_REQUIRE_MFA: ${PERMISSIONS_REQUIRE_MFA:-true}
       BACKUP_ENABLED: ${BACKUP_ENABLED:-true}
     # tini (-s) como entrypoint (PID 1) hace reaps de procesos hijos (evita zombies de prisma/seed/backup).
     # Requiere tini instalado en la imagen del backend (apk add tini en el Dockerfile).

@@ -46,7 +46,9 @@ describe("Catálogo del design system (spec 038)", () => {
 
     const app = readFileSync(path.join(frontendRoot, "src/App.tsx"), "utf8");
     expect(app).toContain("ROUTES.DESIGN_SYSTEM");
-    expect(app).toMatch(/ROUTES\.DESIGN_SYSTEM[\s\S]{0,400}requiredRoles=\{\[ROLES\.ADMIN\]\}/);
+    expect(app).toMatch(
+      /ROUTES\.DESIGN_SYSTEM[\s\S]{0,400}requiredPermissions=\{\["admin\.read"\]\}/,
+    );
   });
 
   it("el Sidebar ofrece el catalogo solo a Super_Administrador", () => {
@@ -55,7 +57,7 @@ describe("Catálogo del design system (spec 038)", () => {
       "utf8",
     );
     expect(sidebarMenu).toContain("ROUTES.DESIGN_SYSTEM");
-    expect(sidebarMenu).toMatch(/role === "Super_Administrador"[\s\S]{0,200}ROUTES\.DESIGN_SYSTEM/);
+    expect(sidebarMenu).toMatch(/can\("admin\.read"\)[\s\S]{0,200}ROUTES\.DESIGN_SYSTEM/);
   });
 
   it("el showcase modal queda reemplazado por la ruta", () => {

@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
-import { projectRealtimeEvent } from "../../src/modules/realtime";
+import { createRealtimeProjector } from "../../src/modules/realtime";
+import { rolesWithPermission } from "../../src/platform/fastify/permissions/catalog";
+
+const projectRealtimeEvent = createRealtimeProjector({
+  supervisors: new Set(rolesWithPermission("records.integrityVerify")),
+  auditViewers: new Set(rolesWithPermission("audit.read")),
+});
 const user = (role: string, employeeId?: string) => ({
   id: role,
   username: role,

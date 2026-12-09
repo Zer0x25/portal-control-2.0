@@ -7,7 +7,7 @@ import {
   UpdateCorrectionStatusSchema,
 } from "../../../models/schemas/time-correction.schemas";
 import { validateRequest } from "../../../platform/fastify/validation";
-import { ForbiddenError } from "../../../utils/AppError";
+import { requirePermission } from "../../../platform/fastify/permissions";
 import type { CorrectionFlows } from "../application/flows";
 import type {
   CorrectionInput,
@@ -18,15 +18,13 @@ export const correctionsPlugin: FastifyPluginAsync<{
   service: CorrectionFlows;
   authenticate: onRequestHookHandler;
 }> = async (app, options) => {
-  const read = { config: { requiresAuth: true }, onRequest: options.authenticate };
-  const resolver: onRequestHookHandler = async (request) => {
-    if (
-      !request.user?.role ||
-      !["Super_Administrador", "Administrador", "Supervisor"].includes(request.user.role)
-    )
-      throw new ForbiddenError(
-        "Acceso denegado: Solo Supervisor, Supervisor Elevado o Super_Administrador pueden resolver correcciones",
-      );
+  const read = {
+    config: { requiresAuth: true },
+    onRequest: [options.authenticate, requirePermission("corrections.read")],
+  };
+  const create = {
+    config: { requiresAuth: true },
+    onRequest: [options.authenticate, requirePermission("corrections.create")],
   };
   const params = z.object({ id: z.string() });
   app.get<{ Querystring: CorrectionQuery }>(
@@ -46,7 +44,7 @@ export const correctionsPlugin: FastifyPluginAsync<{
   );
   app.post<{ Body: CorrectionInput }>(
     "/api/corrections",
-    { ...read, preHandler: validateRequest("body", CorrectionRequestSchema) },
+    { ...create, preHandler: validateRequest("body", CorrectionRequestSchema) },
     async (req, reply) => {
       const result = await options.service.create(req.body, req.user);
       return reply.code(result.status).send(result.body);
@@ -56,7 +54,7 @@ export const correctionsPlugin: FastifyPluginAsync<{
     "/api/corrections/:id/status",
     {
       config: { requiresAuth: true },
-      onRequest: [options.authenticate, resolver],
+      onRequest: [options.authenticate, requirePermission("corrections.resolve")],
       preHandler: [
         validateRequest("params", params),
         validateRequest("body", UpdateCorrectionStatusSchema),

@@ -17,6 +17,8 @@ export interface User extends Syncable {
   employeeId?: string;
   mustChangePassword?: boolean;
   mfaEnabled?: boolean;
+  /** Permisos efectivos RBAC (spec 124); ausente en sesiones legacy. */
+  permissions?: string[];
 }
 
 export type EmployeeStatus = "Activo" | "Archivado";

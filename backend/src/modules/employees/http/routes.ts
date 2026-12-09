@@ -9,6 +9,7 @@ import {
 } from "../../../models/schemas/employee.schemas";
 import { validateRequest } from "../../../platform/fastify/validation";
 import { ForbiddenError } from "../../../utils/AppError";
+import { requirePermission, subjectHasPermission } from "../../../platform/fastify/permissions";
 import { employeeClockingOptionsResponse } from "./responseSchemas";
 import type { ExcelHttpStream } from "../../../utils/httpStream";
 import type { EmployeeFlows } from "../application/flows";
@@ -30,17 +31,19 @@ export interface EmployeesPluginOptions {
   authenticate: onRequestHookHandler;
 }
 export const employeesPlugin: FastifyPluginAsync<EmployeesPluginOptions> = async (app, options) => {
-  const supervisor: onRequestHookHandler = async (request) => {
-    if (
-      !request.user?.role ||
-      !["Super_Administrador", "Administrador", "Supervisor", "Reloj_Control"].includes(
-        request.user.role,
-      )
-    )
-      throw new ForbiddenError("Acceso denegado: Se requieren permisos de Supervisor o superior");
+  const read = {
+    config: { requiresAuth: true },
+    onRequest: [options.authenticate, requirePermission("employees.read")],
   };
-  const read = { config: { requiresAuth: true }, onRequest: options.authenticate };
-  const write = { config: { requiresAuth: true }, onRequest: [options.authenticate, supervisor] };
+  const authOnly = { config: { requiresAuth: true }, onRequest: options.authenticate };
+  const write = {
+    config: { requiresAuth: true },
+    onRequest: [options.authenticate, requirePermission("employees.write")],
+  };
+  const exportRoute = {
+    config: { requiresAuth: true },
+    onRequest: [options.authenticate, requirePermission("employees.export")],
+  };
   app.get<{ Querystring: EmployeeQuery }>(
     "/api/employees/kiosk",
     { preHandler: validateRequest("query", EmployeeQuerySchema) },
@@ -48,7 +51,7 @@ export const employeesPlugin: FastifyPluginAsync<EmployeesPluginOptions> = async
   );
   app.get(
     "/api/employees/clocking-options",
-    { ...read, schema: { response: { 200: employeeClockingOptionsResponse } } },
+    { ...authOnly, schema: { response: { 200: employeeClockingOptionsResponse } } },
     async (request) => options.service.listClockingOptions(request.user),
   );
   app.get<{ Querystring: EmployeeQuery }>(
@@ -67,7 +70,7 @@ export const employeesPlugin: FastifyPluginAsync<EmployeesPluginOptions> = async
   app.put<{ Params: { id: string }; Body: EmployeeUpdateInput }>(
     "/api/employees/:id",
     {
-      ...read,
+      ...authOnly,
       preHandler: [
         validateRequest("params", z.object({ id: z.string() })),
         validateRequest("body", EmployeeSchema.partial()),
@@ -76,8 +79,7 @@ export const employeesPlugin: FastifyPluginAsync<EmployeesPluginOptions> = async
     async (request) => {
       const role = request.user?.role;
       const isSupervisorOrAbove =
-        role !== undefined &&
-        ["Super_Administrador", "Administrador", "Supervisor", "Reloj_Control"].includes(role);
+        request.user !== undefined && subjectHasPermission(request.user, "employees.write");
       const isKioskSelf =
         role === "Kiosk_Employee" &&
         (request.user?.employeeId
@@ -104,7 +106,7 @@ export const employeesPlugin: FastifyPluginAsync<EmployeesPluginOptions> = async
   );
   app.get<{ Querystring: { search?: string; status?: string; area?: string } }>(
     "/api/employees/export",
-    { ...write, preHandler: validateRequest("query", EmployeeQuerySchema) },
+    { ...exportRoute, preHandler: validateRequest("query", EmployeeQuerySchema) },
     async (request, reply) => {
       reply.header(
         "Content-Type",

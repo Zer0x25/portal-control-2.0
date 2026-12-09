@@ -3,7 +3,13 @@ import bcrypt from "bcryptjs";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createFastifyRuntime } from "../../src/fastify/runtime";
-import { projectRealtimeEvent } from "../../src/modules/realtime/application/eventPolicy";
+import { createRealtimeProjector } from "../../src/modules/realtime/application/eventPolicy";
+import { rolesWithPermission } from "../../src/platform/fastify/permissions/catalog";
+
+const projectRealtimeEvent = createRealtimeProjector({
+  supervisors: new Set(rolesWithPermission("records.integrityVerify")),
+  auditViewers: new Set(rolesWithPermission("audit.read")),
+});
 import { AuthService } from "../../src/services/AuthService";
 import { prismaDirect } from "../../src/services/db";
 import { clearLoginFailures } from "../../src/services/loginFailures";

@@ -1,7 +1,15 @@
 import crypto from "node:crypto";
 import { Server as SocketIOServer, type Socket } from "socket.io";
 import { Server as HTTPServer } from "http";
-import { projectRealtimeEvent } from "../modules/realtime";
+import { createRealtimeProjector } from "../modules/realtime";
+import { rolesWithPermission } from "../platform/fastify/permissions/catalog";
+
+// Sets derivados del catálogo RBAC (spec 124 AC9): la capa de aplicación
+// de realtime permanece pura y recibe los conjuntos por inyección.
+const projectRealtimeEvent = createRealtimeProjector({
+  supervisors: new Set(rolesWithPermission("records.integrityVerify")),
+  auditViewers: new Set(rolesWithPermission("audit.read")),
+});
 import type { AuthUser } from "../modules/auth";
 import { getAllowedOrigins, isOriginAllowed } from "../utils/corsPolicy";
 import { logger } from "../utils/logger";

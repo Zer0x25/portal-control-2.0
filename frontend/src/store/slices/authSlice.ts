@@ -208,6 +208,7 @@ export const createAuthSlice: StateCreator<AppState, [], [], AuthSlice> = (set, 
       syncStatus: "synced",
       mustChangePassword: loginResponse.mustChangePassword === true,
       mfaEnabled: loginResponse.mfaEnabled ?? options?.mfaVerified === true,
+      permissions: loginResponse.permissions,
     };
 
     if (user.mustChangePassword) {

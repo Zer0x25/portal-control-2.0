@@ -1,0 +1,47 @@
+import type { onRequestHookHandler } from "fastify";
+import { ForbiddenError } from "../../../utils/AppError";
+import { getPermission, type PermissionKey } from "./catalog";
+import { subjectHasAnyPermission } from "./resolver";
+
+/**
+ * Guard factory de permisos (spec 124, AC2/AC8). Reemplaza las listas literales
+ * de roles por módulo: la ruta declara el permiso que exige y la matriz
+ * (código hoy, BD mañana) decide qué roles lo tienen.
+ *
+ * Los permisos declarados `requiresMfa` en el catálogo exigen además MFA
+ * habilitado en la cuenta. Rollback operativo: `PERMISSIONS_REQUIRE_MFA=false`
+ * desactiva solo la exigencia MFA (los permisos se siguen exigiendo).
+ */
+function assertMfaIfRequired(
+  user: { mfaEnabled?: boolean } | undefined,
+  satisfied: readonly PermissionKey[],
+): void {
+  if (process.env.PERMISSIONS_REQUIRE_MFA === "false") return;
+  const sensitive = satisfied.filter((permission) => getPermission(permission)?.requiresMfa);
+  if (sensitive.length > 0 && user?.mfaEnabled !== true) {
+    throw new ForbiddenError(
+      `Acceso denegado: ${sensitive.join(", ")} requiere MFA habilitado en tu cuenta`,
+    );
+  }
+}
+
+export function requirePermission(permission: PermissionKey): onRequestHookHandler {
+  return async (request) => {
+    if (!request.user || !subjectHasAnyPermission(request.user, [permission])) {
+      throw new ForbiddenError(`Acceso denegado: se requiere el permiso ${permission}`);
+    }
+    assertMfaIfRequired(request.user, [permission]);
+  };
+}
+
+/** Pase si el sujeto tiene al menos uno de los permisos (p. ej. records.punch | kiosk.punch). */
+export function requireAnyPermission(...permissions: PermissionKey[]): onRequestHookHandler {
+  return async (request) => {
+    if (!request.user || !subjectHasAnyPermission(request.user, permissions)) {
+      throw new ForbiddenError(
+        `Acceso denegado: se requiere alguno de los permisos ${permissions.join(", ")}`,
+      );
+    }
+    assertMfaIfRequired(request.user, permissions);
+  };
+}

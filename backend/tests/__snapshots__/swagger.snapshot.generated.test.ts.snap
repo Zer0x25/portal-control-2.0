@@ -3822,6 +3822,73 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
         ],
       },
     },
+    "/api/admin/permissions/matrix": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Matriz rol × permiso vigente",
+          },
+        },
+        "security": [
+          {
+            "bearerAuth": [],
+          },
+        ],
+        "summary": "Obtener la matriz de permisos por rol (spec 124)",
+        "tags": [
+          "Admin",
+        ],
+      },
+    },
+    "/api/admin/permissions/roles/{roleKey}": {
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "roleKey",
+            "required": true,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "permissions": {
+                    "items": {
+                      "type": "string",
+                    },
+                    "type": "array",
+                  },
+                },
+                "required": [
+                  "permissions",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "description": "Permisos actualizados con diff",
+          },
+        },
+        "security": [
+          {
+            "bearerAuth": [],
+          },
+        ],
+        "summary": "Reemplazar los permisos de un rol (auditable, spec 124)",
+        "tags": [
+          "Admin",
+        ],
+      },
+    },
     "/api/admin/purge-sessions": {
       "post": {
         "requestBody": {

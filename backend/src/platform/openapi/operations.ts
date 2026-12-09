@@ -3166,6 +3166,50 @@
 
 /**
  * @openapi
+ * /api/admin/permissions/matrix:
+ *   get:
+ *     summary: Obtener la matriz de permisos por rol (spec 124)
+ *     tags: [Admin]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Matriz rol × permiso vigente
+ */
+
+/**
+ * @openapi
+ * /api/admin/permissions/roles/{roleKey}:
+ *   put:
+ *     summary: Reemplazar los permisos de un rol (auditable, spec 124)
+ *     tags: [Admin]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: roleKey
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [permissions]
+ *             properties:
+ *               permissions:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *     responses:
+ *       200:
+ *         description: Permisos actualizados con diff
+ */
+
+/**
+ * @openapi
  * /api/admin/reset-password:
  *   post:
  *     summary: Restablecer contraseña de usuario

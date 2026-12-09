@@ -33,6 +33,7 @@ describe("useGovernanceData", () => {
       "audit",
       "system",
       "health",
+      "permissions",
     ]);
   });
 

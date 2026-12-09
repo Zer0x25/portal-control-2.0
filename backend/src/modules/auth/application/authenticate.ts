@@ -6,6 +6,9 @@ export interface AuthUser {
   employeeId?: string | null;
   jti?: string | null;
   isForcePasswordChange?: boolean;
+  /** Permisos efectivos decorados por el resolver de plataforma (spec 124). */
+  permissions?: string[];
+  mfaEnabled?: boolean;
 }
 export interface AuthSession {
   id: string;

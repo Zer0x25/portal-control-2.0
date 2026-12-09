@@ -3,10 +3,12 @@ import { AuthService } from "./AuthService";
 import { auditService } from "./auditService";
 import { clearLoginFailures, recordLoginFailure } from "./loginFailures";
 import { logger } from "../utils/logger";
+import { getConfiguredPermissionResolver } from "./permissions/configuredResolver";
 
 export const authFlows = createAuthFlows({
   service: AuthService,
   failures: { record: recordLoginFailure, clear: clearLoginFailures },
   audit: (entry) => auditService.log(entry),
   log: (message, context) => logger.info(message, context),
+  resolvePermissions: (subject) => getConfiguredPermissionResolver().resolve(subject),
 });

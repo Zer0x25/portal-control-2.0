@@ -16,13 +16,6 @@ const roles = new Set([
   "Usuario",
   "Kiosk_Employee",
 ]);
-const supervisors = new Set([
-  "Super_Administrador",
-  "Administrador",
-  "Supervisor",
-  "Reloj_Control",
-]);
-const auditViewers = new Set(["Super_Administrador", "Administrador", "Fiscalizador"]);
 const scoped = new Set([
   "timeRecord:created",
   "timeRecord:updated",
@@ -33,7 +26,6 @@ const scoped = new Set([
   "correctionRequest:updated",
   "correctionRequest:deleted",
 ]);
-const staff = new Set([...supervisors, "Fiscalizador"]);
 const supervisorEvents = new Set([
   "quickNote:created",
   "quickNote:updated",
@@ -74,91 +66,111 @@ function isObject(value: unknown): value is Record<string, unknown> {
 function object(value: unknown): Record<string, unknown> {
   return isObject(value) ? value : {};
 }
-/** Payloads are explicit projections; unknown events/roles fail closed. */
-export function projectRealtimeEvent(
+export interface RealtimeRoleSets {
+  supervisors: ReadonlySet<string>;
+  auditViewers: ReadonlySet<string>;
+}
+
+export type RealtimeProjector = (
   event: string,
   data: unknown,
   recipient: RealtimeRecipient,
   targetUserId?: string,
-): RealtimeDelivery | undefined {
-  if (!roles.has(recipient.role) || (targetUserId !== undefined && targetUserId !== recipient.id))
-    return;
-  const value = object(data);
-  if (event === "auth:force_logout")
-    return {
-      payload: {
-        reason: value.reason === "DATABASE_RESTORE" ? "DATABASE_RESTORE" : "SESSION_INVALIDATED",
-        restartRecommended: value.restartRecommended === true,
-      },
-    };
-  if (event === "system:maintenance") {
-    const payload: Payload = { active: value.active === true };
-    if (
-      typeof value.operation === "string" &&
-      ["backup", "restore", "reset", "seed"].includes(value.operation)
-    )
-      payload.operation = value.operation;
-    return { payload };
-  }
-  if (event === "user_notification") {
-    if (!targetUserId || typeof value.title !== "string" || typeof value.message !== "string")
+) => RealtimeDelivery | undefined;
+
+/**
+ * Payloads are explicit projections; unknown events/roles fail closed.
+ * Los conjuntos de roles se inyectan (la capa de aplicación no importa el
+ * catálogo de permisos, spec 124 AC9 / fronteras de arquitectura).
+ */
+export function createRealtimeProjector(sets: RealtimeRoleSets): RealtimeProjector {
+  const { supervisors, auditViewers } = sets;
+  const staff = new Set([...supervisors, "Fiscalizador"]);
+  return function projectRealtimeEvent(
+    event: string,
+    data: unknown,
+    recipient: RealtimeRecipient,
+    targetUserId?: string,
+  ): RealtimeDelivery | undefined {
+    if (!roles.has(recipient.role) || (targetUserId !== undefined && targetUserId !== recipient.id))
       return;
-    return {
-      payload: {
-        title: value.title,
-        message: value.message,
-        type:
-          typeof value.type === "string" &&
-          ["info", "success", "warning", "error"].includes(value.type)
-            ? value.type
-            : "info",
-      },
-    };
-  }
-  if (event === "system_notification") {
-    if (recipient.role !== "Super_Administrador") return;
-    return {
-      payload: {
-        title: "Notificación del sistema",
-        message: "Hay una actualización del sistema.",
-        type: "info",
-      },
-    };
-  }
-  if (seederEvents.has(event)) {
-    if (recipient.role !== "Super_Administrador") return;
-    const payload: Payload = {};
-    if (typeof value.jobId === "string") payload.jobId = value.jobId;
-    if (event === "seeder:phase2_progress") {
-      for (const key of ["dayCompleted", "totalDays"]) {
-        const count = value[key];
-        if (typeof count === "number" && Number.isSafeInteger(count) && count >= 0)
-          payload[key] = count;
-      }
+    const value = object(data);
+    if (event === "auth:force_logout")
+      return {
+        payload: {
+          reason: value.reason === "DATABASE_RESTORE" ? "DATABASE_RESTORE" : "SESSION_INVALIDATED",
+          restartRecommended: value.restartRecommended === true,
+        },
+      };
+    if (event === "system:maintenance") {
+      const payload: Payload = { active: value.active === true };
+      if (
+        typeof value.operation === "string" &&
+        ["backup", "restore", "reset", "seed"].includes(value.operation)
+      )
+        payload.operation = value.operation;
+      return { payload };
     }
-    return { payload };
-  }
-  let allowed = false;
-  if (scoped.has(event)) {
-    const nestedRecord =
-      value.record && typeof value.record === "object" && !Array.isArray(value.record)
-        ? (value.record as Record<string, unknown>)
-        : null;
-    const recordEmployeeId =
-      typeof nestedRecord?.employeeId === "string" ? nestedRecord.employeeId : value.employeeId;
-    allowed =
-      staff.has(recipient.role) ||
-      (!!recipient.employeeId && recordEmployeeId === recipient.employeeId);
-  } else if (event === "employee:updated")
-    allowed =
-      staff.has(recipient.role) || (!!recipient.employeeId && value.id === recipient.employeeId);
-  else if (supervisorEvents.has(event)) allowed = supervisors.has(recipient.role);
-  else if (event === "auditLog:created") allowed = auditViewers.has(recipient.role);
-  else if (event === "user:updated") allowed = recipient.role === "Super_Administrador";
-  else if (["holiday:updated", "shiftPattern:updated", "config:updated"].includes(event))
-    allowed = true;
-  if (!allowed) return;
-  return {
-    payload: event === "quickNote:created" ? { changed: true, created: true } : { changed: true },
+    if (event === "user_notification") {
+      if (!targetUserId || typeof value.title !== "string" || typeof value.message !== "string")
+        return;
+      return {
+        payload: {
+          title: value.title,
+          message: value.message,
+          type:
+            typeof value.type === "string" &&
+            ["info", "success", "warning", "error"].includes(value.type)
+              ? value.type
+              : "info",
+        },
+      };
+    }
+    if (event === "system_notification") {
+      if (recipient.role !== "Super_Administrador") return;
+      return {
+        payload: {
+          title: "Notificación del sistema",
+          message: "Hay una actualización del sistema.",
+          type: "info",
+        },
+      };
+    }
+    if (seederEvents.has(event)) {
+      if (recipient.role !== "Super_Administrador") return;
+      const payload: Payload = {};
+      if (typeof value.jobId === "string") payload.jobId = value.jobId;
+      if (event === "seeder:phase2_progress") {
+        for (const key of ["dayCompleted", "totalDays"]) {
+          const count = value[key];
+          if (typeof count === "number" && Number.isSafeInteger(count) && count >= 0)
+            payload[key] = count;
+        }
+      }
+      return { payload };
+    }
+    let allowed = false;
+    if (scoped.has(event)) {
+      const nestedRecord =
+        value.record && typeof value.record === "object" && !Array.isArray(value.record)
+          ? (value.record as Record<string, unknown>)
+          : null;
+      const recordEmployeeId =
+        typeof nestedRecord?.employeeId === "string" ? nestedRecord.employeeId : value.employeeId;
+      allowed =
+        staff.has(recipient.role) ||
+        (!!recipient.employeeId && recordEmployeeId === recipient.employeeId);
+    } else if (event === "employee:updated")
+      allowed =
+        staff.has(recipient.role) || (!!recipient.employeeId && value.id === recipient.employeeId);
+    else if (supervisorEvents.has(event)) allowed = supervisors.has(recipient.role);
+    else if (event === "auditLog:created") allowed = auditViewers.has(recipient.role);
+    else if (event === "user:updated") allowed = recipient.role === "Super_Administrador";
+    else if (["holiday:updated", "shiftPattern:updated", "config:updated"].includes(event))
+      allowed = true;
+    if (!allowed) return;
+    return {
+      payload: event === "quickNote:created" ? { changed: true, created: true } : { changed: true },
+    };
   };
 }

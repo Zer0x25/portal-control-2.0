@@ -73,3 +73,4 @@ Reglas:
 - `README.md`: cómo desplegar. Los ADR explican por qué se despliega así.
 - `OBSERVABILITY.md`: señales actuales. Detalle operativo de ADR-0009.
 - `backend/docs/swagger.json`: contrato generado. Ver ADR-0003.
+  | [0036](0036-permisos-rbac.md) | Propuesto | Permisos Rbac |

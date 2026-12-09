@@ -69,6 +69,7 @@
     "src/features/employee-management/components/ImportModal.tsx",
     "src/features/employee-management/components/ShiftHistoryModal.tsx",
     "src/features/governance/components/ExportLogsModal.tsx",
+    "src/features/governance/components/PermissionMatrixView.tsx",
     "src/features/logbook/components/AddNoveltyModal.view.tsx",
     "src/features/logbook/components/AddSupplierModal.view.tsx",
     "src/features/logbook/components/ClosedReportsModal.tsx",

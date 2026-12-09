@@ -5,6 +5,7 @@ import { SocketService } from "./socketService";
 import { auditService } from "./auditService";
 import { UserRole, Prisma } from "../generated/prisma/client";
 import { ForbiddenError, NotFoundError } from "../utils/AppError";
+import { ASSIGNABLE_ROLES } from "../platform/fastify/permissions/catalog";
 
 import {
   toPublicUser,
@@ -34,7 +35,30 @@ const publicUserSelect = {
   updatedAt: true,
 } satisfies Prisma.UserSelect;
 
-type DbClient = Pick<Prisma.TransactionClient, "user"> | Pick<typeof prisma, "user">;
+type DbClient =
+  | Pick<Prisma.TransactionClient, "user" | "role" | "userRoleAssignment">
+  | Pick<typeof prisma, "user" | "role" | "userRoleAssignment">;
+
+/**
+ * Mantiene la asignación RBAC en BD espejo de `User.role` (spec 124).
+ * Si el catálogo aún no está sembrado no hace nada: el seed backfillea.
+ */
+type RoleAssignmentClient =
+  | Pick<Prisma.TransactionClient, "role" | "userRoleAssignment">
+  | Pick<typeof prisma, "role" | "userRoleAssignment">;
+
+async function syncRoleAssignment(
+  client: RoleAssignmentClient,
+  userId: string,
+  role: string,
+): Promise<void> {
+  await client.userRoleAssignment.deleteMany({ where: { userId } });
+  if (!(ASSIGNABLE_ROLES as readonly string[]).includes(role)) return;
+  const dbRole = await client.role.findUnique({ where: { key: role }, select: { id: true } });
+  if (dbRole) {
+    await client.userRoleAssignment.create({ data: { userId, roleId: dbRole.id } });
+  }
+}
 
 interface EnsureEmployeeUserDto {
   employeeId: string;
@@ -187,6 +211,7 @@ export class UserService {
 
       const passwordChanged = Boolean(data.passwordHash);
       const roleChanged = update.role !== undefined && update.role !== existing.role;
+      if (roleChanged) await syncRoleAssignment(tx, id, updated.role);
       const archivedRole = updated.role === "Archivado";
       const forcedReset = update.isForcePasswordChange === true;
 
@@ -228,11 +253,14 @@ export class UserService {
   private readonly flows = createUserFlows({
     repository: {
       list: (query) => this.listUsers(query),
-      create: (data) =>
-        prisma.user.create({
+      create: async (data) => {
+        const created = await prisma.user.create({
           select: publicUserSelect,
           data: { ...data, role: this.mapRoleFromFrontend(data.role) },
-        }),
+        });
+        await syncRoleAssignment(prisma, created.id, created.role);
+        return created;
+      },
       update: (id, data, actorContext) =>
         this.updateUserWithSessionRevocation(id, data, actorContext),
       findUsername: (id) =>
@@ -307,6 +335,8 @@ export class UserService {
         isForcePasswordChange: true,
       },
     });
+
+    await syncRoleAssignment(db, createdUser.id, createdUser.role);
 
     await auditService.log({
       actorUsername,

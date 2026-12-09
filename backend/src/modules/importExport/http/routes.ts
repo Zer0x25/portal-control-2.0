@@ -8,7 +8,8 @@ import type {
 import multipart from "@fastify/multipart";
 import { UploadError } from "../../../utils/UploadError";
 import { z } from "zod";
-import { ForbiddenError, ValidationError } from "../../../utils/AppError";
+import { ValidationError } from "../../../utils/AppError";
+import { requirePermission, type PermissionKey } from "../../../platform/fastify/permissions";
 import { ExportQuerySchema } from "../../../models/schemas/time-correction.schemas";
 import { validateRequest } from "../../../platform/fastify/validation";
 import { sendHttpStream } from "../../../platform/fastify/stream";
@@ -22,20 +23,11 @@ export const importExportPlugin: FastifyPluginAsync<{
   auditStreamError(error: unknown, request: FastifyRequest): Promise<void>;
 }> = async (app, options) => {
   await app.register(multipart, { limits: { fileSize: 50 * 1024 * 1024, files: 1 } });
-  const supervisor: onRequestHookHandler = async (req) => {
-    if (
-      !req.user?.role ||
-      !["Super_Administrador", "Administrador", "Supervisor", "Reloj_Control"].includes(
-        req.user.role,
-      )
-    )
-      throw new ForbiddenError("Acceso denegado: Se requieren permisos de Supervisor o superior");
-  };
   const auth = { config: { requiresAuth: true }, onRequest: [options.authenticate] };
-  const elevated = {
+  const elevated = (permission: PermissionKey) => ({
     config: { requiresAuth: true },
-    onRequest: [options.authenticate, supervisor],
-  };
+    onRequest: [options.authenticate, requirePermission(permission)],
+  });
   const sendPdf = (reply: FastifyReply, file: { bytes: Uint8Array; filename: string }) =>
     reply
       .header("Content-Type", "application/pdf")
@@ -44,7 +36,7 @@ export const importExportPlugin: FastifyPluginAsync<{
       .send(Buffer.from(file.bytes));
   app.post(
     "/api/import/preview",
-    { ...elevated, preHandler: validateRequest("query", z.unknown()) },
+    { ...elevated("importExport.import"), preHandler: validateRequest("query", z.unknown()) },
     async (req) => {
       let file: Buffer | undefined, schema: string | undefined;
       try {
@@ -92,7 +84,10 @@ export const importExportPlugin: FastifyPluginAsync<{
   }
   app.get<{ Params: { id: string } }>(
     "/api/export/shift-report-pdf/:id",
-    { ...elevated, preHandler: validateRequest("params", z.object({ id: z.string() })) },
+    {
+      ...elevated("importExport.export"),
+      preHandler: validateRequest("params", z.object({ id: z.string() })),
+    },
     async (req, reply) => {
       const file = await options.service.shiftPdf(req.params.id);
       const safeId = req.params.id.replace(/[^a-zA-Z0-9_-]/g, "_");

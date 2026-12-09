@@ -1,7 +1,7 @@
 import type {} from "../../../platform/fastify/types";
 import type { FastifyPluginAsync, onRequestHookHandler } from "fastify";
 import { z } from "zod";
-import { ForbiddenError } from "../../../utils/AppError";
+import { requirePermission, type PermissionKey } from "../../../platform/fastify/permissions";
 import { validateRequest } from "../../../platform/fastify/validation";
 import { sendProgressStream } from "../../../platform/fastify/progressStream";
 import {
@@ -15,24 +15,29 @@ export const maintenancePlugin: FastifyPluginAsync<{
   service: MaintenanceFlows;
   authenticate: onRequestHookHandler;
 }> = async (app, options) => {
-  const admin: onRequestHookHandler = async (req) => {
-    if (req.user?.role !== "Super_Administrador")
-      throw new ForbiddenError("Acceso denegado: Se requieren permisos de Super_Administrador");
-  };
-  const base = {
+  const withPermission = (permission: PermissionKey) => ({
     compress: false as const,
     config: { requiresAuth: true },
-    onRequest: [options.authenticate, admin],
+    onRequest: [options.authenticate, requirePermission(permission)],
+  });
+  const body = (schema: z.ZodType, permission: PermissionKey = "maintenance.seed") => ({
+    ...withPermission(permission),
+    preHandler: validateRequest("body", schema),
+  });
+  const query = {
+    ...withPermission("maintenance.seed"),
+    preHandler: validateRequest("query", z.unknown()),
   };
-  const body = (schema: z.ZodType) => ({ ...base, preHandler: validateRequest("body", schema) });
-  const query = { ...base, preHandler: validateRequest("query", z.unknown()) };
-  app.delete("/api/maintenance/clear-database", body(z.unknown()), (req, reply) =>
-    sendProgressStream(reply, (out) =>
-      options.service.clear(
-        req.user ? { id: req.user.id, username: req.user.username } : undefined,
-        out,
+  app.delete(
+    "/api/maintenance/clear-database",
+    body(z.unknown(), "maintenance.clearDatabase"),
+    (req, reply) =>
+      sendProgressStream(reply, (out) =>
+        options.service.clear(
+          req.user ? { id: req.user.id, username: req.user.username } : undefined,
+          out,
+        ),
       ),
-    ),
   );
   app.post<{ Body: SeedOptions }>(
     "/api/maintenance/seed/phase1",
@@ -66,7 +71,7 @@ export const maintenancePlugin: FastifyPluginAsync<{
   );
   app.get<{ Querystring: { jobId: string; limit?: number } }>(
     "/api/maintenance/seed/phase2/logs",
-    { ...base, preHandler: validateRequest("query", SeedPhase2LogsQuerySchema) },
+    { ...query, preHandler: validateRequest("query", SeedPhase2LogsQuerySchema) },
     (req) => options.service.logs(req.query),
   );
 };

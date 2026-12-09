@@ -73,6 +73,8 @@ export interface AuthFlowDependencies {
     ipAddress?: string;
   }): Promise<void>;
   log(message: string, context: Record<string, unknown>): void;
+  /** Permisos efectivos para el payload de sesión (spec 124, Fase 5). */
+  resolvePermissions(subject: { id: string; role: string }): Promise<readonly string[]>;
 }
 export function createAuthFlows(deps: AuthFlowDependencies) {
   const success = (body: Record<string, unknown>) => ({ status: 200 as const, body });
@@ -99,6 +101,7 @@ export function createAuthFlows(deps: AuthFlowDependencies) {
       user.credentialStamp,
     );
     const canonicalRole = result.role ? result.role.trim().replace(/\s+/g, "_") : "Usuario";
+    const permissions = await deps.resolvePermissions({ id: user.id, role: canonicalRole });
     return {
       userId: user.id,
       username: user.username,
@@ -107,6 +110,7 @@ export function createAuthFlows(deps: AuthFlowDependencies) {
       token: result.token,
       mustChangePassword: user.isForcePasswordChange ?? false,
       mfaEnabled: user.mfaEnabled,
+      permissions: [...permissions],
     };
   };
   return {

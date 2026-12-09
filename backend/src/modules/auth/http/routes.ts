@@ -8,7 +8,7 @@ import {
   MFAValidateSchema,
 } from "../../../models/schemas/auth-user.schemas";
 import { validateRequest } from "../../../platform/fastify/validation";
-import { ForbiddenError } from "../../../utils/AppError";
+import { requirePermission } from "../../../platform/fastify/permissions";
 import { resolveAccessToken } from "../infrastructure/jwt";
 import {
   loginResponse,
@@ -35,11 +35,7 @@ const context = (request: FastifyRequest) => ({
   user: request.user,
 });
 export const authPlugin: FastifyPluginAsync<AuthPluginOptions> = async (app, options) => {
-  const adminOnly: onRequestHookHandler = async (request) => {
-    if (request.user?.role !== "Super_Administrador") {
-      throw new ForbiddenError("Acceso denegado: Se requieren permisos de Super_Administrador");
-    }
-  };
+  const adminOnly = requirePermission("auth.mfaConfigure");
   const throttle = async (request: FastifyRequest, reply: Parameters<onRequestHookHandler>[1]) => {
     const blocked = await options.inspectFailures(request.ip || "unknown", request.body);
     if (blocked)

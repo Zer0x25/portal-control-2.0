@@ -178,7 +178,16 @@ describe("Spec 012 users on Fastify HTTP and PostgreSQL", () => {
       expect(denied.status).toBe(403);
       expect(denied.body).toMatchObject({
         code: "FORBIDDEN",
-        message: "Acceso denegado: Se requieren permisos de Super_Administrador",
+        // spec 124: el guard responde con el permiso exigido (PUT conserva
+        // el mensaje del chequeo manager/self del handler).
+        message:
+          method === "PUT"
+            ? "Acceso denegado: Se requieren permisos de Super_Administrador"
+            : `Acceso denegado: se requiere el permiso ${
+                { GET: "users.read", POST: "users.write", DELETE: "users.delete" }[
+                  method as "GET" | "POST" | "DELETE"
+                ]
+              }`,
       });
       expect(await prismaDirect.user.count()).toBe(1);
       expect(vi.mocked(SocketService.emit)).not.toHaveBeenCalled();

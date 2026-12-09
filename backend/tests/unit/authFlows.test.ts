@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createAuthFlows, type AuthFlowDependencies } from "../../src/modules/auth";
 import { RateLimitError } from "../../src/utils/AppError";
+import { permissionsForRole } from "../../src/platform/fastify/permissions/catalog";
 
 function fixture() {
   const user = {
@@ -31,6 +32,7 @@ function fixture() {
     failures: { record: vi.fn(async () => {}), clear: vi.fn(async () => {}) },
     audit: vi.fn(async () => {}),
     log: vi.fn(),
+    resolvePermissions: async ({ role }) => permissionsForRole(role),
   };
   return { deps, user, flows: createAuthFlows(deps) };
 }
@@ -53,6 +55,7 @@ describe("Shared auth flows", () => {
         token: "access",
         mustChangePassword: true,
         mfaEnabled: false,
+        permissions: expect.arrayContaining(["records.read", "users.write"]),
         message: "Login exitoso",
       },
     });
