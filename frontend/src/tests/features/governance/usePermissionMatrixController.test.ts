@@ -8,6 +8,7 @@ import {
   buildSeparationOfDutiesWarnings,
   filterPermissions,
   routeKind,
+  staleUsageLabel,
 } from "../../../features/governance/hooks/usePermissionMatrixController";
 import type {
   PermissionMatrixData,
@@ -27,28 +28,61 @@ const routes: PermissionRouteEntry[] = [
 ];
 
 const permissions: PermissionMatrixData["permissions"] = [
-  { key: "records.read", description: "Listar jornadas", category: "records", requiresMfa: false },
-  { key: "records.write", description: "Editar jornadas", category: "records", requiresMfa: false },
-  { key: "admin.restore", description: "Restaurar respaldo", category: "admin", requiresMfa: true },
+  {
+    key: "records.read",
+    description: "Listar jornadas",
+    category: "records",
+    requiresMfa: false,
+    usage: { lastUsedAt: null, useCount: 0 },
+  },
+  {
+    key: "records.write",
+    description: "Editar jornadas",
+    category: "records",
+    requiresMfa: false,
+    usage: { lastUsedAt: null, useCount: 0 },
+  },
+  {
+    key: "admin.restore",
+    description: "Restaurar respaldo",
+    category: "admin",
+    requiresMfa: true,
+    usage: { lastUsedAt: null, useCount: 0 },
+  },
   {
     key: "permissions.manage",
     description: "Modificar la matriz",
     category: "permissions",
     requiresMfa: true,
+    usage: { lastUsedAt: null, useCount: 0 },
   },
-  { key: "audit.read", description: "Ver auditoría", category: "audit", requiresMfa: false },
-  { key: "users.write", description: "Editar usuarios", category: "users", requiresMfa: false },
+  {
+    key: "audit.read",
+    description: "Ver auditoría",
+    category: "audit",
+    requiresMfa: false,
+    usage: { lastUsedAt: null, useCount: 0 },
+  },
+  {
+    key: "users.write",
+    description: "Editar usuarios",
+    category: "users",
+    requiresMfa: false,
+    usage: { lastUsedAt: null, useCount: 0 },
+  },
   {
     key: "pages.workerPortal",
     description: "Portal del trabajador",
     category: "pages",
     requiresMfa: false,
+    usage: { lastUsedAt: null, useCount: 0 },
   },
   {
     key: "records.export",
     description: "Exportar reportes",
     category: "records",
     requiresMfa: false,
+    usage: { lastUsedAt: null, useCount: 0 },
   },
 ];
 
@@ -186,12 +220,14 @@ describe("export CSV de la matriz (spec 127)", () => {
           description: 'Listar, consultar "jornadas"',
           category: "records",
           requiresMfa: false,
+          usage: { lastUsedAt: null, useCount: 0 },
         },
         {
           key: "admin.restore",
           description: "Restaurar respaldo",
           category: "admin",
           requiresMfa: true,
+          usage: { lastUsedAt: "2026-11-01T09:00:00.000Z", useCount: 7 },
         },
       ],
       roles: [
@@ -203,10 +239,67 @@ describe("export CSV de la matriz (spec 127)", () => {
     const csv = buildMatrixCsv(matrix, buildRoutesByPermission(routes));
     const lines = csv.trimEnd().split("\n");
     expect(lines[0]).toBe(
-      "permission,description,category,requires_mfa,read_routes,write_routes,Super_Administrador,Usuario",
+      "permission,description,category,requires_mfa,read_routes,write_routes,last_used_at,use_count,Super_Administrador,Usuario",
     );
     expect(lines).toHaveLength(3);
-    expect(lines[1]).toBe('records.read,"Listar, consultar ""jornadas""",records,0,1,0,1,1');
-    expect(lines[2]).toBe("admin.restore,Restaurar respaldo,admin,1,0,0,1,0");
+    expect(lines[1]).toBe('records.read,"Listar, consultar ""jornadas""",records,0,1,0,,0,1,1');
+    expect(lines[2]).toBe(
+      "admin.restore,Restaurar respaldo,admin,1,0,0,2026-11-01T09:00:00.000Z,7,1,0",
+    );
+  });
+});
+
+describe("antigüedad de uso de permisos (spec 128)", () => {
+  const now = new Date("2026-12-09T00:00:00Z");
+  const meta = (
+    key: string,
+    category: string,
+    usage: PermissionMatrixData["permissions"][number]["usage"],
+  ): PermissionMatrixData["permissions"][number] => ({
+    key,
+    description: key,
+    category,
+    requiresMfa: false,
+    usage,
+  });
+
+  it("marca sin registro y >90 días, pero no un uso reciente (AC4)", () => {
+    expect(
+      staleUsageLabel(meta("records.read", "records", { lastUsedAt: null, useCount: 0 }), now),
+    ).toBe("Sin uso registrado");
+    expect(
+      staleUsageLabel(
+        meta("records.write", "records", { lastUsedAt: "2026-08-15T00:00:00Z", useCount: 3 }),
+        now,
+      ),
+    ).toBe("Sin uso hace 116d");
+    expect(
+      staleUsageLabel(
+        meta("records.read", "records", { lastUsedAt: "2026-12-01T00:00:00Z", useCount: 9 }),
+        now,
+      ),
+    ).toBeNull();
+  });
+
+  it("nunca marca permisos de páginas (no pasan por el guard)", () => {
+    expect(
+      staleUsageLabel(meta("pages.dashboard", "pages", { lastUsedAt: null, useCount: 0 }), now),
+    ).toBeNull();
+  });
+
+  it("el filtro «unused» conserva exactamente los marcados (AC5)", () => {
+    const pool = [
+      meta("records.read", "records", { lastUsedAt: "2026-12-01T00:00:00Z", useCount: 1 }),
+      meta("records.write", "records", { lastUsedAt: null, useCount: 0 }),
+      meta("pages.dashboard", "pages", { lastUsedAt: null, useCount: 0 }),
+    ];
+    const filtered = filterPermissions(pool, {
+      query: "",
+      filter: "unused",
+      routesByPermission: {},
+      kinds: {},
+      now,
+    });
+    expect(filtered.map((p) => p.key)).toEqual(["records.write"]);
   });
 });

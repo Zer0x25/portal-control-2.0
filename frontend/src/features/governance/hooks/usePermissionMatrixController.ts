@@ -12,11 +12,29 @@ export interface PermissionDiff {
   removed: string[];
 }
 
-export type PermissionFilter = "all" | "read" | "write" | "sensitive";
+export type PermissionFilter = "all" | "read" | "write" | "sensitive" | "unused";
 export type PermissionViewMode = "matrix" | "routes" | "simulate";
 export type RouteKind = "read" | "write";
 
 export type PermissionMeta = PermissionMatrixData["permissions"][number];
+
+/** Días sin uso desde los que un permiso se marca para revisión (spec 128). */
+export const STALE_USAGE_DAYS = 90;
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Etiqueta de «sin uso» para revisiones periódicas, o null si el permiso está
+ * al día. Los de categoría `pages` nunca se marcan: gobiernan la UI y no
+ * pasan por el guard de API (su uso no se registra).
+ */
+export function staleUsageLabel(permission: PermissionMeta, now: Date): string | null {
+  if (permission.category === "pages") return null;
+  const { lastUsedAt } = permission.usage;
+  if (!lastUsedAt) return "Sin uso registrado";
+  const days = Math.floor((now.getTime() - new Date(lastUsedAt).getTime()) / DAY_MS);
+  return days > STALE_USAGE_DAYS ? `Sin uso hace ${days}d` : null;
+}
 
 export interface PermissionRouteRow {
   method: string;
@@ -87,10 +105,13 @@ export function filterPermissions(
     filter: PermissionFilter;
     routesByPermission: Record<string, PermissionRouteEntry[]>;
     kinds: Record<string, { read: boolean; write: boolean }>;
+    now?: Date;
   },
 ): PermissionMeta[] {
   const needle = options.query.trim().toLowerCase();
   return permissions.filter((permission) => {
+    if (options.filter === "unused" && !staleUsageLabel(permission, options.now ?? new Date()))
+      return false;
     if (options.filter === "sensitive" && !permission.requiresMfa) return false;
     if (options.filter === "read" && !options.kinds[permission.key]?.read) return false;
     if (options.filter === "write" && !options.kinds[permission.key]?.write) return false;
@@ -235,6 +256,8 @@ export function buildMatrixCsv(
     "requires_mfa",
     "read_routes",
     "write_routes",
+    "last_used_at",
+    "use_count",
     ...matrix.roles.map((role) => role.key),
   ];
   const lines = [header.map(csvCell).join(",")];
@@ -250,6 +273,8 @@ export function buildMatrixCsv(
         permission.requiresMfa ? 1 : 0,
         readCount,
         writeCount,
+        permission.usage.lastUsedAt ?? "",
+        permission.usage.useCount,
         ...matrix.roles.map((role) => (role.permissions.includes(permission.key) ? 1 : 0)),
       ]
         .map(csvCell)
@@ -296,6 +321,17 @@ export const usePermissionMatrixController = () => {
     [routesByPermission],
   );
 
+  const usageNow = useMemo(() => new Date(), []);
+
+  const usageStaleLabels = useMemo(() => {
+    const labels: Record<string, string> = {};
+    for (const permission of matrix?.permissions ?? []) {
+      const label = staleUsageLabel(permission, usageNow);
+      if (label) labels[permission.key] = label;
+    }
+    return labels;
+  }, [matrix, usageNow]);
+
   const visiblePermissions = useMemo(
     () =>
       filterPermissions(matrix?.permissions ?? [], {
@@ -303,8 +339,9 @@ export const usePermissionMatrixController = () => {
         filter,
         routesByPermission,
         kinds: permissionKinds,
+        now: usageNow,
       }),
-    [matrix, query, filter, routesByPermission, permissionKinds],
+    [matrix, query, filter, routesByPermission, permissionKinds, usageNow],
   );
 
   const groupedVisible = useMemo(() => {
@@ -557,5 +594,6 @@ export const usePermissionMatrixController = () => {
     simulatorGrouped,
     sodWarnings,
     exportMatrixCsv,
+    usageStaleLabels,
   };
 };

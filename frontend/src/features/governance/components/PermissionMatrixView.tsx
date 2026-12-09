@@ -62,6 +62,7 @@ export interface PermissionMatrixViewProps {
   simulatorGrouped: Array<[string, PermissionMeta[]]>;
   sodWarnings: SodWarning[];
   onExportCsv: () => void;
+  usageStaleLabels: Record<string, string>;
 }
 
 const FILTERS: Array<{ id: PermissionFilter; label: string }> = [
@@ -69,6 +70,7 @@ const FILTERS: Array<{ id: PermissionFilter; label: string }> = [
   { id: "read", label: "Lectura" },
   { id: "write", label: "Escritura" },
   { id: "sensitive", label: "Sensibles (MFA)" },
+  { id: "unused", label: "Sin uso (+90d)" },
 ];
 
 const SodWarningsList: React.FC<{ warnings: SodWarning[] }> = ({ warnings }) => {
@@ -138,6 +140,7 @@ const PermissionMatrixView: React.FC<PermissionMatrixViewProps> = ({
   simulatorGrouped,
   sodWarnings,
   onExportCsv,
+  usageStaleLabels,
 }) => {
   if (loading) {
     return (
@@ -471,12 +474,22 @@ const PermissionMatrixView: React.FC<PermissionMatrixViewProps> = ({
                               {permission.requiresMfa && (
                                 <Badge variant="warning">requiere MFA</Badge>
                               )}
+                              {usageStaleLabels[permission.key] && (
+                                <Badge variant="danger">{usageStaleLabels[permission.key]}</Badge>
+                              )}
                               {kinds?.read && <Badge variant="neutral">lectura</Badge>}
                               {kinds?.write && <Badge variant="neutral">escritura</Badge>}
                             </span>
                             <code className="block text-xs text-token-text-secondary">
                               {permission.key}
                             </code>
+                            {permission.usage.lastUsedAt && (
+                              <span className="block text-xs text-token-text-secondary">
+                                Último uso:{" "}
+                                {new Date(permission.usage.lastUsedAt).toLocaleDateString("es-CL")}{" "}
+                                · {permission.usage.useCount} veces
+                              </span>
+                            )}
                             {routes.length > 0 && (
                               <details>
                                 <summary className="cursor-pointer text-xs text-token-text-secondary">
