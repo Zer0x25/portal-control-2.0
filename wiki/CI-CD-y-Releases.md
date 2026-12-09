@@ -133,7 +133,7 @@ Desde Actions → **Portal Control CD** → **Run workflow** se puede indicar un
 
 ## Referencias
 
-- [ADR-0013: CI en main sin repetir la batería pesada](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0013-ci-main-sin-repetir-bateria.md)
+- [ADR-0013: CI en main sin repetir la batería pesada](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0013-ci-pr-full-deploy-main-gates.md)
 - [ADR-0014: CI por cambios](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0014-ci-por-cambios-ahorro-minutos.md)
 - [ADR-0016: E2E contra staging local](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0016-e2e-staging-local.md)
 - [ADR-0035: wiki publicada desde wiki/](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0035-wiki-publicada-desde-wiki.md)

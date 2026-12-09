@@ -105,5 +105,5 @@ La wiki y el repositorio son públicos. Por eso:
 - [ADR-0011: endurecimiento runtime y secretos](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0011-runtime-hardening.md)
 - [ADR-0019: estado persistente de MFA y PIN](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0019-auth-mfa-pin-estado-persistente.md)
 - [ADR-0031: better-auth](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0031-better-auth.md)
-- [ADR-0034: renamespace de roles](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0034-renamespaces-roles.md)
+- [ADR-0034: renamespace de roles](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0034-renamespace-roles.md)
 - [Flujo de autenticación y MFA](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/flows/autenticacion-y-mfa.md)
