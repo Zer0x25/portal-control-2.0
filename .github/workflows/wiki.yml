@@ -1,0 +1,43 @@
+name: Publish Wiki
+
+# Publica la fuente wiki/ en el repositorio .wiki.git del proyecto (ADR-0035).
+# Requiere que la wiki tenga al menos una página creada desde la UI de GitHub:
+# GitHub no provisiona .wiki.git hasta la primera página.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "wiki/**"
+      - ".github/workflows/wiki.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wiki-publish
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    name: Publish wiki
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Publish wiki
+        uses: Andrew-Chen-Wang/github-wiki-action@v5
+        with:
+          path: wiki
+          strategy: init
+          preprocess: true
+          disable-empty-commits: true
+          commit-message: "docs(wiki): sync from ${{ github.sha }}"

@@ -36,7 +36,13 @@ con Prettier (`printWidth: 100`).
 | [0026](0026-frontend-rendering-observability.md)        | Aceptado  | Compilador, container queries y CWV    |
 | [0027](0027-design-system-catalog-pipeline.md)          | Aceptado  | Catálogo externo y pipeline de tokens  |
 | [0028](0028-frontend-testing-stack.md)                  | Propuesto | MSW, browser mode y cobertura          |
+| [0029](0029-release-build-once-manual-performance.md)   | Aceptado  | Release build once y performance       |
+| [0030](0030-node-runtime-2613.md)                       | Propuesto | Runtime de aplicación Node 26.13.0     |
 | [0031](0031-better-auth.md)                             | Aceptado  | Integración better-auth como autoridad |
+| [0032](0032-semantica-paneles.md)                       | Propuesto | Semántica de paneles                   |
+| [0033](0033-storybook-agentic-integration.md)           | Aceptado  | Storybook agéntico                     |
+| [0034](0034-renamespace-roles.md)                       | Aceptado  | Renamespace de roles                   |
+| [0035](0035-wiki-publicada-desde-wiki.md)               | Aceptado  | Wiki publicada desde `wiki/`           |
 | [0000](0000-template.md)                                | Plantilla | No usar como decisión                  |
 
 ## Ciclo de vida
@@ -67,9 +73,3 @@ Reglas:
 - `README.md`: cómo desplegar. Los ADR explican por qué se despliega así.
 - `OBSERVABILITY.md`: señales actuales. Detalle operativo de ADR-0009.
 - `backend/docs/swagger.json`: contrato generado. Ver ADR-0003.
-  | [0029](0029-release-build-once-manual-performance.md) | Aceptado | Release Build Once Manual Performance |
-  | [0030](0030-node-runtime-2613.md) | Propuesto | Runtime de aplicación Node 26.13.0 |
-  | [0030](0030-node-runtime-2613.md) | Propuesto | Node Runtime 2613 |
-  | [0032](0032-semantica-paneles.md) | Propuesto | Semantica Paneles |
-  | [0033](0033-storybook-agentic-integration.md) | Aceptado | Storybook Agentic Integration |
-  | [0034](0034-renamespace-roles.md) | Aceptado | Renamespace de roles |
