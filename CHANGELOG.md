@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.46.1](https://github.com/Zer0x25/portal-control-2.0/compare/v8.46.0...v8.46.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **cd:** use native ubuntu-24.04-arm runner for arm64 image builds ([88e0e7d](https://github.com/Zer0x25/portal-control-2.0/commit/88e0e7d20f4cc954ba6675ee3f781a5dfc7fc071))
+
 ## [8.46.0](https://github.com/Zer0x25/portal-control-2.0/compare/v8.45.1...v8.46.0) (2026-12-09)
 
 
