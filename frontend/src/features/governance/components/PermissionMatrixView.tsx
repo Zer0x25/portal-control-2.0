@@ -483,7 +483,7 @@ const PermissionMatrixView: React.FC<PermissionMatrixViewProps> = ({
                             <code className="block text-xs text-token-text-secondary">
                               {permission.key}
                             </code>
-                            {permission.usage.lastUsedAt && (
+                            {permission.usage?.lastUsedAt && (
                               <span className="block text-xs text-token-text-secondary">
                                 Último uso:{" "}
                                 {new Date(permission.usage.lastUsedAt).toLocaleDateString("es-CL")}{" "}

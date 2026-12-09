@@ -30,7 +30,8 @@ const DAY_MS = 86_400_000;
  */
 export function staleUsageLabel(permission: PermissionMeta, now: Date): string | null {
   if (permission.category === "pages") return null;
-  const { lastUsedAt } = permission.usage;
+  // `?.`: un backend anterior a la spec 128 aún no envía `usage`.
+  const lastUsedAt = permission.usage?.lastUsedAt;
   if (!lastUsedAt) return "Sin uso registrado";
   const days = Math.floor((now.getTime() - new Date(lastUsedAt).getTime()) / DAY_MS);
   return days > STALE_USAGE_DAYS ? `Sin uso hace ${days}d` : null;
@@ -273,8 +274,8 @@ export function buildMatrixCsv(
         permission.requiresMfa ? 1 : 0,
         readCount,
         writeCount,
-        permission.usage.lastUsedAt ?? "",
-        permission.usage.useCount,
+        permission.usage?.lastUsedAt ?? "",
+        permission.usage?.useCount ?? 0,
         ...matrix.roles.map((role) => (role.permissions.includes(permission.key) ? 1 : 0)),
       ]
         .map(csvCell)
