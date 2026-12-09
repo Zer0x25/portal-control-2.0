@@ -6,13 +6,52 @@ Esta wiki es la puerta de entrada para desarrolladores y operadores. El código 
 
 ## Empezar
 
-| Si necesitas...                     | Empieza por                                         |
-| :---------------------------------- | :-------------------------------------------------- |
-| Levantar el proyecto                | [Primeros Pasos](Primeros-Pasos.md)                 |
-| Entender los servicios y el stack   | [Arquitectura y Stack](Arquitectura-y-Stack.md)     |
-| Configurar el entorno de desarrollo | [Desarrollo Local](Desarrollo-Local.md)             |
-| Desplegar u operar producción       | [Despliegue y Operación](Despliegue-y-Operacion.md) |
-| Ubicar un módulo o flujo            | [Flujos Funcionales](Flujos-Funcionales.md)         |
+| Si necesitas...                     | Empieza por                                                             |
+| :---------------------------------- | :---------------------------------------------------------------------- |
+| Levantar el proyecto                | [Primeros Pasos](Primeros-Pasos.md)                                     |
+| Entender los servicios y el stack   | [Arquitectura y Stack](Arquitectura-y-Stack.md)                         |
+| Configurar el entorno de desarrollo | [Desarrollo Local](Desarrollo-Local.md)                                 |
+| Desplegar u operar producción       | [Despliegue y Operación](Despliegue-y-Operacion.md)                     |
+| Ubicar un módulo o flujo            | [Flujos Funcionales](Flujos-Funcionales.md)                             |
+| Diagnosticar una falla              | [Observabilidad y Troubleshooting](Observabilidad-y-Troubleshooting.md) |
+
+## Mapa de la wiki
+
+### Arquitectura y datos
+
+| Página                                          | Qué encontrarás                                                 |
+| :---------------------------------------------- | :-------------------------------------------------------------- |
+| [Arquitectura y Stack](Arquitectura-y-Stack.md) | Servicios, red, gateway, contenedores y decisiones de stack     |
+| [Backend y API](Backend-y-API.md)               | Fastify, módulos, contratos, errores, rate limits y jobs        |
+| [Frontend y UI](Frontend-y-UI.md)               | Capas, estado, cliente HTTP, design system, rutas y rendimiento |
+| [Datos y Migraciones](Datos-y-Migraciones.md)   | PostgreSQL, PgBouncer, Prisma, migraciones, seed y backups      |
+
+### Seguridad y operación
+
+| Página                                                                  | Qué encontrarás                                                      |
+| :---------------------------------------------------------------------- | :------------------------------------------------------------------- |
+| [Autenticación y Seguridad](Autenticacion-y-Seguridad.md)               | Roles, sesiones, MFA, kiosco, rate limits y cierre contable          |
+| [Administración y Gobernanza](Administracion-y-Gobernanza.md)           | Auditoría, integridad, salud, seeding, mantenimiento y runbooks      |
+| [Despliegue y Operación](Despliegue-y-Operacion.md)                     | Compose, variables, backups, actualización y rollback                |
+| [Observabilidad y Troubleshooting](Observabilidad-y-Troubleshooting.md) | Health, logs, Sentry, telemetría y diagnóstico por capas             |
+| [CI/CD y Releases](CI-CD-y-Releases.md)                                 | Gates de PR, deploy multi-arch, release-please y publicación de wiki |
+
+### Dominios funcionales
+
+| Página                                                               | Qué encontrarás                                                      |
+| :------------------------------------------------------------------- | :------------------------------------------------------------------- |
+| [Flujos Funcionales](Flujos-Funcionales.md)                          | Inventario y mapa de todos los flujos de la aplicación               |
+| [Operación de Tiempo](Operacion-de-Tiempo.md)                        | Marcaje, kiosco, asistencia, anomalías, correcciones y exportaciones |
+| [Planificación y Turnos](Planificacion-y-Turnos.md)                  | Patrones, asignaciones, rotación, plan mensual y conflictos          |
+| [Personas, Permisos y Feriados](Personas-Permisos-y-Feriados.md)     | Empleados, usuarios, permisos, ausencias y feriados                  |
+| [KPIs, Reportes y Comunicaciones](KPIs-Reportes-y-Comunicaciones.md) | Dashboards, KPIs, reportes, correo, libro, medidores y comunicados   |
+
+### Desarrollo y calidad
+
+| Página                                    | Qué encontrarás                                                        |
+| :---------------------------------------- | :--------------------------------------------------------------------- |
+| [Desarrollo Local](Desarrollo-Local.md)   | Requisitos, variables, base local, comandos y hooks                    |
+| [Pruebas y Calidad](Pruebas-y-Calidad.md) | Capas de prueba, comandos, staging, ratchets, preflight y convenciones |
 
 ## Arquitectura en 30 segundos
 
