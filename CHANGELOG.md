@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.46.0](https://github.com/Zer0x25/portal-control-2.0/compare/v8.45.1...v8.46.0) (2026-12-09)
+
+
+### Features
+
+* **cd:** publish multi-arch amd64 and arm64 release images ([366af01](https://github.com/Zer0x25/portal-control-2.0/commit/366af019caeb088990c123cfbd6808575e19d6d4))
+
 ## [8.45.1](https://github.com/Zer0x25/portal-control-2.0/compare/v8.45.0...v8.45.1) (2026-12-08)
 
 
