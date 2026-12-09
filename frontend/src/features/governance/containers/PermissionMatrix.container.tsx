@@ -26,6 +26,23 @@ export const PermissionMatrixContainer: React.FC = () => {
       onConfirmSave={logic.confirmSave}
       onCancelSave={() => logic.setConfirming(false)}
       diff={logic.diff}
+      diffDetails={logic.diffDetails}
+      query={logic.query}
+      onQueryChange={logic.setQuery}
+      filter={logic.filter}
+      onFilterChange={logic.setFilter}
+      viewMode={logic.viewMode}
+      onViewModeChange={logic.setViewMode}
+      routeQuery={logic.routeQuery}
+      onRouteQueryChange={logic.setRouteQuery}
+      groupedVisible={logic.groupedVisible}
+      categoryCounts={logic.categoryCounts}
+      routesByPermission={logic.routesByPermission}
+      permissionKinds={logic.permissionKinds}
+      routeRows={logic.routeRows}
+      totalPermissions={logic.matrix?.permissions.length ?? 0}
+      onToggleCategory={logic.toggleCategory}
+      onJumpToPermission={logic.jumpToPermission}
     />
   );
 };
