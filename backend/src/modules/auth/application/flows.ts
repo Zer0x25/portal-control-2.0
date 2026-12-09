@@ -4,7 +4,6 @@ import {
   RateLimitError,
   ValidationError,
 } from "../../../utils/AppError";
-import { permissionsForRole } from "../../../platform/fastify/permissions/catalog";
 export interface LoginUser {
   id: string;
   username: string;
@@ -75,7 +74,7 @@ export interface AuthFlowDependencies {
   }): Promise<void>;
   log(message: string, context: Record<string, unknown>): void;
   /** Permisos efectivos para el payload de sesión (spec 124, Fase 5). */
-  resolvePermissions?(subject: { id: string; role: string }): Promise<readonly string[]>;
+  resolvePermissions(subject: { id: string; role: string }): Promise<readonly string[]>;
 }
 export function createAuthFlows(deps: AuthFlowDependencies) {
   const success = (body: Record<string, unknown>) => ({ status: 200 as const, body });
@@ -102,9 +101,7 @@ export function createAuthFlows(deps: AuthFlowDependencies) {
       user.credentialStamp,
     );
     const canonicalRole = result.role ? result.role.trim().replace(/\s+/g, "_") : "Usuario";
-    const permissions = deps.resolvePermissions
-      ? await deps.resolvePermissions({ id: user.id, role: canonicalRole })
-      : permissionsForRole(canonicalRole);
+    const permissions = await deps.resolvePermissions({ id: user.id, role: canonicalRole });
     return {
       userId: user.id,
       username: user.username,

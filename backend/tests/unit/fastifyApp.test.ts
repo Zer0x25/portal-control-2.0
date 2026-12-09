@@ -16,6 +16,7 @@ import {
 import { createHolidayCommands } from "../../src/modules/holidays";
 import { requestContext } from "../../src/utils/context";
 import { Prisma } from "../../src/generated/prisma/client";
+import { permissionsForRole } from "../../src/platform/fastify/permissions/catalog";
 
 const secret = "test-only-fastify-http-secret";
 const apps: FastifyInstance[] = [];
@@ -122,6 +123,7 @@ function fixture(config: Partial<FastifyConfig> = {}) {
         failures: { record: async () => {}, clear: async () => {} },
         audit: async () => {},
         log: () => {},
+        resolvePermissions: async ({ role }) => permissionsForRole(role),
       }),
     },
     holidays: {

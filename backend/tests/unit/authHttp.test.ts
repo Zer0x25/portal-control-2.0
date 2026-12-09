@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { authPlugin, createAuthFlows, type AuthFlowDependencies } from "../../src/modules/auth";
 import { AuthError } from "../../src/utils/AppError";
 import { mapHttpError } from "../../src/utils/httpError";
+import { permissionsForRole } from "../../src/platform/fastify/permissions/catalog";
 
 const apps: FastifyInstance[] = [];
 afterEach(async () => {
@@ -36,6 +37,7 @@ function fixture(role: string = "Super_Administrador") {
     failures: { record: vi.fn(async () => {}), clear: vi.fn(async () => {}) },
     audit: vi.fn(async () => {}),
     log: vi.fn(),
+    resolvePermissions: async ({ role }) => permissionsForRole(role),
   };
   const inspectFailures = vi.fn(
     async (_ip: string, _body: unknown): Promise<{ retryAfter: number; message: string } | null> =>
