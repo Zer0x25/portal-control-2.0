@@ -1452,6 +1452,7 @@ export const CERTIFIED_DESIGN_SYSTEM_STORIES = [
       "simulatorGrouped",
       "sodWarnings",
       "onExportCsv",
+      "usageStaleLabels",
     ],
   },
   {
