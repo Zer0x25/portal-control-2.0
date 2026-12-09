@@ -1,6 +1,6 @@
 # Spec 128: Analítica de uso de permisos para revisiones periódicas (P2)
 
-- Estado: Aprobado
+- Estado: Implementado
 - Autor: zer0x
 - Fecha: 2026-12-09
 - ADR relacionado: ADR-0037 (persistencia del uso de permisos)

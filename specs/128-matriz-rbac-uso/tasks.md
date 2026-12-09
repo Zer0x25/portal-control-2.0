@@ -11,4 +11,4 @@ Trabajo local sin push hasta cerrar la spec (decisión del usuario).
 - [x] T4: Contrato OpenAPI/SDK sincronizado (AC7)
 - [x] T5: Frontend: badge de sin uso, filtro, línea de último uso y CSV (AC4, AC5, AC6)
 - [x] T6: Docs (flujo §5 y wiki) (AC7)
-- [ ] T7: `validate:ci` backend + frontend, verificación en staging, cierre de spec
+- [x] T7: `validate:ci` backend + frontend, verificación en staging, cierre de spec
