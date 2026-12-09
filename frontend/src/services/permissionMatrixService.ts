@@ -9,9 +9,20 @@ export interface PermissionRouteEntry {
   note?: string;
 }
 
+export interface PermissionUsageInfo {
+  lastUsedAt: string | null;
+  useCount: number;
+}
+
 export interface PermissionMatrixData {
   source: "db" | "code";
-  permissions: { key: string; description: string; category: string; requiresMfa: boolean }[];
+  permissions: {
+    key: string;
+    description: string;
+    category: string;
+    requiresMfa: boolean;
+    usage: PermissionUsageInfo;
+  }[];
   roles: { key: string; name: string; permissions: string[] }[];
   /** Rutas registradas con el permiso que exige cada una (spec 125). */
   routes: PermissionRouteEntry[];

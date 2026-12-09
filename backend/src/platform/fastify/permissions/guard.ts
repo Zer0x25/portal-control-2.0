@@ -1,7 +1,8 @@
 import type { onRequestHookHandler } from "fastify";
 import { ForbiddenError } from "../../../utils/AppError";
 import { getPermission, type PermissionKey } from "./catalog";
-import { subjectHasAnyPermission } from "./resolver";
+import { effectivePermissions, subjectHasAnyPermission } from "./resolver";
+import { recordPermissionUsage } from "../../../services/permissions/permissionUsageTracker";
 
 /**
  * Guard factory de permisos (spec 124, AC2/AC8). Reemplaza las listas literales
@@ -31,6 +32,8 @@ export function requirePermission(permission: PermissionKey): onRequestHookHandl
       throw new ForbiddenError(`Acceso denegado: se requiere el permiso ${permission}`);
     }
     assertMfaIfRequired(request.user, [permission]);
+    // Analítica de uso (spec 128): solo tras autorizar; nunca bloquea.
+    recordPermissionUsage(permission);
   };
   // Etiqueta para el índice de rutas (spec 125): `getHookPermissions` la lee
   // al registrar la ruta; no altera la ejecución del guard.
@@ -63,6 +66,12 @@ export function requireAnyPermission(...permissions: PermissionKey[]): onRequest
       );
     }
     assertMfaIfRequired(request.user, permissions);
+    // Analítica de uso (spec 128): se cuentan solo los permisos que el
+    // sujeto efectivamente posee (los satisfechos), no todo el arreglo.
+    const owned = effectivePermissions(request.user);
+    for (const permission of permissions) {
+      if (owned.includes(permission)) recordPermissionUsage(permission);
+    }
   };
   return Object.assign(handler, {
     requiredPermissions: [...permissions] as readonly PermissionKey[],

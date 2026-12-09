@@ -91,6 +91,9 @@ function createExtendedClient(client: PrismaClient) {
     query: {
       $allModels: {
         async $allOperations({ model, operation, args, query }) {
+          // Prisma 7.10 tipa `query` como `never` en este callback sin
+          // genéricos de modelo; se invoca vía alias tipado (sin cambio runtime).
+          const runQuery = query as (operationArgs: typeof args) => Promise<unknown>;
           const mutations = [
             "create",
             "update",
@@ -118,7 +121,7 @@ function createExtendedClient(client: PrismaClient) {
             // Use the direct connection for transaction-scoped audit variables and interactive safety.
             return withDirectTransaction(
               async (tx) => {
-                if (!model) return query(args);
+                if (!model) return runQuery(args);
 
                 // Robust model key lookup (try camelCase then PascalCase)
                 const modelKey = model.charAt(0).toLowerCase() + model.slice(1);
@@ -127,7 +130,7 @@ function createExtendedClient(client: PrismaClient) {
                   Record<string, unknown> | undefined;
 
                 if (!modelClient || typeof modelClient[operation] !== "function") {
-                  return query(args); // Fallback to original query if lookup fails (should not happen for valid models)
+                  return runQuery(args); // Fallback to original query if lookup fails (should not happen for valid models)
                 }
 
                 const modelOperation = modelClient[operation] as (
@@ -183,7 +186,7 @@ function createExtendedClient(client: PrismaClient) {
           }
 
           // Default path (queries or skipped mutations)
-          return query(args);
+          return runQuery(args);
         },
       },
     },

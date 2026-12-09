@@ -477,6 +477,19 @@ model PermissionRevision {
   @@map("permission_revision")
 }
 
+/// Uso efectivo de permisos (spec 128, ADR-0037): una fila por clave del
+/// catálogo, alimentada por el tracker amortiguado del guard.
+model PermissionUsage {
+  id           String   @id @default(uuid())
+  permissionKey String  @unique @map("permission_key")
+  lastUsedAt   DateTime @map("last_used_at")
+  useCount     Int      @default(0) @map("use_count")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("permission_usage")
+}
+
 enum UserRole {
   Super_Administrador
   Administrador

@@ -17,10 +17,20 @@ export interface PermissionMatrixAuditEntry {
   details: Record<string, unknown>;
 }
 
+export interface PermissionUsageView {
+  lastUsedAt: string | null;
+  useCount: number;
+}
+
 export interface PermissionMatrixDeps {
   client: Pick<
     typeof prisma,
-    "permission" | "role" | "rolePermission" | "userRoleAssignment" | "permissionRevision"
+    | "permission"
+    | "role"
+    | "rolePermission"
+    | "userRoleAssignment"
+    | "permissionRevision"
+    | "permissionUsage"
   >;
   withTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
   audit(entry: PermissionMatrixAuditEntry): Promise<void>;
@@ -30,7 +40,14 @@ export interface PermissionMatrixDeps {
 
 export interface PermissionMatrixView {
   source: "db" | "code";
-  permissions: { key: string; description: string; category: string; requiresMfa: boolean }[];
+  permissions: {
+    key: string;
+    description: string;
+    category: string;
+    requiresMfa: boolean;
+    /** Uso efectivo registrado en el guard (spec 128, ADR-0037). */
+    usage: PermissionUsageView;
+  }[];
   roles: { key: string; name: string; permissions: string[] }[];
   /** Rutas registradas con el permiso que exige cada una (spec 125, AC3). */
   routes: PermissionRouteEntry[];
@@ -46,8 +63,10 @@ export interface RolePermissionsUpdate {
 const MANAGE_PERMISSION = "permissions.manage";
 const SUPER_ADMIN_ROLE = "Super_Administrador";
 
+const EMPTY_USAGE: PermissionUsageView = { lastUsedAt: null, useCount: 0 };
+
 /** Matriz derivada del catálogo en código (BD vacía): fail-safe de la spec 124. */
-function catalogMatrix(): PermissionMatrixView {
+function catalogMatrix(usageByKey: Map<string, PermissionUsageView>): PermissionMatrixView {
   return {
     source: "code",
     permissions: PERMISSIONS.map((p) => ({
@@ -55,6 +74,7 @@ function catalogMatrix(): PermissionMatrixView {
       description: p.description,
       category: p.category,
       requiresMfa: p.requiresMfa ?? false,
+      usage: usageByKey.get(p.key) ?? EMPTY_USAGE,
     })),
     roles: ASSIGNABLE_ROLES.map((key) => ({
       key,
@@ -68,7 +88,7 @@ function catalogMatrix(): PermissionMatrixView {
 export function createPermissionMatrixService(deps: PermissionMatrixDeps) {
   return {
     async getMatrix(): Promise<PermissionMatrixView> {
-      const [permissions, roles] = await Promise.all([
+      const [permissions, roles, usageRows] = await Promise.all([
         deps.client.permission.findMany({
           orderBy: { key: "asc" },
           select: { key: true, description: true, category: true, requiresMfa: true },
@@ -81,12 +101,26 @@ export function createPermissionMatrixService(deps: PermissionMatrixDeps) {
             permissions: { select: { permission: { select: { key: true } } } },
           },
         }),
+        // Batch único: la tabla tiene a lo sumo una fila por clave del catálogo.
+        deps.client.permissionUsage?.findMany({
+          select: { permissionKey: true, lastUsedAt: true, useCount: true },
+        }) ?? Promise.resolve([]),
       ]);
+      const usageByKey = new Map<string, PermissionUsageView>(
+        usageRows.map((row) => [
+          row.permissionKey,
+          { lastUsedAt: row.lastUsedAt.toISOString(), useCount: row.useCount },
+        ]),
+      );
       const routes = deps.routeIndex?.() ?? [];
-      if (permissions.length === 0 || roles.length === 0) return { ...catalogMatrix(), routes };
+      if (permissions.length === 0 || roles.length === 0)
+        return { ...catalogMatrix(usageByKey), routes };
       return {
         source: "db",
-        permissions,
+        permissions: permissions.map((permission) => ({
+          ...permission,
+          usage: usageByKey.get(permission.key) ?? EMPTY_USAGE,
+        })),
         roles: roles.map((role) => ({
           key: role.key,
           name: role.name,

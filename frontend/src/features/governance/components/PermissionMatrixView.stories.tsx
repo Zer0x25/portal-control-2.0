@@ -8,30 +8,35 @@ const permissions: PermissionMatrixData["permissions"] = [
     description: "Listar y consultar jornadas",
     category: "records",
     requiresMfa: false,
+    usage: { lastUsedAt: null, useCount: 0 },
   },
   {
     key: "records.write",
     description: "Crear, editar y eliminar jornadas",
     category: "records",
     requiresMfa: false,
+    usage: { lastUsedAt: null, useCount: 0 },
   },
   {
     key: "admin.restore",
     description: "Restaurar un respaldo",
     category: "admin",
     requiresMfa: true,
+    usage: { lastUsedAt: null, useCount: 0 },
   },
   {
     key: "permissions.manage",
     description: "Modificar la matriz de permisos",
     category: "permissions",
     requiresMfa: true,
+    usage: { lastUsedAt: null, useCount: 0 },
   },
   {
     key: "pages.workerPortal",
     description: "Acceder a Mi portal (página)",
     category: "pages",
     requiresMfa: false,
+    usage: { lastUsedAt: null, useCount: 0 },
   },
 ];
 
@@ -181,6 +186,7 @@ const baseArgs = {
   >,
   sodWarnings: [],
   onExportCsv: () => undefined,
+  usageStaleLabels: {},
 };
 
 const meta = {
@@ -277,6 +283,16 @@ export const SodDraftWarnings: Story = {
           "«Usuario» quedará sin ninguna página (pages.*): el aterrizaje dependerá del fallback por rol.",
       },
     ],
+  },
+};
+
+export const UnusedPermissions: Story = {
+  args: {
+    draft: ["records.read", "records.write"],
+    usageStaleLabels: {
+      "records.write": "Sin uso hace 120d",
+      "admin.restore": "Sin uso registrado",
+    },
   },
 };
 

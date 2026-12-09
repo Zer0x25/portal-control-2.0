@@ -50,6 +50,7 @@ export const PermissionMatrixContainer: React.FC = () => {
       simulatorGrouped={logic.simulatorGrouped}
       sodWarnings={logic.sodWarnings}
       onExportCsv={logic.exportMatrixCsv}
+      usageStaleLabels={logic.usageStaleLabels}
     />
   );
 };
