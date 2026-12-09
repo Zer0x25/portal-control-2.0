@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { permissionUsageTracker } from "../../src/services/permissions/permissionUsageTracker";
 import {
   conditionalPermission,
   requireAnyPermission,
@@ -73,5 +74,55 @@ describe("índice de rutas en memoria (spec 125 AC1, AC2)", () => {
     expect(permissionRouteIndex.routes[1]?.authenticated).toBe(false);
     resetPermissionRouteIndex();
     expect(permissionRouteIndex.routes).toEqual([]);
+  });
+});
+
+describe("registro de uso en el guard (spec 128, AC1)", () => {
+  const fakeRequest = (permissions: string[]) =>
+    ({ user: { role: "Usuario", permissions } }) as never;
+
+  it("registra el permiso tras autorizar con requirePermission", async () => {
+    const spy = vi.spyOn(permissionUsageTracker, "record").mockImplementation(() => undefined);
+    try {
+      const hook = requirePermission("records.read");
+      await (hook as (req: unknown, reply: unknown) => Promise<unknown>)(
+        fakeRequest(["records.read"]),
+        {},
+      );
+      expect(spy).toHaveBeenCalledWith("records.read");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("en requireAnyPermission cuenta solo los permisos satisfechos", async () => {
+    const spy = vi.spyOn(permissionUsageTracker, "record").mockImplementation(() => undefined);
+    try {
+      const hook = requireAnyPermission("records.punch", "kiosk.punch");
+      await (hook as (req: unknown, reply: unknown) => Promise<unknown>)(
+        fakeRequest(["records.punch"]),
+        {},
+      );
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy).toHaveBeenCalledWith("records.punch");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("no registra nada cuando la autorización es denegada", async () => {
+    const spy = vi.spyOn(permissionUsageTracker, "record").mockImplementation(() => undefined);
+    try {
+      const hook = requirePermission("records.write");
+      await expect(
+        (hook as (req: unknown, reply: unknown) => Promise<unknown>)(
+          fakeRequest(["records.read"]),
+          {},
+        ),
+      ).rejects.toThrow();
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

@@ -30,6 +30,7 @@ import { AppError } from "../../utils/AppError";
 import { errorCategory, mapHttpError, shouldAuditError } from "../../utils/httpError";
 import { isOriginAllowed } from "../../utils/corsPolicy";
 import { assertMigratedRouteContracts } from "./routeContracts";
+import { permissionUsageTracker } from "../../services/permissions/permissionUsageTracker";
 import type { PermissionResolver } from "./permissions/resolver";
 import { codePermissionResolver } from "./permissions/resolver";
 import {
@@ -268,6 +269,10 @@ export function buildFastifyApp(
     }),
   );
   app.addHook("onClose", () => deps.close());
+  // Analítica de uso de permisos (spec 128, ADR-0037): flush periódico en
+  // segundo plano (`unref`, no retiene el proceso) y volcado final al cerrar.
+  permissionUsageTracker.start();
+  app.addHook("onClose", () => permissionUsageTracker.stop());
   app.register(helmet);
   app.register(cors, {
     origin: (origin, callback) => callback(null, isOriginAllowed(origin, config.allowedOrigins)),
