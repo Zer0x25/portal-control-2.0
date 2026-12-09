@@ -3,7 +3,7 @@ import { Navigate } from "react-router";
 import { useAuth } from "../hooks/useAuth";
 import { ROUTES } from "../constants";
 import { UserRole } from "../types/index";
-import { getDefaultRouteForRole } from "../utils/routeUtils";
+import { getDefaultRoute } from "../utils/routeUtils";
 import { logger } from "../utils/logger";
 import { hasAnyPermission } from "../utils/permissions";
 
@@ -46,7 +46,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
       );
     }
     // Smart redirect based on role to prevent loops
-    const defaultRoute = getDefaultRouteForRole(currentUser.role);
+    const defaultRoute = getDefaultRoute(currentUser);
     return <Navigate to={defaultRoute} state={{ accessDenied: true }} />;
   }
 

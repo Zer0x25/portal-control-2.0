@@ -12,7 +12,7 @@ import SimpleConnectionIndicator from "../../../components/ui/SimpleConnectionIn
 import { APP_TITLE, ROUTES } from "../../../constants";
 import { Link, useNavigate } from "react-router";
 import LiberalitasSignature from "../../../components/LiberalitasSignature";
-import { getDefaultRouteForRole } from "../../../utils/routeUtils";
+import { getDefaultRoute } from "../../../utils/routeUtils";
 import { logger } from "../../../utils/logger";
 import { hasHttpStatus } from "../../../services/apiClient";
 import { useStore } from "../../../store/useStore";
@@ -31,7 +31,7 @@ const LoginPage: React.FC = () => {
   // Handle session restore: auto-redirect if already authenticated at root
   React.useEffect(() => {
     if (isAuthenticated && currentUser && !currentUser.mustChangePassword) {
-      const redirectPath = getDefaultRouteForRole(currentUser.role, isControlInternoEnabled);
+      const redirectPath = getDefaultRoute(currentUser, isControlInternoEnabled);
       navigate(redirectPath, { replace: true });
     }
   }, [isAuthenticated, currentUser, navigate, isControlInternoEnabled]);
@@ -63,7 +63,7 @@ const LoginPage: React.FC = () => {
         if (response && !("mfaRequired" in response && response.mfaRequired)) {
           const user = response as User;
           if (!user.mustChangePassword) {
-            const redirectPath = getDefaultRouteForRole(user.role, isControlInternoEnabled);
+            const redirectPath = getDefaultRoute(user, isControlInternoEnabled);
             addToast(`¡Bienvenido, ${user.username}!`, "success");
             navigate(redirectPath, { replace: true });
           }
@@ -94,7 +94,7 @@ const LoginPage: React.FC = () => {
     const user = authenticatedUser ?? useStore.getState().currentUser ?? currentUser;
     if (!user) return;
     if (!user.mustChangePassword) {
-      const redirectPath = getDefaultRouteForRole(user.role, isControlInternoEnabled);
+      const redirectPath = getDefaultRoute(user, isControlInternoEnabled);
       addToast(`¡Bienvenido, ${user.username}!`, "success");
       navigate(redirectPath, { replace: true });
     }

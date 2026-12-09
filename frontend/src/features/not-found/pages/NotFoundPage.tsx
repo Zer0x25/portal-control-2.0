@@ -2,7 +2,7 @@ import React from "react";
 import { useNavigate } from "react-router";
 import Button from "../../../components/ui/Button";
 import { useAuth } from "../../../hooks/useAuth";
-import { getDefaultRouteForRole } from "../../../utils/routeUtils";
+import { getDefaultRoute } from "../../../utils/routeUtils";
 
 /**
  * Página 404 dentro del layout protegido: el shell y la navegación
@@ -11,7 +11,7 @@ import { getDefaultRouteForRole } from "../../../utils/routeUtils";
 const NotFoundPage: React.FC = () => {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
-  const home = getDefaultRouteForRole(currentUser?.role ?? "Usuario");
+  const home = getDefaultRoute(currentUser ?? { role: "Usuario" });
 
   return (
     <div

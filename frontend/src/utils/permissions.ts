@@ -25,6 +25,10 @@ const ROLE_FALLBACK: Partial<Record<UserRole, readonly string[]>> = {
     "admin.read",
     "permissions.read",
     "permissions.manage",
+    "pages.dashboard",
+    "pages.supervisor",
+    "pages.communications",
+    "pages.workerPortal",
   ],
   Administrador: [
     "records.read",
@@ -38,6 +42,9 @@ const ROLE_FALLBACK: Partial<Record<UserRole, readonly string[]>> = {
     "employees.write",
     "shifts.read",
     "shifts.write",
+    "pages.dashboard",
+    "pages.supervisor",
+    "pages.communications",
   ],
   Supervisor: [
     "records.read",
@@ -46,6 +53,8 @@ const ROLE_FALLBACK: Partial<Record<UserRole, readonly string[]>> = {
     "shifts.read",
     "shifts.write",
     "employees.write",
+    "pages.supervisor",
+    "pages.communications",
   ],
   Reloj_Control: [
     "records.read",
@@ -54,9 +63,17 @@ const ROLE_FALLBACK: Partial<Record<UserRole, readonly string[]>> = {
     "meters.read",
     "employees.write",
     "shifts.read",
+    "pages.dashboard",
+    "pages.communications",
   ],
-  Fiscalizador: ["records.read", "records.indicators", "audit.read", "shifts.read"],
-  Usuario: ["records.read", "shifts.read"],
+  Fiscalizador: [
+    "records.read",
+    "records.indicators",
+    "audit.read",
+    "shifts.read",
+    "pages.communications",
+  ],
+  Usuario: ["records.read", "shifts.read", "pages.workerPortal"],
 };
 
 type PermissionSubject = Pick<User, "role" | "permissions"> | null | undefined;

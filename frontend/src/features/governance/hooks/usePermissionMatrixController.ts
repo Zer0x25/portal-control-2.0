@@ -25,6 +25,7 @@ export interface PermissionRouteRow {
   authenticated: boolean;
   permissions: string[];
   roles: string[];
+  note?: string;
 }
 
 export interface PermissionDiffDetail {
@@ -188,6 +189,7 @@ export const usePermissionMatrixController = () => {
         authenticated: route.authenticated,
         permissions: route.permissions,
         roles: [...roles],
+        ...(route.note ? { note: route.note } : {}),
       };
     });
     return rows.sort((a, b) => a.url.localeCompare(b.url) || a.method.localeCompare(b.method));

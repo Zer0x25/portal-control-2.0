@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getDefaultRouteForRole } from "./routeUtils";
+import { getDefaultRoute, getDefaultRouteForRole } from "./routeUtils";
 import { ROUTES } from "../constants";
 
 describe("getDefaultRouteForRole", () => {
@@ -25,5 +25,18 @@ describe("getDefaultRouteForRole", () => {
 
   it("redirects Reloj_Control appropriately", () => {
     expect(getDefaultRouteForRole("Reloj_Control", true)).toBe(ROUTES.DASHBOARD);
+  });
+
+  it("deriva el aterrizaje de pages.* del sujeto, no del rol (spec 126)", () => {
+    expect(getDefaultRoute({ role: "Usuario", permissions: ["pages.dashboard"] }, true)).toBe(
+      ROUTES.DASHBOARD,
+    );
+    expect(
+      getDefaultRoute({ role: "Super_Administrador", permissions: ["pages.workerPortal"] }),
+    ).toBe(ROUTES.WORKER_PORTAL);
+    expect(getDefaultRoute({ role: "Administrador", permissions: ["pages.supervisor"] })).toBe(
+      ROUTES.SUPERVISOR_DASHBOARD,
+    );
+    expect(getDefaultRoute({ role: "Fiscalizador", permissions: [] })).toBe(ROUTES.TIME_CONTROL);
   });
 });
