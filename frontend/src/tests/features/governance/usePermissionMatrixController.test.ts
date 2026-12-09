@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildAccessSimulation,
+  buildMatrixCsv,
   buildPermissionKinds,
   buildRolesByPermission,
   buildRoutesByPermission,
+  buildSeparationOfDutiesWarnings,
   filterPermissions,
   routeKind,
 } from "../../../features/governance/hooks/usePermissionMatrixController";
@@ -27,6 +30,26 @@ const permissions: PermissionMatrixData["permissions"] = [
   { key: "records.read", description: "Listar jornadas", category: "records", requiresMfa: false },
   { key: "records.write", description: "Editar jornadas", category: "records", requiresMfa: false },
   { key: "admin.restore", description: "Restaurar respaldo", category: "admin", requiresMfa: true },
+  {
+    key: "permissions.manage",
+    description: "Modificar la matriz",
+    category: "permissions",
+    requiresMfa: true,
+  },
+  { key: "audit.read", description: "Ver auditoría", category: "audit", requiresMfa: false },
+  { key: "users.write", description: "Editar usuarios", category: "users", requiresMfa: false },
+  {
+    key: "pages.workerPortal",
+    description: "Portal del trabajador",
+    category: "pages",
+    requiresMfa: false,
+  },
+  {
+    key: "records.export",
+    description: "Exportar reportes",
+    category: "records",
+    requiresMfa: false,
+  },
 ];
 
 describe("permission matrix derived data (spec 125)", () => {
@@ -99,6 +122,91 @@ describe("permission matrix derived data (spec 125)", () => {
       routesByPermission,
       kinds,
     });
-    expect(sensitive.map((p) => p.key)).toEqual(["admin.restore"]);
+    expect(sensitive.map((p) => p.key)).toEqual(["admin.restore", "permissions.manage"]);
+  });
+});
+
+describe("simulador de acceso efectivo (spec 127)", () => {
+  it("deriva páginas y separa rutas de lectura/escritura accesibles (AC1)", () => {
+    const simulation = buildAccessSimulation(routes, ["records.read", "pages.workerPortal"]);
+    expect(simulation.pages).toEqual(["pages.workerPortal"]);
+    expect(simulation.readRoutes.map((r) => `${r.method} ${r.url}`)).toEqual(["GET /api/records"]);
+    expect(simulation.writeRoutes).toEqual([]);
+  });
+
+  it("cuenta las rutas sin permiso aparte, sin inflar las de permiso (AC2)", () => {
+    const simulation = buildAccessSimulation(routes, ["records.write"]);
+    expect(simulation.openRoutes.map((r) => r.url)).toEqual(["/api/health"]);
+    expect(simulation.writeRoutes).toHaveLength(2);
+    expect(simulation.readRoutes).toEqual([]);
+  });
+});
+
+describe("alertas SoD (spec 127)", () => {
+  it("alerta peligro si un rol no administrador recibe permissions.manage (AC3)", () => {
+    const warnings = buildSeparationOfDutiesWarnings(
+      "Usuario",
+      ["permissions.manage", "pages.workerPortal"],
+      permissions,
+    );
+    expect(warnings.map((w) => w.id)).toContain("manage-outside-admin");
+    expect(warnings.find((w) => w.id === "manage-outside-admin")?.level).toBe("danger");
+  });
+
+  it("alerta punto ciego de auditoría y rol sin páginas (AC4)", () => {
+    const warnings = buildSeparationOfDutiesWarnings("Supervisor", ["users.write"], permissions);
+    expect(warnings.map((w) => w.id)).toContain("audit-blind-spot");
+    expect(warnings.map((w) => w.id)).toContain("no-pages");
+  });
+
+  it("alerta Fiscalizador sin audit.read y export sin read", () => {
+    const warnings = buildSeparationOfDutiesWarnings(
+      "Fiscalizador",
+      ["records.export", "pages.dashboard"],
+      permissions,
+    );
+    expect(warnings.map((w) => w.id)).toContain("fiscalizador-blind");
+    expect(warnings.map((w) => w.id)).toContain("export-without-read");
+  });
+
+  it("un administrador completo no genera alertas falsas (AC4)", () => {
+    const full = permissions.map((p) => p.key);
+    expect(buildSeparationOfDutiesWarnings("Super_Administrador", full, permissions)).toEqual([]);
+    expect(buildSeparationOfDutiesWarnings("Administrador", full, permissions)).toEqual([]);
+  });
+});
+
+describe("export CSV de la matriz (spec 127)", () => {
+  it("emite una fila por permiso con columnas por rol y escape correcto (AC5)", () => {
+    const matrix: PermissionMatrixData = {
+      source: "db",
+      permissions: [
+        {
+          key: "records.read",
+          description: 'Listar, consultar "jornadas"',
+          category: "records",
+          requiresMfa: false,
+        },
+        {
+          key: "admin.restore",
+          description: "Restaurar respaldo",
+          category: "admin",
+          requiresMfa: true,
+        },
+      ],
+      roles: [
+        { key: "Super_Administrador", name: "SA", permissions: ["records.read", "admin.restore"] },
+        { key: "Usuario", name: "Usuario", permissions: ["records.read"] },
+      ],
+      routes,
+    };
+    const csv = buildMatrixCsv(matrix, buildRoutesByPermission(routes));
+    const lines = csv.trimEnd().split("\n");
+    expect(lines[0]).toBe(
+      "permission,description,category,requires_mfa,read_routes,write_routes,Super_Administrador,Usuario",
+    );
+    expect(lines).toHaveLength(3);
+    expect(lines[1]).toBe('records.read,"Listar, consultar ""jornadas""",records,0,1,0,1,1');
+    expect(lines[2]).toBe("admin.restore,Restaurar respaldo,admin,1,0,0,1,0");
   });
 });

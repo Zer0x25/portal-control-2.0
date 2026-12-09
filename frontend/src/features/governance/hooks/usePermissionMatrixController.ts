@@ -13,7 +13,7 @@ export interface PermissionDiff {
 }
 
 export type PermissionFilter = "all" | "read" | "write" | "sensitive";
-export type PermissionViewMode = "matrix" | "routes";
+export type PermissionViewMode = "matrix" | "routes" | "simulate";
 export type RouteKind = "read" | "write";
 
 export type PermissionMeta = PermissionMatrixData["permissions"][number];
@@ -108,6 +108,157 @@ export function filterPermissions(
   });
 }
 
+export interface AccessSimulation {
+  pages: string[];
+  readRoutes: PermissionRouteEntry[];
+  writeRoutes: PermissionRouteEntry[];
+  openRoutes: PermissionRouteEntry[];
+}
+
+/** Deriva el acceso efectivo de un conjunto de permisos (spec 127, AC1–AC2). */
+export function buildAccessSimulation(
+  routes: readonly PermissionRouteEntry[],
+  granted: readonly string[],
+): AccessSimulation {
+  const grantedSet = new Set(granted);
+  const readRoutes: PermissionRouteEntry[] = [];
+  const writeRoutes: PermissionRouteEntry[] = [];
+  const openRoutes: PermissionRouteEntry[] = [];
+  for (const route of routes) {
+    if (route.permissions.length === 0) {
+      openRoutes.push(route);
+    } else if (route.permissions.some((permission) => grantedSet.has(permission))) {
+      (routeKind(route.method) === "read" ? readRoutes : writeRoutes).push(route);
+    }
+  }
+  const byUrl = (a: PermissionRouteEntry, b: PermissionRouteEntry) =>
+    a.url.localeCompare(b.url) || a.method.localeCompare(b.method);
+  return {
+    pages: granted.filter((permission) => permission.startsWith("pages.")),
+    readRoutes: readRoutes.sort(byUrl),
+    writeRoutes: writeRoutes.sort(byUrl),
+    openRoutes: openRoutes.sort(byUrl),
+  };
+}
+
+export interface SodWarning {
+  id: string;
+  level: "warning" | "danger";
+  message: string;
+}
+
+const ADMIN_ROLES = new Set(["Super_Administrador", "Administrador"]);
+
+/** Alertas de separación de funciones sobre un borrador (spec 127, AC3–AC4). */
+export function buildSeparationOfDutiesWarnings(
+  roleKey: string | null,
+  draft: readonly string[],
+  permissions: readonly PermissionMeta[],
+): SodWarning[] {
+  if (!roleKey) return [];
+  const granted = new Set(draft);
+  const warnings: SodWarning[] = [];
+  const isAdmin = ADMIN_ROLES.has(roleKey);
+
+  if (granted.has("permissions.manage") && !isAdmin) {
+    warnings.push({
+      id: "manage-outside-admin",
+      level: "danger",
+      message: `«${roleKey}» podrá modificar la matriz de permisos: se auto-gobierna y puede darse cualquier otro permiso.`,
+    });
+  } else if (!isAdmin) {
+    const sensitive = permissions.filter(
+      (permission) => permission.requiresMfa && granted.has(permission.key),
+    );
+    if (sensitive.length > 0) {
+      warnings.push({
+        id: "sensitive-outside-admin",
+        level: "warning",
+        message: `«${roleKey}» recibirá permisos sensibles (${sensitive.map((p) => p.key).join(", ")}), habituales solo en administradores.`,
+      });
+    }
+  }
+
+  if (
+    (granted.has("users.write") || granted.has("permissions.manage")) &&
+    !granted.has("audit.read")
+  ) {
+    warnings.push({
+      id: "audit-blind-spot",
+      level: "warning",
+      message: `«${roleKey}» podrá cambiar usuarios/permisos sin ver la auditoría en la UI (falta «audit.read»): sus cambios quedarán registrados, pero ciegos para ese rol.`,
+    });
+  }
+
+  if (roleKey === "Fiscalizador" && !granted.has("audit.read")) {
+    warnings.push({
+      id: "fiscalizador-blind",
+      level: "warning",
+      message:
+        "El rol Fiscalizador pierde «audit.read», su función de fiscalización: revisará sin evidencia.",
+    });
+  }
+
+  if (!draft.some((permission) => permission.startsWith("pages."))) {
+    warnings.push({
+      id: "no-pages",
+      level: "warning",
+      message: `«${roleKey}» quedará sin ninguna página (pages.*): el aterrizaje dependerá del fallback por rol.`,
+    });
+  }
+
+  if (granted.has("records.export") && !granted.has("records.read")) {
+    warnings.push({
+      id: "export-without-read",
+      level: "warning",
+      message: `«${roleKey}» podrá exportar registros sin poder listarlos en pantalla («records.export» sin «records.read»).`,
+    });
+  }
+
+  return warnings;
+}
+
+const csvCell = (value: string | number): string => {
+  const text = String(value);
+  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+};
+
+/** CSV de la matriz guardada para auditores externos (spec 127, AC5). */
+export function buildMatrixCsv(
+  matrix: PermissionMatrixData,
+  routesByPermission: Record<string, PermissionRouteEntry[]>,
+): string {
+  const header = [
+    "permission",
+    "description",
+    "category",
+    "requires_mfa",
+    "read_routes",
+    "write_routes",
+    ...matrix.roles.map((role) => role.key),
+  ];
+  const lines = [header.map(csvCell).join(",")];
+  for (const permission of matrix.permissions) {
+    const routes = routesByPermission[permission.key] ?? [];
+    const readCount = routes.filter((route) => routeKind(route.method) === "read").length;
+    const writeCount = routes.length - readCount;
+    lines.push(
+      [
+        permission.key,
+        permission.description,
+        permission.category,
+        permission.requiresMfa ? 1 : 0,
+        readCount,
+        writeCount,
+        ...matrix.roles.map((role) => (role.permissions.includes(permission.key) ? 1 : 0)),
+      ]
+        .map(csvCell)
+        .join(","),
+    );
+  }
+  return `${lines.join("\n")}\n`;
+}
+
 export const usePermissionMatrixController = () => {
   const { addToast } = useToasts();
   const [loading, setLoading] = useState(false);
@@ -121,6 +272,7 @@ export const usePermissionMatrixController = () => {
   const [filter, setFilter] = useState<PermissionFilter>("all");
   const [viewMode, setViewMode] = useState<PermissionViewMode>("matrix");
   const [routeQuery, setRouteQuery] = useState("");
+  const [simulatorRoleKey, setSimulatorRoleKey] = useState<string | null>(null);
 
   const selectedRole = useMemo(
     () => matrix?.roles.find((role) => role.key === selectedRoleKey) ?? null,
@@ -274,6 +426,62 @@ export const usePermissionMatrixController = () => {
     [matrix],
   );
 
+  const effectiveSimulatorRoleKey = useMemo(() => {
+    if (
+      simulatorRoleKey &&
+      (matrix?.roles.some((role) => role.key === simulatorRoleKey) ?? false)
+    ) {
+      return simulatorRoleKey;
+    }
+    return selectedRoleKey;
+  }, [matrix, selectedRoleKey, simulatorRoleKey]);
+
+  const simulatorRole = useMemo(
+    () => matrix?.roles.find((role) => role.key === effectiveSimulatorRoleKey) ?? null,
+    [matrix, effectiveSimulatorRoleKey],
+  );
+
+  const simulatorUsesDraft =
+    effectiveSimulatorRoleKey !== null && effectiveSimulatorRoleKey === selectedRoleKey;
+
+  const simulatorPermissions = useMemo(() => {
+    if (!simulatorRole) return [];
+    return simulatorUsesDraft ? draft : simulatorRole.permissions;
+  }, [draft, simulatorRole, simulatorUsesDraft]);
+
+  const simulation = useMemo(
+    () => buildAccessSimulation(matrix?.routes ?? [], simulatorPermissions),
+    [matrix, simulatorPermissions],
+  );
+
+  const simulatorGrouped = useMemo(() => {
+    const byCategory = new Map<string, PermissionMeta[]>();
+    for (const permission of matrix?.permissions ?? []) {
+      if (!simulatorPermissions.includes(permission.key)) continue;
+      const list = byCategory.get(permission.category) ?? [];
+      list.push(permission);
+      byCategory.set(permission.category, list);
+    }
+    return [...byCategory.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [matrix, simulatorPermissions]);
+
+  const sodWarnings = useMemo(
+    () => buildSeparationOfDutiesWarnings(selectedRoleKey, draft, matrix?.permissions ?? []),
+    [selectedRoleKey, draft, matrix],
+  );
+
+  const exportMatrixCsv = useCallback(() => {
+    if (!matrix) return;
+    const csv = buildMatrixCsv(matrix, routesByPermission);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "matriz-permisos.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  }, [matrix, routesByPermission]);
+
   const jumpToPermission = useCallback((key: string) => {
     setViewMode("matrix");
     setFilter("all");
@@ -341,5 +549,13 @@ export const usePermissionMatrixController = () => {
     routeRows: visibleRoutes,
     totalRoutes: routeRows.length,
     jumpToPermission,
+    simulatorRoleKey: effectiveSimulatorRoleKey,
+    setSimulatorRoleKey,
+    simulatorUsesDraft,
+    simulatorPermissions,
+    simulation,
+    simulatorGrouped,
+    sodWarnings,
+    exportMatrixCsv,
   };
 };
