@@ -5,3 +5,7 @@
 ## Evidencia
 
 <!-- Indica el escenario, el comando o enlace a la corrida y su resultado. Registra los pendientes de verificación si los hay. -->
+
+## Checklist
+
+- [ ] Si el cambio afecta onboarding, operación o arquitectura, actualicé `wiki/` (se publica al mergear a `main`).

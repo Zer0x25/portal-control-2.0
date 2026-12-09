@@ -21,7 +21,12 @@ function git(...args) {
 }
 
 function isDocumentation(file) {
-  if (file.startsWith("docs/") || file.startsWith("specs/")) return true;
+  if (
+    file.startsWith("docs/") ||
+    file.startsWith("specs/") ||
+    file.startsWith("wiki/")
+  )
+    return true;
   if (!file.endsWith(".md")) return false;
   const standaloneDocs = [
     ".github/pull_request_template.md",
@@ -74,7 +79,13 @@ function npm(script, cwd = rootDir) {
 }
 
 function checkMarkdown(files) {
-  const governanceMarkdown = ["docs/adr/*.md", "specs/**/*.md", ".agents/**/*.md", "AGENTS.md"];
+  const governanceMarkdown = [
+    "docs/adr/*.md",
+    "specs/**/*.md",
+    ".agents/**/*.md",
+    "wiki/**/*.md",
+    "AGENTS.md",
+  ];
   const prettier = require.resolve("prettier/bin/prettier.cjs", { paths: [backendDir] });
   const changedMarkdown = files
     .filter(
@@ -162,6 +173,7 @@ async function main() {
   await npm("secrets:scan");
   await npm("spec:check");
   await npm("docs:check");
+  await npm("wiki:check");
   await checkMarkdown(files);
 
   // El check regenera Swagger y el SDK que leen ambos paquetes.

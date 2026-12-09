@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Check de enlaces y consistencia para Docs as Code (spec 003 G-04, AC4).
 // Cero dependencias: solo node + fs. Falla (exit 1) si hay un enlace
-// relativo roto en docs/adr/ o specs/, o si un ADR numerado no está
-// indexado en docs/adr/README.md.
+// relativo roto en docs/adr/, specs/, .agents/ o wiki/, o si un ADR
+// numerado no está indexado en docs/adr/README.md.
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -11,6 +11,7 @@ const SCAN_DIRS = [
   path.join(ROOT, "docs", "adr"),
   path.join(ROOT, "specs"),
   path.join(ROOT, ".agents"),
+  path.join(ROOT, "wiki"),
 ];
 const INDIVIDUAL_FILES = [
   path.join(ROOT, "AGENTS.md"),

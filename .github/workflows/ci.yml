@@ -176,6 +176,9 @@ jobs:
       - name: Check markdown links and ADR index
         run: npm run docs:check
 
+      - name: Check wiki structure
+        run: npm run wiki:check
+
       # `npx --yes` descarga prettier en cada corrida (~15 s). El cache de npm
       # conserva el tarball entre corridas; el job no instala dependencias.
       - name: Cache prettier download
@@ -186,8 +189,8 @@ jobs:
           restore-keys: |
             prettier-${{ runner.os }}-
 
-      - name: Check Prettier formatting (docs/adr, specs, .agents, AGENTS.md)
-        run: npx --yes prettier@3.9.9 --check "docs/adr/*.md" "specs/**/*.md" ".agents/**/*.md" "AGENTS.md"
+      - name: Check Prettier formatting (docs/adr, specs, .agents, wiki, AGENTS.md)
+        run: npx --yes prettier@3.9.9 --check "docs/adr/*.md" "specs/**/*.md" ".agents/**/*.md" "wiki/**/*.md" "AGENTS.md"
 
   verify-backend:
     name: Verify backend

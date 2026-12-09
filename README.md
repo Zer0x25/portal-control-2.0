@@ -2,6 +2,12 @@
 
 Guía de despliegue, configuración y desarrollo para **Portal Control**.
 
+## Documentación
+
+- [Wiki de operación](https://github.com/Zer0x25/portal-control-2.0/wiki): onboarding, arquitectura, runbooks de despliegue y mapa de flujos.
+- La fuente de la wiki vive en [`wiki/`](./wiki) y se publica automáticamente al mergear a `main` (ADR-0035).
+- Decisiones: [`docs/adr/`](./docs/adr/README.md). Specs: [`specs/`](./specs).
+
 ## 1. Arquitectura de Despliegue
 
 La aplicación se despliega mediante Docker Compose (`compose.yaml`) con una topología agnóstica de infraestructura:
