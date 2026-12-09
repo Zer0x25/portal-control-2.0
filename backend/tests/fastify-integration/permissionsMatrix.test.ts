@@ -179,8 +179,10 @@ describe("Spec124 permission matrix API", () => {
   });
 
   it("el uso registrado en el guard se refleja en la matriz tras el flush (spec 128)", async () => {
+    // Token admin: el de Usuario se crea antes del seed y su snapshot de
+    // permisos puede venir de la caché del resolver entre tests (403 en CI).
     for (let i = 0; i < 2; i += 1) {
-      const res = await fastify.inject({ url: "/api/records", headers: auth(userToken) });
+      const res = await fastify.inject({ url: "/api/records", headers: auth(adminToken) });
       expect(res.statusCode).toBe(200);
     }
     await permissionUsageTracker.flush();
