@@ -1,3 +1,5 @@
+import { rolesWithPermission } from "../../../platform/fastify/permissions/catalog";
+
 export interface RealtimeRecipient {
   id: string;
   role: string;
@@ -16,13 +18,9 @@ const roles = new Set([
   "Usuario",
   "Kiosk_Employee",
 ]);
-const supervisors = new Set([
-  "Super_Administrador",
-  "Administrador",
-  "Supervisor",
-  "Reloj_Control",
-]);
-const auditViewers = new Set(["Super_Administrador", "Administrador", "Fiscalizador"]);
+/** Roles operacionales de supervisión según el catálogo (spec 124, AC9). */
+const supervisors = new Set(rolesWithPermission("records.integrityVerify"));
+const auditViewers = new Set(rolesWithPermission("audit.read"));
 const scoped = new Set([
   "timeRecord:created",
   "timeRecord:updated",

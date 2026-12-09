@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { AuditFlows } from "../application/flows";
 import type { AuditQuery, AuditEntry } from "../application/contracts";
 import type { ExcelHttpStream } from "../../../utils/httpStream";
-import { ForbiddenError } from "../../../utils/AppError";
+import { requirePermission } from "../../../platform/fastify/permissions";
 import { validateRequest } from "../../../platform/fastify/validation";
 import { sendHttpStream } from "../../../platform/fastify/stream";
 import { mapHttpError } from "../../../utils/httpError";
@@ -15,22 +15,18 @@ export const auditPlugin: FastifyPluginAsync<{
   authenticate: onRequestHookHandler;
   auditStreamError(error: unknown, request: FastifyRequest): Promise<void>;
 }> = async (app, options) => {
-  const viewer: onRequestHookHandler = async (req) => {
-    if (
-      !req.user ||
-      !["Super_Administrador", "Administrador", "Fiscalizador"].includes(req.user.role)
-    )
-      throw new ForbiddenError("Acceso denegado: Se requieren permisos de auditoría");
+  const read = {
+    config: { requiresAuth: true },
+    onRequest: [options.authenticate, requirePermission("audit.read")],
   };
-  const elevated: onRequestHookHandler = async (req) => {
-    if (!req.user || !["Super_Administrador", "Administrador"].includes(req.user.role))
-      throw new ForbiddenError(
-        "Acceso denegado: Se requieren permisos de nivel superior (Super_Administrador o Supervisor Elevado)",
-      );
+  const write = {
+    config: { requiresAuth: true },
+    onRequest: [options.authenticate, requirePermission("audit.write")],
   };
-  const session = { config: { requiresAuth: true }, onRequest: [options.authenticate] };
-  const read = { ...session, onRequest: [options.authenticate, viewer] };
-  const write = { ...session, onRequest: [options.authenticate, elevated] };
+  const exportRoute = {
+    config: { requiresAuth: true },
+    onRequest: [options.authenticate, requirePermission("audit.export")],
+  };
   // Legacy endpoints have no additional input schema. The marker exposes that contract.
   const noQuery = validateRequest("query", z.unknown());
   app.get<{ Querystring: AuditQuery }>(
@@ -59,7 +55,7 @@ export const auditPlugin: FastifyPluginAsync<{
   );
   app.get<{ Querystring: AuditQuery }>(
     "/api/audit-logs/export",
-    { ...read, preHandler: noQuery },
+    { ...exportRoute, preHandler: noQuery },
     async (req, reply) => {
       if (req.query.format !== "csv" && req.query.format !== "xml")
         return options.service.exportJson(req.query);

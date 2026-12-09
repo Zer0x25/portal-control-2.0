@@ -6,6 +6,7 @@ export {
   isPermissionKey,
   permissionsForRole,
   roleHasPermission,
+  rolesWithPermission,
   type PermissionDefinition,
   type PermissionKey,
 } from "./catalog";

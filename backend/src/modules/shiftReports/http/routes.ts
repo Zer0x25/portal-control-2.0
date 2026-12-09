@@ -4,7 +4,7 @@ import { z } from "zod";
 import { ShiftReportQuerySchema, ShiftReportSchema } from "../../../models/schemas/report.schemas";
 import { validateRequest } from "../../../platform/fastify/validation";
 import { sendHttpStream } from "../../../platform/fastify/stream";
-import { ForbiddenError } from "../../../utils/AppError";
+import { requirePermission, type PermissionKey } from "../../../platform/fastify/permissions";
 import type { ExcelHttpStream } from "../../../utils/httpStream";
 import type { ShiftReportFlows } from "../application/flows";
 import type { ShiftReportInput, ShiftReportQuery } from "../application/contracts";
@@ -15,17 +15,12 @@ export const shiftReportsPlugin: FastifyPluginAsync<{
   service: ShiftReportsHttpService;
   authenticate: onRequestHookHandler;
 }> = async (app, options) => {
-  const supervisor: onRequestHookHandler = async (request) => {
-    if (
-      !request.user?.role ||
-      !["Super_Administrador", "Administrador", "Reloj_Control"].includes(request.user.role)
-    )
-      throw new ForbiddenError("Acceso denegado: Se requieren permisos de Supervisor o superior");
-  };
-  const protectedRoute = {
+  const route = (permission: PermissionKey) => ({
     config: { requiresAuth: true },
-    onRequest: [options.authenticate, supervisor],
-  };
+    onRequest: [options.authenticate, requirePermission(permission)],
+  });
+  const protectedRoute = route("shiftReports.read");
+  const writeRoute = route("shiftReports.write");
   app.get<{ Querystring: ShiftReportQuery }>(
     "/api/shift-reports",
     { ...protectedRoute, preHandler: validateRequest("query", ShiftReportQuerySchema) },
@@ -33,7 +28,7 @@ export const shiftReportsPlugin: FastifyPluginAsync<{
   );
   app.post<{ Body: ShiftReportInput }>(
     "/api/shift-reports",
-    { ...protectedRoute, preHandler: validateRequest("body", ShiftReportSchema) },
+    { ...writeRoute, preHandler: validateRequest("body", ShiftReportSchema) },
     (req) => options.service.save(req.body, req.user?.username || "SYSTEM"),
   );
   app.post<{
@@ -42,17 +37,7 @@ export const shiftReportsPlugin: FastifyPluginAsync<{
   }>(
     "/api/shift-reports/:id/attendance-novelties",
     {
-      ...protectedRoute,
-      onRequest: [
-        options.authenticate,
-        async (request) => {
-          if (
-            !request.user?.role ||
-            !["Super_Administrador", "Administrador", "Reloj_Control"].includes(request.user.role)
-          )
-            throw new ForbiddenError("Acceso denegado");
-        },
-      ],
+      ...writeRoute,
       preHandler: [
         validateRequest("params", z.object({ id: z.string().min(1) })),
         validateRequest(
@@ -73,7 +58,7 @@ export const shiftReportsPlugin: FastifyPluginAsync<{
   app.patch<{ Params: { id: string }; Body: Partial<ShiftReportInput> }>(
     "/api/shift-reports/:id",
     {
-      ...protectedRoute,
+      ...writeRoute,
       preHandler: [
         validateRequest("params", z.object({ id: z.string() })),
         validateRequest("body", ShiftReportSchema.partial()),
@@ -83,7 +68,7 @@ export const shiftReportsPlugin: FastifyPluginAsync<{
   );
   app.delete<{ Params: { id: string } }>(
     "/api/shift-reports/:id",
-    { ...protectedRoute, preHandler: validateRequest("params", z.object({ id: z.string() })) },
+    { ...writeRoute, preHandler: validateRequest("params", z.object({ id: z.string() })) },
     async (req, reply) => {
       await options.service.delete(req.params.id, req.user?.username || "SYSTEM");
       return reply.code(204).send();

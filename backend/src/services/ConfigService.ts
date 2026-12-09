@@ -10,6 +10,7 @@ import { requestContext } from "../utils/context";
 import { toBusinessDateChile, getChileNow, getMonthEndBusinessDateChile } from "../utils/timeUtils";
 import { ClosureBlockedError } from "../utils/AppError";
 import type { BlockingItems } from "./closureValidationService";
+import { roleHasPermission } from "../platform/fastify/permissions/catalog";
 
 const BUSINESS_TIMEZONE = "America/Santiago";
 
@@ -33,7 +34,7 @@ export class ConfigService {
    * Retrieves a single configuration value, applying role-based protection.
    */
   static async get(key: string, role?: string) {
-    const isElevated = role === "Super_Administrador" || role === "Administrador";
+    const isElevated = roleHasPermission(role, "configs.readSensitive");
 
     if (this.PROTECTED_KEYS.has(key) && !isElevated) {
       throw new Error("FORBIDDEN");
@@ -67,7 +68,7 @@ export class ConfigService {
    * Lists all configuration values, filtering those protected by role.
    */
   static async list(role?: string) {
-    const isElevated = role === "Super_Administrador" || role === "Administrador";
+    const isElevated = roleHasPermission(role, "configs.readSensitive");
 
     const configs = await prisma.systemConfig.findMany({
       select: { key: true, value: true },

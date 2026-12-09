@@ -468,11 +468,22 @@ describe("Fastify foundation with real JWT/session rules", () => {
     const headers = {
       authorization: `Bearer ${jwt.sign({ id: "k", username: "kiosk", role: "Kiosk_Employee" }, secret, { expiresIn: "2m" })}`,
     };
-    vi.mocked(f.deps.records.list).mockImplementation(async () => {
+    vi.mocked(f.deps.records.punch).mockImplementation(async () => {
       expect(requestContext.getStore()?.username).toBe("kiosk");
-      return { records: [], total: 0 } as never;
+      return { success: true, action: "entrada", timestamp: new Date().toISOString() } as never;
     });
-    expect((await f.app.inject({ url: "/api/records", headers })).statusCode).toBe(200);
+    // spec 124 AC10: el token kiosco solo satisface kiosk.punch.
+    expect(
+      (
+        await f.app.inject({
+          method: "POST",
+          url: "/api/records/punch",
+          payload: { employeeId: "e1" },
+          headers,
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect((await f.app.inject({ url: "/api/records", headers })).statusCode).toBe(403);
     expect(
       (await f.app.inject({ method: "POST", url: "/api/holidays", payload: body, headers }))
         .statusCode,

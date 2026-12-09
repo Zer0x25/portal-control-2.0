@@ -2,7 +2,7 @@ import type {} from "../../../platform/fastify/types";
 import type { FastifyPluginAsync, onRequestHookHandler } from "fastify";
 import { z } from "zod";
 import { validateRequest } from "../../../platform/fastify/validation";
-import { ForbiddenError } from "../../../utils/AppError";
+import { requirePermission } from "../../../platform/fastify/permissions";
 import multipart from "@fastify/multipart";
 import { UploadError } from "../../../utils/UploadError";
 import fastifyStatic from "@fastify/static";
@@ -24,12 +24,15 @@ export const configsPlugin: FastifyPluginAsync<{
 }> = async (app, options) => {
   await app.register(multipart, { limits: { fileSize: 15 * 1024 * 1024 } });
   await app.register(fastifyStatic, { serve: false });
-  const admin: onRequestHookHandler = async (req) => {
-    if (req.user?.role !== "Super_Administrador")
-      throw new ForbiddenError("Acceso denegado: Se requieren permisos de Super_Administrador");
-  };
   const auth = { config: { requiresAuth: true }, onRequest: [options.authenticate] };
-  const elevated = { config: { requiresAuth: true }, onRequest: [options.authenticate, admin] };
+  const read = {
+    config: { requiresAuth: true },
+    onRequest: [options.authenticate, requirePermission("configs.read")],
+  };
+  const elevated = {
+    config: { requiresAuth: true },
+    onRequest: [options.authenticate, requirePermission("configs.write")],
+  };
   const noQuery = validateRequest("query", z.unknown());
   app.get("/api/configs/public/company-policy", { preHandler: noQuery }, async () => {
     // 200 + null cuando no hay reglamento: es estado esperado (config opcional),
@@ -86,12 +89,12 @@ export const configsPlugin: FastifyPluginAsync<{
     },
     (req) => options.service.closure(req.query.date),
   );
-  app.get("/api/configs", { ...auth, preHandler: noQuery }, (req) =>
+  app.get("/api/configs", { ...read, preHandler: noQuery }, (req) =>
     options.service.list(req.user?.role),
   );
   app.get<{ Params: { key: string } }>(
     "/api/configs/:key",
-    { ...auth, preHandler: validateRequest("params", z.object({ key: z.string() })) },
+    { ...read, preHandler: validateRequest("params", z.object({ key: z.string() })) },
     async (req, reply) =>
       reply
         .type("application/json")

@@ -13,12 +13,12 @@ Orden = fases del plan; no avanzar de fase sin tests de la anterior en verde.
 
 ## Fase 2 — Migración de guards a permisos
 
-- [ ] T4: Migrar módulos núcleo: records, corrections, employees, shifts, holidays, leaves (AC2, AC3)
-- [ ] T5: Migrar módulos sensibles: admin, maintenance, users, configs, audit, auth (MFA setup) (AC2, AC3)
-- [ ] T6: Migrar resto: emailReports, importExport, kpis, meters, notes, shiftReports; residuales `UserService` (regla AD↛SA) y `ConfigService` (`configs.readSensitive`) como servicio+permiso (AC2, AC3)
-- [ ] T7: `eventPolicy` de realtime derivado del catálogo (audit/supervisión/propio) (AC9)
-- [ ] T8: Token kiosco acotado a `kiosk.punch`; test 403 en rutas no-kiosco (AC10)
-- [ ] T9: Eliminar literales de rol de guards migrados; `grep` de control en CI/test (AC11)
+- [x] T4: Migrar módulos núcleo: records, corrections, employees, shifts, holidays, leaves (AC2, AC3)
+- [x] T5: Migrar módulos sensibles: admin, maintenance, users, configs, audit, auth (MFA setup) (AC2, AC3)
+- [x] T6: Migrar resto: emailReports, importExport, kpis, meters, notes, shiftReports; residuales `UserService` (regla AD↛SA) y `ConfigService` (`configs.readSensitive`) como servicio+permiso (AC2, AC3)
+- [x] T7: `eventPolicy` de realtime derivado del catálogo (audit/supervisión/propio) (AC9)
+- [x] T8: Token kiosco acotado a `kiosk.punch`; test 403 en rutas no-kiosco (AC10)
+- [x] T9: Eliminar literales de rol de guards migrados; `grep` de control en CI/test (AC11)
 
 ## Fase 3 — Persistencia (BD)
 

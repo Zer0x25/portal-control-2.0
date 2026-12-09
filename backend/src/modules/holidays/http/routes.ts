@@ -15,7 +15,7 @@ import {
   holidayBulkResponse,
   holidaySyncResponse,
 } from "./responseSchemas";
-import { ForbiddenError } from "../../../utils/AppError";
+import { requirePermission } from "../../../platform/fastify/permissions";
 
 export interface HolidayHttpService {
   getHolidays: GetHolidays;
@@ -34,7 +34,6 @@ interface HolidayPluginOptions {
   service: HolidayHttpService;
   authenticate: onRequestHookHandler;
 }
-const supervisorRoles = ["Super_Administrador", "Administrador", "Supervisor"];
 const yearSchema = z.object({ year: z.number().int().min(2000).max(2100).optional() }).optional();
 const paramsSchema = z.object({ id: z.string().min(1) });
 const querySchema = HolidayQuerySchema.extend({
@@ -46,10 +45,7 @@ const querySchema = HolidayQuerySchema.extend({
 
 export const holidayPlugin: FastifyPluginAsync<HolidayPluginOptions> = async (app, options) => {
   app.addHook("onRequest", options.authenticate);
-  const authorize = async (request: Parameters<onRequestHookHandler>[0]) => {
-    if (!request.user || !supervisorRoles.includes(request.user.role))
-      throw new ForbiddenError("Acceso denegado: Se requieren permisos de Supervisor o superior");
-  };
+  const authorize = requirePermission("holidays.write");
   app.get<{
     Querystring: {
       since?: string;
@@ -62,6 +58,7 @@ export const holidayPlugin: FastifyPluginAsync<HolidayPluginOptions> = async (ap
     "/api/holidays",
     {
       config: { requiresAuth: true },
+      onRequest: requirePermission("holidays.read"),
       schema: { response: { 200: holidayQueryResponse } },
       preHandler: validateRequest("query", querySchema),
     },
@@ -77,7 +74,7 @@ export const holidayPlugin: FastifyPluginAsync<HolidayPluginOptions> = async (ap
   app.post<{ Body: z.infer<typeof HolidaySchema> }>(
     "/api/holidays",
     {
-      config: { requiresAuth: true, roles: supervisorRoles },
+      config: { requiresAuth: true },
       onRequest: authorize,
       preHandler: validateRequest("body", HolidaySchema),
       schema: { response: { 201: holidayRecordResponse } },
@@ -90,7 +87,7 @@ export const holidayPlugin: FastifyPluginAsync<HolidayPluginOptions> = async (ap
   app.post<{ Body: z.infer<typeof BulkHolidaySchema> }>(
     "/api/holidays/bulk",
     {
-      config: { requiresAuth: true, roles: supervisorRoles },
+      config: { requiresAuth: true },
       onRequest: authorize,
       bodyLimit: 10 * 1024 * 1024,
       preHandler: validateRequest("body", BulkHolidaySchema),
@@ -104,7 +101,7 @@ export const holidayPlugin: FastifyPluginAsync<HolidayPluginOptions> = async (ap
   app.post<{ Body?: { year?: number } }>(
     "/api/holidays/sync",
     {
-      config: { requiresAuth: true, roles: supervisorRoles },
+      config: { requiresAuth: true },
       onRequest: authorize,
       preHandler: validateRequest("body", yearSchema),
       schema: { response: { 200: holidaySyncResponse } },
@@ -118,7 +115,7 @@ export const holidayPlugin: FastifyPluginAsync<HolidayPluginOptions> = async (ap
   app.delete<{ Params: { id: string } }>(
     "/api/holidays/:id",
     {
-      config: { requiresAuth: true, roles: supervisorRoles },
+      config: { requiresAuth: true },
       onRequest: authorize,
       preHandler: validateRequest("params", paramsSchema),
     },

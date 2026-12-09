@@ -10,6 +10,7 @@ import {
 } from "../../../models/schemas/auth-user.schemas";
 import { validateRequest } from "../../../platform/fastify/validation";
 import { ForbiddenError, ValidationError } from "../../../utils/AppError";
+import { requirePermission, subjectHasPermission } from "../../../platform/fastify/permissions";
 import { resolveAccessToken } from "../../auth";
 import {
   mapUserRole,
@@ -24,17 +25,17 @@ export interface UsersPluginOptions {
 const params = z.object({ id: z.string() });
 // Validate without replacing input to preserve the public API contract.
 export const usersPlugin: FastifyPluginAsync<UsersPluginOptions> = async (app, options) => {
-  const manager: onRequestHookHandler = async (request) => {
-    if (
-      !request.user?.role ||
-      !["Super_Administrador", "Administrador"].includes(request.user.role)
-    )
-      throw new ForbiddenError("Acceso denegado: Se requieren permisos de Super_Administrador");
+  const access = {
+    config: { requiresAuth: true },
+    onRequest: [options.authenticate, requirePermission("users.write")],
   };
-  const access = { config: { requiresAuth: true }, onRequest: [options.authenticate, manager] };
   const readAccess = {
     config: { requiresAuth: true },
-    onRequest: [options.authenticate, manager],
+    onRequest: [options.authenticate, requirePermission("users.read")],
+  };
+  const deleteAccess = {
+    config: { requiresAuth: true },
+    onRequest: [options.authenticate, requirePermission("users.delete")],
   };
   app.get<{ Querystring: z.input<typeof UserQuerySchema> }>(
     "/api/users",
@@ -91,7 +92,8 @@ export const usersPlugin: FastifyPluginAsync<UsersPluginOptions> = async (app, o
     },
     async (request) => {
       const actorRole = request.user?.role;
-      const isManager = actorRole === "Super_Administrador" || actorRole === "Administrador";
+      const isManager =
+        request.user !== undefined && subjectHasPermission(request.user, "users.write");
       const isSelf = request.user?.id === request.params.id;
       if (!isManager && !isSelf) {
         throw new ForbiddenError("Acceso denegado: Se requieren permisos de Super_Administrador");
@@ -129,7 +131,7 @@ export const usersPlugin: FastifyPluginAsync<UsersPluginOptions> = async (app, o
   // DELETE is path-only; its JSON body is ignored by contract.
   app.delete<{ Params: { id: string } }>(
     "/api/users/:id",
-    { ...access, preHandler: validateRequest("params", params) },
+    { ...deleteAccess, preHandler: validateRequest("params", params) },
     async (request, reply) => {
       if (request.params.id === request.user?.id) {
         throw new ValidationError("No puedes eliminar tu propia cuenta de usuario");

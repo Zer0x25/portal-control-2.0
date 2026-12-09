@@ -3,35 +3,21 @@ import type { FastifyPluginAsync, onRequestHookHandler } from "fastify";
 import { z } from "zod";
 import { LeaveRecordSchema, LeaveQuerySchema } from "../../../models/schemas/leave.schemas";
 import { validateRequest } from "../../../platform/fastify/validation";
-import { ForbiddenError } from "../../../utils/AppError";
+import { requirePermission } from "../../../platform/fastify/permissions";
 import type { LeaveFlows } from "../application/flows";
 import type { LeaveQuery } from "../application/contracts";
-const READ_ROLES = [
-  "Super_Administrador",
-  "Administrador",
-  "Supervisor",
-  "Reloj_Control",
-  "Fiscalizador",
-];
-const WRITE_ROLES = ["Super_Administrador", "Administrador", "Supervisor"];
 
 export const leavesPlugin: FastifyPluginAsync<{
   service: LeaveFlows;
   authenticate: onRequestHookHandler;
 }> = async (app, options) => {
-  const requireRoles =
-    (roles: string[]): onRequestHookHandler =>
-    async (request) => {
-      if (!request.user?.role || !roles.includes(request.user.role))
-        throw new ForbiddenError("Acceso denegado: Se requieren permisos de Supervisor o superior");
-    };
   const readRoute = {
-    config: { requiresAuth: true, roles: READ_ROLES },
-    onRequest: [options.authenticate, requireRoles(READ_ROLES)],
+    config: { requiresAuth: true },
+    onRequest: [options.authenticate, requirePermission("leaves.read")],
   };
   const writeRoute = {
-    config: { requiresAuth: true, roles: WRITE_ROLES },
-    onRequest: [options.authenticate, requireRoles(WRITE_ROLES)],
+    config: { requiresAuth: true },
+    onRequest: [options.authenticate, requirePermission("leaves.write")],
   };
   app.get<{ Querystring: LeaveQuery }>(
     "/api/leaves",

@@ -415,3 +415,8 @@ export function permissionsForRole(role: string | undefined): readonly Permissio
 export function roleHasPermission(role: string | undefined, permission: string): boolean {
   return permissionsForRole(role).includes(permission as PermissionKey);
 }
+
+/** Roles legacy a los que el catálogo concede `permission` por defecto. */
+export function rolesWithPermission(permission: string): readonly string[] {
+  return BY_KEY.get(permission)?.roles ?? [];
+}
