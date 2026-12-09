@@ -3834,7 +3834,7 @@ exports[`API Contract > Swagger specification should match the saved snapshot 1`
             "bearerAuth": [],
           },
         ],
-        "summary": "Obtener la matriz de permisos por rol (spec 124)",
+        "summary": "Obtener la matriz de permisos por rol con el índice de rutas por permiso (spec 124, spec 125)",
         "tags": [
           "Admin",
         ],

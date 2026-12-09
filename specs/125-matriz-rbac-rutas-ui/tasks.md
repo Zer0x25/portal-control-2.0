@@ -7,5 +7,5 @@
 - [x] T5: Editor intuitivo en `PermissionMatrixView`: descripción primero, rutas expandibles, acciones por categoría, diff en línea, modal legible (AC4, AC5, AC6, AC8)
 - [x] T6: Vista inversa "Rutas" con buscador y roles habilitados por ruta (AC7)
 - [x] T7: Fixture de stories con rutas y tests de vista/controlador en verde (AC9)
-- [ ] T8: Sync de contratos (`api:sync`, snapshot `api-contract`) y `check:sdk` sin drift (AC9)
-- [ ] T9: `validate:ci` backend + frontend, staging reconstruido con verificación visual de ambas vistas, spec marcada Implementado (AC9)
+- [x] T8: Sync de contratos (`api:sync`, snapshot `api-contract`) y `check:sdk` sin drift (AC9)
+- [x] T9: `validate:ci` backend + frontend, staging reconstruido con verificación visual de ambas vistas, spec marcada Implementado (AC9)

@@ -3168,7 +3168,7 @@
  * @openapi
  * /api/admin/permissions/matrix:
  *   get:
- *     summary: Obtener la matriz de permisos por rol (spec 124)
+ *     summary: Obtener la matriz de permisos por rol con el índice de rutas por permiso (spec 124, spec 125)
  *     tags: [Admin]
  *     security:
  *       - bearerAuth: []

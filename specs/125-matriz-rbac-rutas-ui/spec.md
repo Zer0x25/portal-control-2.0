@@ -1,6 +1,6 @@
 # Spec 125: Matriz RBAC v2 — rutas por permiso y editor intuitivo
 
-- Estado: Aprobado
+- Estado: Implementado
 - Autor: zer0x
 - Fecha: 2026-12-09
 - ADR relacionado: ADR-0036 (matriz RBAC híbrida; esta spec no lo modifica, lo hace legible)
