@@ -45,6 +45,12 @@ export interface AdminDependencies {
     restartRecommended: boolean;
   }): Promise<{ deletedCount: number }>;
   restart(reason: string): void;
+  permissionMatrix(): Promise<unknown>;
+  updateRolePermissions(
+    roleKey: string,
+    permissions: string[],
+    actor: string,
+  ): Promise<{ roleKey: string; permissions: string[]; added: string[]; removed: string[] }>;
 }
 export interface AdminResponse {
   success: boolean;

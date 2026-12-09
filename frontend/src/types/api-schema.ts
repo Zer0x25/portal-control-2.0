@@ -4796,6 +4796,82 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/permissions/matrix": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Obtener la matriz de permisos por rol (spec 124) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Matriz rol × permiso vigente */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/permissions/roles/{roleKey}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Reemplazar los permisos de un rol (auditable, spec 124) */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          roleKey: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            permissions: string[];
+          };
+        };
+      };
+      responses: {
+        /** @description Permisos actualizados con diff */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/reset-password": {
     parameters: {
       query?: never;

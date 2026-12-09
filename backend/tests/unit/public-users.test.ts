@@ -11,15 +11,30 @@ const mocks = vi.hoisted(() => ({
   emit: vi.fn(),
   emitForceLogoutToUser: vi.fn(),
   sessionDeleteMany: vi.fn(),
+  roleFindUnique: vi.fn(async () => null),
+  assignmentDeleteMany: vi.fn(async () => ({ count: 0 })),
+  assignmentCreate: vi.fn(async () => ({})),
 }));
 vi.mock("../../src/services/db", () => {
+  const rbac = {
+    role: { findUnique: mocks.roleFindUnique },
+    userRoleAssignment: {
+      deleteMany: mocks.assignmentDeleteMany,
+      create: mocks.assignmentCreate,
+    },
+  };
   const tx = {
     $queryRaw: vi.fn(async () => []),
     user: mocks,
     activeSession: { deleteMany: mocks.sessionDeleteMany },
+    ...rbac,
   };
   return {
-    default: { user: mocks, activeSession: { deleteMany: mocks.sessionDeleteMany } },
+    default: {
+      user: mocks,
+      activeSession: { deleteMany: mocks.sessionDeleteMany },
+      ...rbac,
+    },
     withDirectTransaction: vi.fn(async (cb: (client: typeof tx) => unknown) => cb(tx)),
   };
 });

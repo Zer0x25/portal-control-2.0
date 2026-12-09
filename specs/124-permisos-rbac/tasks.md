@@ -28,9 +28,9 @@ Orden = fases del plan; no avanzar de fase sin tests de la anterior en verde.
 
 ## Fase 4 — API de matriz administrable
 
-- [ ] T13: Endpoints `GET /api/admin/permissions/matrix` y `PUT /api/admin/permissions/roles/:roleKey` con Zod, permiso `permissions.manage`, diff auditado y bump transaccional de revisión (AC6)
-- [ ] T14: Guarda del último `Super_Administrador` efectivo (400) en API y servicio (AC6)
-- [ ] T15: Operaciones OpenAPI + regenerar `swagger.json`/SDK; `check:sdk` y `routeManifest` actualizados (AC12)
+- [x] T13: Endpoints `GET /api/admin/permissions/matrix` y `PUT /api/admin/permissions/roles/:roleKey` con Zod, permiso `permissions.manage`, diff auditado y bump transaccional de revisión (AC6)
+- [x] T14: Guarda del último `Super_Administrador` efectivo (400) en API y servicio (AC6)
+- [x] T15: Operaciones OpenAPI + regenerar `swagger.json`/SDK; `check:sdk` y `routeManifest` actualizados (AC12)
 
 ## Fase 5 — Frontend por permisos + UI de matriz
 

@@ -13,6 +13,14 @@ import { AuthService } from "./AuthService";
 import { closureValidationService } from "./closureValidationService";
 import { systemOperationService } from "./systemOperationService";
 import { runtimeControlService } from "./runtimeControlService";
+import prisma, { withDirectTransaction } from "./db";
+import { createPermissionMatrixService } from "./permissions/permissionMatrixService";
+
+const permissionMatrixService = createPermissionMatrixService({
+  client: prisma,
+  withTransaction: (fn) => withDirectTransaction(fn),
+  audit: (entry) => auditService.log(entry),
+});
 const flows = createAdminFlows({
   stats: () => AdminService.getSystemStats(),
   diagnosis: getAutoCloseDiagnosis,
@@ -41,6 +49,9 @@ const flows = createAdminFlows({
   restore: (filename) => backupService.restoreDatabase(filename),
   invalidate: (input) => AuthService.invalidateAllSessions(input),
   restart: (reason) => runtimeControlService.scheduleRestart(reason),
+  permissionMatrix: () => permissionMatrixService.getMatrix(),
+  updateRolePermissions: (roleKey, permissions, actor) =>
+    permissionMatrixService.updateRolePermissions(roleKey, permissions, actor),
 });
 
 export const adminFlows = {
@@ -56,4 +67,6 @@ export const adminFlows = {
   backups: flows.backups,
   restore: operationRuntime.wrap(flows.restore),
   restart: operationRuntime.wrap(flows.restart),
+  permissionMatrix: flows.permissionMatrix,
+  updateRolePermissions: operationRuntime.wrap(flows.updateRolePermissions),
 };

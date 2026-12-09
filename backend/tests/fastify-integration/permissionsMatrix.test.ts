@@ -1,0 +1,137 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { FastifyInstance } from "fastify";
+import { createFastifyRuntime } from "../../src/fastify/runtime";
+import { prismaDirect } from "../../src/services/db";
+import { AuthService } from "../../src/services/AuthService";
+import { seedPermissionCatalog } from "../../src/services/permissions/seedCatalog";
+import { assertConnectedToTestDb, resetIntegrationDb } from "../integration/_support/testDb";
+
+let fastify: FastifyInstance;
+let adminToken = "";
+let userToken = "";
+
+async function user(username: string, role: "Super_Administrador" | "Usuario") {
+  const saved = await prismaDirect.user.create({
+    data: { username, role, passwordHash: "test-only" },
+  });
+  const access = (
+    await AuthService.createSession(saved.id, saved.username, saved.role, undefined, "spec124")
+  ).token;
+  return { saved, access };
+}
+
+beforeAll(async () => {
+  await assertConnectedToTestDb();
+  fastify = createFastifyRuntime({
+    allowedOrigins: [],
+    trustProxy: 1,
+    rateLimit: { max: 5000, timeWindow: 900000 },
+    logger: false,
+  });
+  await fastify.ready();
+});
+
+beforeEach(async () => {
+  await resetIntegrationDb();
+  adminToken = (await user("matrix-admin", "Super_Administrador")).access;
+  userToken = (await user("matrix-user", "Usuario")).access;
+  // Sembrar después de crear usuarios: el backfill les asigna su rol DB.
+  await seedPermissionCatalog(prismaDirect);
+});
+
+afterAll(async () => {
+  await resetIntegrationDb();
+  await fastify.close();
+});
+
+const auth = (token: string) => ({ authorization: `Bearer ${token}` });
+
+describe("Spec124 permission matrix API", () => {
+  it("GET matrix como Super_Administrador devuelve la matriz sembrada", async () => {
+    const res = await fastify.inject({
+      url: "/api/admin/permissions/matrix",
+      headers: auth(adminToken),
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.data.source).toBe("db");
+    const sa = body.data.roles.find((r: { key: string }) => r.key === "Super_Administrador");
+    expect(sa.permissions).toContain("permissions.manage");
+  });
+
+  it("GET matrix sin permissions.read responde 403", async () => {
+    const res = await fastify.inject({
+      url: "/api/admin/permissions/matrix",
+      headers: auth(userToken),
+    });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it("PUT actualiza un rol, audita el diff y sube la revisión", async () => {
+    const before = await fastify.inject({
+      url: "/api/admin/permissions/matrix",
+      headers: auth(adminToken),
+    });
+    const usuarioBefore = before
+      .json()
+      .data.roles.find((r: { key: string }) => r.key === "Usuario");
+    const revisionBefore = (await prismaDirect.permissionRevision.findUnique({ where: { id: 1 } }))!
+      .revision;
+
+    const res = await fastify.inject({
+      method: "PUT",
+      url: "/api/admin/permissions/roles/Usuario",
+      headers: auth(adminToken),
+      payload: { permissions: [...usuarioBefore.permissions, "users.read"] },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data.added).toEqual(["users.read"]);
+
+    const revisionAfter = (await prismaDirect.permissionRevision.findUnique({ where: { id: 1 } }))!
+      .revision;
+    expect(revisionAfter).toBe(revisionBefore + 1n);
+
+    const audit = await prismaDirect.auditLog.findFirst({
+      where: { action: "PERMISSION_MATRIX_UPDATED" },
+    });
+    expect(audit).not.toBeNull();
+  });
+
+  it("PUT sin permissions.manage en Super_Administrador responde 400", async () => {
+    const res = await fastify.inject({
+      method: "PUT",
+      url: "/api/admin/permissions/roles/Super_Administrador",
+      headers: auth(adminToken),
+      payload: { permissions: ["records.read"] },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it("PUT con permiso fuera del catálogo responde 400 y rol inexistente 404", async () => {
+    const badPermission = await fastify.inject({
+      method: "PUT",
+      url: "/api/admin/permissions/roles/Usuario",
+      headers: auth(adminToken),
+      payload: { permissions: ["no.existe"] },
+    });
+    expect(badPermission.statusCode).toBe(400);
+
+    const badRole = await fastify.inject({
+      method: "PUT",
+      url: "/api/admin/permissions/roles/RolFantasma",
+      headers: auth(adminToken),
+      payload: { permissions: ["records.read"] },
+    });
+    expect(badRole.statusCode).toBe(404);
+  });
+
+  it("PUT como Usuario responde 403 aunque el rol tenga el permiso en BD", async () => {
+    const res = await fastify.inject({
+      method: "PUT",
+      url: "/api/admin/permissions/roles/Usuario",
+      headers: auth(userToken),
+      payload: { permissions: ["records.read"] },
+    });
+    expect(res.statusCode).toBe(403);
+  });
+});

@@ -81,4 +81,26 @@ export const adminPlugin: FastifyPluginAsync<{
       return reply;
     },
   );
+  app.get("/api/admin/permissions/matrix", query("permissions.read"), async () =>
+    options.service.permissionMatrix(),
+  );
+  app.put<{ Params: { roleKey: string }; Body: { permissions: string[] } }>(
+    "/api/admin/permissions/roles/:roleKey",
+    {
+      ...withPermission("permissions.manage"),
+      preHandler: [
+        validateRequest("params", z.object({ roleKey: z.string().min(1).max(100) })),
+        validateRequest(
+          "body",
+          z.object({ permissions: z.array(z.string().min(1).max(100)).max(500) }),
+        ),
+      ],
+    },
+    (req) =>
+      options.service.updateRolePermissions(
+        req.params.roleKey,
+        req.body.permissions,
+        req.user || {},
+      ),
+  );
 };

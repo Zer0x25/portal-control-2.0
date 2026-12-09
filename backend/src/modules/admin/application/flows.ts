@@ -1,6 +1,6 @@
 import { NotFoundError, ValidationError } from "../../../utils/AppError";
 import { toCaughtError } from "../../../utils/caughtError";
-import type { AdminActor, AdminDependencies, AdminRespond } from "./contracts";
+import type { AdminActor, AdminDependencies, AdminRespond, AdminResponse } from "./contracts";
 export function createAdminFlows(deps: AdminDependencies) {
   const actor = (user: AdminActor) => user.username || "ADMIN";
   return {
@@ -153,6 +153,24 @@ export function createAdminFlows(deps: AdminDependencies) {
       });
       send({ success: true, data: { message: "Reiniciando servidor backend..." } });
       deps.restart("manual admin request");
+    },
+    permissionMatrix: async () => ({ success: true, data: await deps.permissionMatrix() }),
+    async updateRolePermissions(
+      roleKey: string,
+      permissions: string[],
+      user: AdminActor,
+    ): Promise<AdminResponse> {
+      const result = await deps.updateRolePermissions(roleKey, permissions, actor(user));
+      return {
+        success: true,
+        data: {
+          message: `Permisos del rol ${roleKey} actualizados.`,
+          roleKey: result.roleKey,
+          permissions: result.permissions,
+          added: result.added,
+          removed: result.removed,
+        },
+      };
     },
   };
 }
