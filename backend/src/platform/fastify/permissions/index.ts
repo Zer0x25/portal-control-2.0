@@ -19,3 +19,10 @@ export {
   type PermissionSubject,
 } from "./resolver";
 export { requirePermission, requireAnyPermission } from "./guard";
+export {
+  getHookPermissions,
+  permissionRouteIndex,
+  recordPermissionRoute,
+  resetPermissionRouteIndex,
+  type PermissionRouteEntry,
+} from "./routeIndex";

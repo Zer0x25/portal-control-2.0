@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import {
+  requireAnyPermission,
+  requirePermission,
+} from "../../src/platform/fastify/permissions/guard";
+import {
+  getHookPermissions,
+  permissionRouteIndex,
+  recordPermissionRoute,
+  resetPermissionRouteIndex,
+} from "../../src/platform/fastify/permissions/routeIndex";
+
+describe("etiquetado de guards de permisos (spec 125 AC1)", () => {
+  it("requirePermission adjunta el permiso declarado al hook", () => {
+    expect(getHookPermissions(requirePermission("records.write"))).toEqual(["records.write"]);
+  });
+
+  it("requireAnyPermission adjunta el arreglo completo", () => {
+    expect(getHookPermissions(requireAnyPermission("records.punch", "kiosk.punch"))).toEqual([
+      "records.punch",
+      "kiosk.punch",
+    ]);
+  });
+
+  it("un hook sin etiquetar (p. ej. authenticate) no aporta permisos", () => {
+    const authenticate = async () => undefined;
+    expect(getHookPermissions(authenticate)).toEqual([]);
+    expect(getHookPermissions(undefined)).toEqual([]);
+    expect(getHookPermissions(null)).toEqual([]);
+    expect(getHookPermissions("no-función")).toEqual([]);
+  });
+
+  it("ignora etiquetas con valores fuera del tipo esperado", () => {
+    const fake = Object.assign(async () => undefined, { requiredPermissions: "records.read" });
+    expect(getHookPermissions(fake)).toEqual([]);
+    const mixed = Object.assign(async () => undefined, {
+      requiredPermissions: ["records.read", 42, null],
+    });
+    expect(getHookPermissions(mixed)).toEqual(["records.read"]);
+  });
+});
+
+describe("índice de rutas en memoria (spec 125 AC1, AC2)", () => {
+  it("registra entradas y el reset por build las limpia", () => {
+    resetPermissionRouteIndex();
+    recordPermissionRoute({
+      method: "GET",
+      url: "/api/records",
+      authenticated: true,
+      permissions: ["records.read"],
+    });
+    recordPermissionRoute({
+      method: "GET",
+      url: "/api/health",
+      authenticated: false,
+      permissions: [],
+    });
+    expect(permissionRouteIndex.routes).toHaveLength(2);
+    expect(permissionRouteIndex.routes[0]?.permissions).toEqual(["records.read"]);
+    expect(permissionRouteIndex.routes[1]?.authenticated).toBe(false);
+    resetPermissionRouteIndex();
+    expect(permissionRouteIndex.routes).toEqual([]);
+  });
+});

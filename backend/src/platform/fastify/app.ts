@@ -32,6 +32,11 @@ import { isOriginAllowed } from "../../utils/corsPolicy";
 import { assertMigratedRouteContracts } from "./routeContracts";
 import type { PermissionResolver } from "./permissions/resolver";
 import { codePermissionResolver } from "./permissions/resolver";
+import {
+  getHookPermissions,
+  recordPermissionRoute,
+  resetPermissionRouteIndex,
+} from "./permissions/routeIndex";
 import { isRequestValidator } from "./validation";
 
 export interface RouteEntry {
@@ -146,6 +151,8 @@ export function buildFastifyApp(
   });
   const work = new HttpWork();
   const manifest: RouteEntry[] = [];
+  // El índice de rutas RBAC (spec 125) refleja la última app construida.
+  resetPermissionRouteIndex();
   const result = Object.assign(app, { routeManifest: manifest });
   app.decorateRequest("user", undefined);
   app.addHook("onRoute", (route) => {
@@ -176,12 +183,19 @@ export function buildFastifyApp(
       });
     };
     const hooks = Array.isArray(route.preHandler) ? route.preHandler : [route.preHandler];
+    const permissions = [...new Set(requestHooks.flatMap((hook) => getHookPermissions(hook)))];
     for (const method of Array.isArray(route.method) ? route.method : [route.method]) {
       manifest.push({
         method,
         url: route.url,
         authenticated: route.config?.requiresAuth === true,
         validated: hooks.some(isRequestValidator),
+      });
+      recordPermissionRoute({
+        method,
+        url: route.url,
+        authenticated: route.config?.requiresAuth === true,
+        permissions,
       });
     }
   });
