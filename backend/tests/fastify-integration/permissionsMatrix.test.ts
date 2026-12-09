@@ -12,7 +12,13 @@ let userToken = "";
 
 async function user(username: string, role: "Super_Administrador" | "Usuario") {
   const saved = await prismaDirect.user.create({
-    data: { username, role, passwordHash: "test-only" },
+    data: {
+      username,
+      role,
+      passwordHash: "test-only",
+      // permissions.manage es sensible: exige MFA (spec 124 AC8).
+      mfaEnabled: role === "Super_Administrador",
+    },
   });
   const access = (
     await AuthService.createSession(saved.id, saved.username, saved.role, undefined, "spec124")

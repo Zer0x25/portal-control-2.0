@@ -31,12 +31,15 @@ describe("catálogo de permisos (spec 124 AC1/AC11)", () => {
   it("todo permiso está asignado al menos a un rol legacy o es solo-kiosco", () => {
     for (const p of PERMISSIONS) {
       const legacy = p.roles.filter((r) => r !== "Kiosk_Employee");
-      expect(legacy.length > 0 || p.key === "kiosk.punch", p.key).toBe(true);
+      expect(
+        legacy.length > 0 || p.key === "kiosk.punch" || p.key === "records.readOwn",
+        p.key,
+      ).toBe(true);
     }
   });
 
   it("Super_Administrador tiene todo el personal; Archivado y desconocidos, ninguno", () => {
-    const staff = PERMISSION_KEYS.filter((k) => k !== "kiosk.punch");
+    const staff = PERMISSION_KEYS.filter((k) => k !== "kiosk.punch" && k !== "records.readOwn");
     expect(staff.every((k) => has("Super_Administrador", k))).toBe(true);
     expect(permissionsForRole("Archivado")).toEqual([]);
     expect(permissionsForRole("RolInexistente")).toEqual([]);
@@ -94,8 +97,8 @@ describe("equivalencia con la matriz vigente (spec 124 AC3)", () => {
     expect(has("Reloj_Control", "audit.read")).toBe(false);
   });
 
-  it("credenciales: el kiosco solo tiene kiosk.punch", () => {
-    expect(permissionsForRole("Kiosk_Employee")).toEqual(["kiosk.punch"]);
+  it("credenciales: el kiosco solo marca y lee lo propio", () => {
+    expect(permissionsForRole("Kiosk_Employee")).toEqual(["records.readOwn", "kiosk.punch"]);
   });
 
   it("permisos sensibles declarados requiresMfa (activación en Fase 6)", () => {
@@ -134,6 +137,31 @@ describe("resolver y guard (spec 124 AC2)", () => {
     expect(subjectHasPermission(subject, "admin.restore")).toBe(false);
     const granted = { role: "Usuario", permissions: ["users.read"] };
     expect(subjectHasPermission(granted, "users.read")).toBe(true);
+  });
+
+  it("permisos sensibles exigen MFA habilitado (rollback con PERMISSIONS_REQUIRE_MFA=false)", async () => {
+    const guard = requirePermission("admin.restore") as unknown as (req: unknown) => Promise<void>;
+    await expect(
+      guard({ user: { role: "Super_Administrador", mfaEnabled: false } }),
+    ).rejects.toThrow(/requiere MFA/);
+    await expect(
+      guard({ user: { role: "Super_Administrador", mfaEnabled: true } }),
+    ).resolves.toBeUndefined();
+
+    const previous = process.env.PERMISSIONS_REQUIRE_MFA;
+    process.env.PERMISSIONS_REQUIRE_MFA = "false";
+    try {
+      await expect(
+        guard({ user: { role: "Super_Administrador", mfaEnabled: false } }),
+      ).resolves.toBeUndefined();
+    } finally {
+      if (previous === undefined) delete process.env.PERMISSIONS_REQUIRE_MFA;
+      else process.env.PERMISSIONS_REQUIRE_MFA = previous;
+    }
+
+    // Permiso no sensible no exige MFA.
+    const read = requirePermission("records.read") as unknown as (req: unknown) => Promise<void>;
+    await expect(read({ user: { role: "Usuario", mfaEnabled: false } })).resolves.toBeUndefined();
   });
 
   it("requireAnyPermission acepta punch de staff o de kiosco", async () => {

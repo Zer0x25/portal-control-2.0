@@ -41,6 +41,12 @@ export const PERMISSIONS: readonly PermissionDefinition[] = [
     roles: ALL_AUTH,
   },
   {
+    key: "records.readOwn",
+    description: "Leer las propias jornadas marcadas (token kiosco)",
+    category: "records",
+    roles: [KIOSK],
+  },
+  {
     key: "records.punch",
     description: "Registrar marcajes",
     category: "records",

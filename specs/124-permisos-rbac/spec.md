@@ -1,6 +1,6 @@
 # Spec 124: Permisos RBAC (matriz rol × permiso, híbrida código + BD)
 
-- Estado: Aprobado
+- Estado: Implementado
 - Autor: zer0x
 - Fecha: 2026-12-09
 - ADR relacionado: `docs/adr/0036-permisos-rbac.md`

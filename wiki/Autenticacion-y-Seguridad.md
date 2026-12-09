@@ -26,6 +26,18 @@ El login legacy sigue siendo el contrato estable. better-auth está integrado co
 
 El rol `Kiosk_Employee` es efímero: identifica la sesión de kiosco de un empleado sin usuario.
 
+### Matriz de permisos (RBAC híbrido)
+
+Los roles no son la unidad de autorización: cada endpoint exige un **permiso** `recurso:acción` (p. ej. `records.write`, `audit.read`, `users.write`) y el rol es solo un conjunto nombrado de permisos. El modelo es híbrido:
+
+- El **catálogo** de permisos y la matriz por defecto viven en código, versionados y revisados por PR (fuente por defecto, `PERMISSIONS_SOURCE=code`).
+- Las **asignaciones efectivas** pueden editarse en runtime desde Gobernanza → Permisos (solo `Super_Administrador`, permiso `permissions.manage`): cada cambio guarda el diff en auditoría, rige de inmediato sin re-login y nunca puede dejar la instalación sin un administrador de matriz. Con `PERMISSIONS_SOURCE=db` el backend lee la matriz desde la base; si está vacía, vuelve a los defaults del código.
+- El **backend es la única frontera**: el frontend consume los permisos de la sesión solo para UX (rutas, menú, botones).
+- Permisos **sensibles** exigen además MFA habilitado en la cuenta: restaurar respaldos, resetear contraseñas, reiniciar el runtime, limpiar la base y modificar la matriz. Rollback operativo de solo esa exigencia: `PERMISSIONS_REQUIRE_MFA=false`.
+- El token de kiosco solo puede marcar (`kiosk.punch`) y leer las jornadas del propio empleado (`records.readOwn`); el resto responde 403.
+
+Detalle de la decisión: ADR-0036 y spec 124 (enlaces en Referencias).
+
 ## Sesiones
 
 | Rol                   | Duración | Sesiones concurrentes |
@@ -106,4 +118,5 @@ La wiki y el repositorio son públicos. Por eso:
 - [ADR-0019: estado persistente de MFA y PIN](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0019-auth-mfa-pin-estado-persistente.md)
 - [ADR-0031: better-auth](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0031-better-auth.md)
 - [ADR-0034: renamespace de roles](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0034-renamespace-roles.md)
+- [ADR-0036: permisos RBAC híbridos](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0036-permisos-rbac.md)
 - [Flujo de autenticación y MFA](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/flows/autenticacion-y-mfa.md)

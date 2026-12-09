@@ -1418,6 +1418,10 @@ export const CERTIFIED_DESIGN_SYSTEM_STORIES = [
       "canManage",
       "saving",
       "hasChanges",
+      "confirming",
+      "onConfirmSave",
+      "onCancelSave",
+      "diff",
     ],
   },
   {

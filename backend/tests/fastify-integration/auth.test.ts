@@ -936,6 +936,9 @@ describe("Spec 010 MFA and PIN security", () => {
       expect.objectContaining({ reason: "SESSION_INVALIDATED" }),
     );
 
+    // reset-password es sensible (MFA, spec 124 AC8); el stamp de sesión no
+    // depende de mfaEnabled, así que el token vigente sigue válido.
+    await prismaDirect.user.update({ where: { id: admin.id }, data: { mfaEnabled: true } });
     forceUserSpy.mockClear();
     const targetLogin2 = (await login(target.username)).json().token as string;
     expect(targetLogin2).toBeTruthy();

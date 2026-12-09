@@ -32,7 +32,7 @@ function fixture(config: Partial<FastifyConfig> = {}) {
   >();
   const hash = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
   function token(username = "supervisor", role = "Supervisor", claimRole = role) {
-    const user = { id: username, username, role, employeeId: null };
+    const user = { id: username, username, role, employeeId: null, mfaEnabled: true };
     users.set(username, user);
     const value = jwt.sign({ ...user, role: claimRole }, secret, { expiresIn: "1h" });
     sessions.set(hash(value), {
@@ -472,7 +472,7 @@ describe("Fastify foundation with real JWT/session rules", () => {
       expect(requestContext.getStore()?.username).toBe("kiosk");
       return { success: true, action: "entrada", timestamp: new Date().toISOString() } as never;
     });
-    // spec 124 AC10: el token kiosco solo satisface kiosk.punch.
+    // spec 124 AC10: el token kiosco solo marca y lee lo propio.
     expect(
       (
         await f.app.inject({
@@ -483,7 +483,10 @@ describe("Fastify foundation with real JWT/session rules", () => {
         })
       ).statusCode,
     ).toBe(200);
-    expect((await f.app.inject({ url: "/api/records", headers })).statusCode).toBe(403);
+    expect((await f.app.inject({ url: "/api/records", headers })).statusCode).toBe(200);
+    expect((await f.app.inject({ url: "/api/records/daily-attendance", headers })).statusCode).toBe(
+      403,
+    );
     expect(
       (await f.app.inject({ method: "POST", url: "/api/holidays", payload: body, headers }))
         .statusCode,

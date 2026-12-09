@@ -262,7 +262,14 @@ describe("Spec 013 employees on Fastify", () => {
       expect(denied.status).toBe(403);
       expect(denied.body).toMatchObject({
         code: "FORBIDDEN",
-        message: "Acceso denegado: Se requieren permisos de Supervisor o superior",
+        // spec 124: el guard responde con el permiso exigido (PUT conserva
+        // el mensaje del chequeo manual kiosco/supervisor del handler).
+        message:
+          method === "PUT"
+            ? "Acceso denegado: Se requieren permisos de Supervisor o superior"
+            : `Acceso denegado: se requiere el permiso ${
+                url.includes("export") ? "employees.export" : "employees.write"
+              }`,
       });
       expect(await prismaDirect.employee.count()).toBe(0);
       expect(employeeEvents()).toHaveLength(0);

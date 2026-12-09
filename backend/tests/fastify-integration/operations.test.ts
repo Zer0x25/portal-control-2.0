@@ -51,7 +51,13 @@ const lines = (bytes: Buffer) =>
     .map((x) => JSON.parse(x));
 async function user(username: string, role = "Usuario") {
   const saved = await prismaDirect.user.create({
-    data: { username, role: role as "Usuario", passwordHash: "test-only" },
+    data: {
+      username,
+      role: role as "Usuario",
+      passwordHash: "test-only",
+      // SA con MFA: las rutas sensibles (restore/reset/restart) lo exigen (spec 124 AC8).
+      mfaEnabled: role === "Super_Administrador",
+    },
   });
   const access = (
     await AuthService.createSession(saved.id, saved.username, saved.role, undefined, "spec023")
@@ -150,12 +156,13 @@ describe("Spec023 operations on Fastify", () => {
       usersCount: 2,
       employeesCount: 0,
       recordsCount: 0,
-      mfaStats: { enabled: 1, disabled: 1 },
+      // El actor SA del fixture tiene MFA habilitado (spec 124 AC8).
+      mfaStats: { enabled: 2, disabled: 0 },
       totalUsers: 2,
     });
     const insights = await http("GET", "/api/admin/security-insights");
     expect(insights.status).toBe(200);
-    expect(insights.body.data.stats.mfaAdoption).toBe(50);
+    expect(insights.body.data.stats.mfaAdoption).toBe(100);
     expect(insights.body.data.recentAlerts.some((x: any) => x.action === "SECURITY_ALERT")).toBe(
       true,
     );

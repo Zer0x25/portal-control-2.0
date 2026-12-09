@@ -14,6 +14,12 @@ vi.mock("../../src/services/db", () => ({
       findFirst: findFirstMock,
       create: createMock,
     },
+    // Sync RBAC (spec 124): sin catálogo sembrado la asignación es no-op.
+    role: { findUnique: vi.fn(async () => null) },
+    userRoleAssignment: {
+      deleteMany: vi.fn(async () => ({ count: 0 })),
+      create: vi.fn(async () => ({})),
+    },
   },
 }));
 

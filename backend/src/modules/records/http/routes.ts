@@ -62,7 +62,12 @@ export const recordsPlugin: FastifyPluginAsync<{
   );
   app.get<{ Querystring: RecordQuery }>(
     "/api/records",
-    { ...read, preHandler: validateRequest("query", TimeRecordQuerySchema) },
+    {
+      ...read,
+      // El kiosco solo lee lo propio: el servicio acota por employeeId del token.
+      onRequest: [options.authenticate, requireAnyPermission("records.read", "records.readOwn")],
+      preHandler: validateRequest("query", TimeRecordQuerySchema),
+    },
     (req) => options.service.list(req.query, req.user),
   );
   app.get<{ Querystring: { ids: string } }>(

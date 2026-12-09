@@ -165,3 +165,14 @@ Reproducción ejecutada por `ga-api-repro` (staging + Fastify aislado sobre Post
   - Vitest frontend (`src/tests/features/governance/`): 6/6 archivos, 25/25 tests PASS.
   - Vitest backend (`spec120GovernanceFixes.test.ts`, `auditRedaction.test.ts`, `api-contract.test.ts`, `swagger.snapshot.generated.test.ts`): 4/4 archivos, 12/12 tests PASS.
   - Staging (`http://127.0.0.1:8080`, `compose.staging.yaml`): verificación API (`curl`) y Playwright (`ga-verifier`) PASS con `0` errores HTTP >=400, `0` `console.error` y `0` `pageerror`.
+
+---
+
+## 5. Matriz de permisos RBAC (Spec 124, 2026-12-09)
+
+- **Modelo:** permisos atómicos `recurso:acción`; el rol es un conjunto nombrado. Catálogo versionado en `backend/src/platform/fastify/permissions/catalog.ts` (defaults equivalentes a la matriz por rol previa a la spec, snapshot en `tests/unit/permissionsCatalog.test.ts`); asignaciones efectivas en BD (`permissions`, `roles`, `role_permissions`, `user_role_assignments`, `permission_revision`), sembradas idempotentemente desde el catálogo en `prisma/seed.ts` (backfill desde `User.role`).
+- **Resolución:** `PermissionResolver` único; fuente por `PERMISSIONS_SOURCE` (`code` por defecto, `db` lee la BD con caché por revisión y fail-safe a defaults si está vacía). El login incluye `permissions[]` en la respuesta de sesión.
+- **Endpoints de administración:** `GET /api/admin/permissions/matrix` (`permissions.read`) y `PUT /api/admin/permissions/roles/:roleKey` (`permissions.manage`): reemplazo completo del conjunto del rol, diff auditado (`PERMISSION_MATRIX_UPDATED`, CRITICAL), bump transaccional de revisión y guarda del último administrador efectivo. UI en Gobernanza → Permisos con confirmación de diff.
+- **MFA:** los permisos con `requiresMfa` (restaurar respaldo, reset de contraseñas, reiniciar runtime, limpiar base, `permissions.manage`) exigen `mfaEnabled`; rollback de solo la exigencia con `PERMISSIONS_REQUIRE_MFA=false`.
+- **Kiosco:** solo `kiosk.punch` + `records.readOwn` (propio, acotado por servicio); el resto de rutas responde 403.
+- **Sincronización:** `UserService` espeja `User.role` → `user_role_assignments` al crear usuarios y al cambiar roles. Residuales por rol (justificados): regla «Administrador no asigna Super_Administrador» en servicio, rutas frontend de landing por identidad (portal, dashboards) y switches de sesión por rol en `AuthService`.

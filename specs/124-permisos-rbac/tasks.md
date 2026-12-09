@@ -39,6 +39,6 @@ Orden = fases del plan; no avanzar de fase sin tests de la anterior en verde.
 
 ## Fase 6 — Endurecimiento y cierre
 
-- [ ] T18: Activar `requiresMfa` en permisos sensibles con criterio de rollback propio (AC8)
-- [ ] T19: Promover ADR-0036, actualizar flujo de gobernanza y wiki `Autenticacion-y-Seguridad` (AC11)
-- [ ] T20: `validate:ci` backend+frontend, `test:api:integration`, `preflight -- --pr` (AC12)
+- [x] T18: Activar `requiresMfa` en permisos sensibles con criterio de rollback propio (AC8)
+- [x] T19: Promover ADR-0036, actualizar flujo de gobernanza y wiki `Autenticacion-y-Seguridad` (AC11)
+- [x] T20: `validate:ci` backend+frontend, `test:api:integration`, `preflight -- --pr` (AC12)
