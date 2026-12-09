@@ -30,6 +30,8 @@ import { AppError } from "../../utils/AppError";
 import { errorCategory, mapHttpError, shouldAuditError } from "../../utils/httpError";
 import { isOriginAllowed } from "../../utils/corsPolicy";
 import { assertMigratedRouteContracts } from "./routeContracts";
+import type { PermissionResolver } from "./permissions/resolver";
+import { codePermissionResolver } from "./permissions/resolver";
 import { isRequestValidator } from "./validation";
 
 export interface RouteEntry {
@@ -46,6 +48,8 @@ export interface FastifyDependencies {
     requestPath?: string,
     requestMethod?: string,
   ): Promise<AuthUser>;
+  /** Fuente de permisos efectivos; default: catálogo en código (spec 124). */
+  permissionResolver?: PermissionResolver;
   betterAuthHandler?: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
   holidays: HolidayHttpService;
   users: UserFlows;
@@ -109,6 +113,11 @@ export function buildFastifyApp(
   deps: FastifyDependencies,
   config: FastifyConfig,
 ): FastifyInstance & { routeManifest: RouteEntry[] } {
+  const permissionResolver = deps.permissionResolver ?? codePermissionResolver;
+  const withPermissions = async (user: AuthUser): Promise<AuthUser> =>
+    user.permissions
+      ? user
+      : { ...user, permissions: [...(await permissionResolver.resolve(user))] };
   const app = Fastify({
     logger:
       config.logger === false
@@ -356,11 +365,13 @@ export function buildFastifyApp(
         request,
         () => deps.enterWork?.(request.url.split("?")[0]) ?? Promise.resolve(async () => {}),
       );
-      const user = await work.run(request, () =>
-        deps.authenticate(
-          resolveAccessToken(request.headers.authorization),
-          request.url,
-          request.method,
+      const user = await withPermissions(
+        await work.run(request, () =>
+          deps.authenticate(
+            resolveAccessToken(request.headers.authorization),
+            request.url,
+            request.method,
+          ),
         ),
       );
       request.user = user;
