@@ -1,5 +1,25 @@
 # Changelog
 
+## [8.47.0](https://github.com/Zer0x25/portal-control-2.0/compare/v8.46.1...v8.47.0) (2026-12-09)
+
+
+### Features
+
+* **permisos:** API de matriz auditable y sync de asignaciones (spec 124 fase 4) ([5386688](https://github.com/Zer0x25/portal-control-2.0/commit/5386688f90a45892c7fd8db0025c174b7890844f))
+* **permisos:** catalogo RBAC, resolver y guard (spec 124 fase 1) ([56e3ef5](https://github.com/Zer0x25/portal-control-2.0/commit/56e3ef516724845d3c1d46715d592cb1d8d3bea5))
+* **permisos:** exigir MFA en sensibles, records.readOwn y cierre spec 124 (fase 6) ([1ee9364](https://github.com/Zer0x25/portal-control-2.0/commit/1ee9364643a682559937f35a848a251f91cffacb))
+* **permisos:** frontend por permisos efectivos y pantalla de matriz (spec 124 fase 5) ([2d8f87d](https://github.com/Zer0x25/portal-control-2.0/commit/2d8f87d80caaa68222c7ad116fda5a4dab984a17))
+* **permisos:** matriz RBAC hibrida con API y UI administrable (spec 124) ([df667b7](https://github.com/Zer0x25/portal-control-2.0/commit/df667b779260fd20c2c9cfd22d6010b83b641360))
+* **permisos:** migrar guards HTTP a permisos del catalogo (spec 124 fase 2) ([9b68ac7](https://github.com/Zer0x25/portal-control-2.0/commit/9b68ac72ce17d940f4eee62ebf4b754ad4fab505))
+* **permisos:** persistencia RBAC en BD con seed y resolver db (spec 124 fase 3) ([81497bd](https://github.com/Zer0x25/portal-control-2.0/commit/81497bde4de04ffe0361ebf0b464bed0abeb9cf0))
+
+
+### Bug Fixes
+
+* **permisos:** incluir fuentes del catálogo RBAC en la imagen para el seed ([ba30809](https://github.com/Zer0x25/portal-control-2.0/commit/ba30809b6fe999350567db944a9b0fc597bde0e0))
+* **permisos:** incluir fuentes del catálogo RBAC en la imagen para el seed ([053870a](https://github.com/Zer0x25/portal-control-2.0/commit/053870a86c10c7e942d8ba501571ae6ed93c7df8))
+* **permisos:** invertir dependencias de auth/realtime y regenerar snapshot (spec 124) ([0d058b7](https://github.com/Zer0x25/portal-control-2.0/commit/0d058b77758c0484bdbc992f7e179c9dbdc7d5b1))
+
 ## [8.46.1](https://github.com/Zer0x25/portal-control-2.0/compare/v8.46.0...v8.46.1) (2026-12-09)
 
 
