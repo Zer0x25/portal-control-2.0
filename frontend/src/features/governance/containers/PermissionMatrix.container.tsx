@@ -43,6 +43,13 @@ export const PermissionMatrixContainer: React.FC = () => {
       totalPermissions={logic.matrix?.permissions.length ?? 0}
       onToggleCategory={logic.toggleCategory}
       onJumpToPermission={logic.jumpToPermission}
+      simulatorRoleKey={logic.simulatorRoleKey}
+      onSelectSimulatorRole={logic.setSimulatorRoleKey}
+      simulatorUsesDraft={logic.simulatorUsesDraft}
+      simulation={logic.simulation}
+      simulatorGrouped={logic.simulatorGrouped}
+      sodWarnings={logic.sodWarnings}
+      onExportCsv={logic.exportMatrixCsv}
     />
   );
 };

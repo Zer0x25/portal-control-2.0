@@ -27,6 +27,12 @@ const permissions: PermissionMatrixData["permissions"] = [
     category: "permissions",
     requiresMfa: true,
   },
+  {
+    key: "pages.workerPortal",
+    description: "Acceder a Mi portal (página)",
+    category: "pages",
+    requiresMfa: false,
+  },
 ];
 
 const matrix: PermissionMatrixData = {
@@ -57,6 +63,7 @@ const matrix: PermissionMatrixData = {
 
 const groupedVisible: Array<[string, typeof permissions]> = [
   ["admin", permissions.filter((p) => p.category === "admin")],
+  ["pages", permissions.filter((p) => p.category === "pages")],
   ["permissions", permissions.filter((p) => p.category === "permissions")],
   ["records", permissions.filter((p) => p.category === "records")],
 ];
@@ -89,6 +96,7 @@ const baseArgs = {
   groupedVisible,
   categoryCounts: {
     admin: { active: 0, total: 1 },
+    pages: { active: 0, total: 1 },
     permissions: { active: 0, total: 1 },
     records: { active: 1, total: 2 },
   },
@@ -154,6 +162,25 @@ const baseArgs = {
   totalPermissions: permissions.length,
   onToggleCategory: () => undefined,
   onJumpToPermission: () => undefined,
+  simulatorRoleKey: "Usuario",
+  onSelectSimulatorRole: () => undefined,
+  simulatorUsesDraft: false,
+  simulation: {
+    pages: [],
+    readRoutes: [
+      { method: "GET", url: "/api/records", authenticated: true, permissions: ["records.read"] },
+    ],
+    writeRoutes: [],
+    openRoutes: [
+      { method: "GET", url: "/api/health", authenticated: false, permissions: [] },
+      { method: "GET", url: "/api/auth/me", authenticated: true, permissions: [] },
+    ],
+  },
+  simulatorGrouped: [["records", permissions.filter((p) => p.key === "records.read")]] as Array<
+    [string, typeof permissions]
+  >,
+  sodWarnings: [],
+  onExportCsv: () => undefined,
 };
 
 const meta = {
@@ -191,6 +218,66 @@ export const Error: Story = {
 
 export const RoutesView: Story = {
   args: { viewMode: "routes" },
+};
+
+export const SimulateView: Story = {
+  args: {
+    viewMode: "simulate",
+    simulatorRoleKey: "Super_Administrador",
+    simulatorUsesDraft: true,
+    simulatorGrouped: groupedVisible,
+    simulation: {
+      pages: ["pages.workerPortal"],
+      readRoutes: [
+        { method: "GET", url: "/api/records", authenticated: true, permissions: ["records.read"] },
+      ],
+      writeRoutes: [
+        {
+          method: "POST",
+          url: "/api/records",
+          authenticated: true,
+          permissions: ["records.write"],
+        },
+        {
+          method: "PUT",
+          url: "/api/records/:id",
+          authenticated: true,
+          permissions: ["records.write"],
+        },
+      ],
+      openRoutes: [
+        { method: "GET", url: "/api/health", authenticated: false, permissions: [] },
+        { method: "GET", url: "/api/auth/me", authenticated: true, permissions: [] },
+      ],
+    },
+  },
+};
+
+export const SodDraftWarnings: Story = {
+  args: {
+    selectedRoleKey: "Usuario",
+    draft: ["permissions.manage"],
+    sodWarnings: [
+      {
+        id: "manage-outside-admin",
+        level: "danger",
+        message:
+          "«Usuario» podrá modificar la matriz de permisos: se auto-gobierna y puede darse cualquier otro permiso.",
+      },
+      {
+        id: "audit-blind-spot",
+        level: "warning",
+        message:
+          "«Usuario» podrá cambiar usuarios/permisos sin ver la auditoría en la UI (falta «audit.read»): sus cambios quedarán registrados, pero ciegos para ese rol.",
+      },
+      {
+        id: "no-pages",
+        level: "warning",
+        message:
+          "«Usuario» quedará sin ninguna página (pages.*): el aterrizaje dependerá del fallback por rol.",
+      },
+    ],
+  },
 };
 
 export const WithPendingChanges: Story = {

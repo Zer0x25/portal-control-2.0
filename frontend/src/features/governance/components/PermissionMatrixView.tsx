@@ -12,12 +12,15 @@ import type {
   PermissionRouteEntry,
 } from "../../../services/permissionMatrixService";
 import type {
+  AccessSimulation,
   PermissionDiffDetail,
   PermissionFilter,
   PermissionMeta,
   PermissionRouteRow,
   PermissionViewMode,
+  SodWarning,
 } from "../hooks/usePermissionMatrixController";
+import { routeKind } from "../hooks/usePermissionMatrixController";
 
 export interface PermissionMatrixViewProps {
   loading: boolean;
@@ -52,6 +55,13 @@ export interface PermissionMatrixViewProps {
   totalPermissions: number;
   onToggleCategory: (category: string, enabled: boolean) => void;
   onJumpToPermission: (key: string) => void;
+  simulatorRoleKey: string | null;
+  onSelectSimulatorRole: (roleKey: string) => void;
+  simulatorUsesDraft: boolean;
+  simulation: AccessSimulation;
+  simulatorGrouped: Array<[string, PermissionMeta[]]>;
+  sodWarnings: SodWarning[];
+  onExportCsv: () => void;
 }
 
 const FILTERS: Array<{ id: PermissionFilter; label: string }> = [
@@ -60,6 +70,27 @@ const FILTERS: Array<{ id: PermissionFilter; label: string }> = [
   { id: "write", label: "Escritura" },
   { id: "sensitive", label: "Sensibles (MFA)" },
 ];
+
+const SodWarningsList: React.FC<{ warnings: SodWarning[] }> = ({ warnings }) => {
+  if (warnings.length === 0) return null;
+  return (
+    <div className="space-y-2" role="alert">
+      <p className="text-xs font-bold uppercase tracking-wide text-token-text-secondary">
+        Separación de funciones: revisar antes de guardar
+      </p>
+      <ul className="space-y-1.5">
+        {warnings.map((warning) => (
+          <li key={warning.id} className="flex items-start gap-2 text-sm text-token-text-primary">
+            <Badge variant={warning.level === "danger" ? "danger" : "warning"}>
+              {warning.level === "danger" ? "Atención" : "Revisar"}
+            </Badge>
+            <span>{warning.message}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
 
 const diffDetailLine = (detail: PermissionDiffDetail) => (
   <li key={detail.key}>
@@ -100,6 +131,13 @@ const PermissionMatrixView: React.FC<PermissionMatrixViewProps> = ({
   totalPermissions,
   onToggleCategory,
   onJumpToPermission,
+  simulatorRoleKey,
+  onSelectSimulatorRole,
+  simulatorUsesDraft,
+  simulation,
+  simulatorGrouped,
+  sodWarnings,
+  onExportCsv,
 }) => {
   if (loading) {
     return (
@@ -121,6 +159,11 @@ const PermissionMatrixView: React.FC<PermissionMatrixViewProps> = ({
   const removedKeys = new Set(diffDetails.removed.map((detail) => detail.key));
   const roles = matrix.roles;
   const selectedRole = roles.find((role) => role.key === selectedRoleKey);
+  const simulatorRole = roles.find((role) => role.key === simulatorRoleKey);
+  const simulatorPermissionCount = simulatorGrouped.reduce(
+    (accumulator, [, list]) => accumulator + list.length,
+    0,
+  );
 
   return (
     <div className="space-y-6">
@@ -159,6 +202,17 @@ const PermissionMatrixView: React.FC<PermissionMatrixViewProps> = ({
           >
             Rutas
           </Button>
+          <Button
+            type="button"
+            variant={viewMode === "simulate" ? "primary" : "secondary"}
+            size="sm"
+            onClick={() => onViewModeChange("simulate")}
+          >
+            Simulador
+          </Button>
+          <Button type="button" variant="secondary" size="sm" onClick={onExportCsv}>
+            Exportar CSV
+          </Button>
         </span>
       </div>
 
@@ -168,7 +222,101 @@ const PermissionMatrixView: React.FC<PermissionMatrixViewProps> = ({
         </p>
       )}
 
-      {viewMode === "routes" ? (
+      {viewMode === "simulate" ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-wide text-token-text-secondary">
+              Simular rol
+            </span>
+            {roles.map((role) => (
+              <Button
+                key={role.key}
+                type="button"
+                variant={role.key === simulatorRoleKey ? "primary" : "secondary"}
+                size="sm"
+                onClick={() => onSelectSimulatorRole(role.key)}
+              >
+                {role.name}
+              </Button>
+            ))}
+            {simulatorUsesDraft && <Badge variant="warning">Refleja el borrador sin guardar</Badge>}
+          </div>
+
+          <Card className="space-y-2 p-4">
+            <p className="text-sm text-token-text-primary">
+              <strong>{simulatorRole?.name ?? "—"}</strong> puede acceder a{" "}
+              <strong>{simulatorPermissionCount}</strong> permisos,{" "}
+              <strong>{simulation.readRoutes.length}</strong> rutas de lectura y{" "}
+              <strong>{simulation.writeRoutes.length}</strong> de escritura.
+            </p>
+            <p className="text-xs text-token-text-secondary">
+              Páginas:{" "}
+              {simulation.pages.length > 0 ? (
+                simulation.pages.map((page) => (
+                  <Badge key={page} variant="neutral">
+                    {page}
+                  </Badge>
+                ))
+              ) : (
+                <span>ninguna</span>
+              )}
+            </p>
+          </Card>
+
+          {simulatorGrouped.length === 0 ? (
+            <EmptyState
+              title="Sin permisos efectivos"
+              description="El rol simulado no tiene permisos asignados."
+            />
+          ) : (
+            simulatorGrouped.map(([category, list]) => (
+              <Card key={category} className="space-y-2 p-4">
+                <h3 className="text-sm font-bold uppercase tracking-wide text-token-text-primary">
+                  {category}
+                </h3>
+                <ul className="flex flex-wrap gap-1.5">
+                  {list.map((permission) => (
+                    <li key={permission.key}>
+                      <Badge variant="neutral">
+                        {permission.description} <code>{permission.key}</code>
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            ))
+          )}
+
+          <Card className="divide-y divide-token-border-subtle px-4">
+            <p className="py-3 text-xs font-bold uppercase tracking-wide text-token-text-secondary">
+              Rutas accesibles ({simulation.readRoutes.length + simulation.writeRoutes.length})
+            </p>
+            <div className="max-h-80 divide-y divide-token-border-subtle overflow-y-auto">
+              {[...simulation.readRoutes, ...simulation.writeRoutes].map((route) => (
+                <div
+                  key={`${route.method} ${route.url}`}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2"
+                >
+                  <Badge variant={routeKind(route.method) === "read" ? "neutral" : "warning"}>
+                    {routeKind(route.method) === "read" ? "VER" : "ESCRIBIR"} · {route.method}
+                  </Badge>
+                  <code className="text-xs font-semibold text-token-text-primary">{route.url}</code>
+                  <span className="text-xs text-token-text-secondary">
+                    {route.permissions.join(", ")}
+                  </span>
+                </div>
+              ))}
+              {simulation.readRoutes.length + simulation.writeRoutes.length === 0 && (
+                <p className="py-3 text-sm text-token-text-secondary">Sin rutas por permiso.</p>
+              )}
+            </div>
+            <p className="py-3 text-xs text-token-text-secondary">
+              Además, {simulation.openRoutes.length} rutas sin permiso declarado (públicas o solo
+              autenticado) son accesibles para cualquier usuario con sesión.
+            </p>
+          </Card>
+        </div>
+      ) : viewMode === "routes" ? (
         <div className="space-y-4">
           <div className="max-w-md">
             <Input
@@ -355,6 +503,8 @@ const PermissionMatrixView: React.FC<PermissionMatrixViewProps> = ({
             })
           )}
 
+          {canManage && <SodWarningsList warnings={sodWarnings} />}
+
           {canManage && (
             <div className="sticky bottom-0 border-t border-token-border-subtle bg-token-surface-card py-3">
               <div className="flex flex-wrap items-center gap-3">
@@ -392,6 +542,7 @@ const PermissionMatrixView: React.FC<PermissionMatrixViewProps> = ({
               Se actualizará el rol <strong>{selectedRoleKey}</strong> en la matriz efectiva. El
               cambio rige de inmediato para los usuarios del rol, sin re-login.
             </p>
+            <SodWarningsList warnings={sodWarnings} />
             {diffDetails.added.length > 0 && (
               <div>
                 <p>
