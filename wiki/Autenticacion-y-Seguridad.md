@@ -1,0 +1,109 @@
+# Autenticación y Seguridad
+
+## Modelo de autenticación
+
+Portal Control tiene dos caminos conviviendo:
+
+| Camino      | Cuándo se usa                                    | Implementación                               |
+| :---------- | :----------------------------------------------- | :------------------------------------------- |
+| Legacy      | Por defecto (`BETTER_AUTH_ENABLED=false`)        | `AuthService` + JWT propio + `ActiveSession` |
+| better-auth | Opt-in (`BETTER_AUTH_ENABLED=true`)              | Handler wildcard en `/api/auth/*`            |
+| Kiosco      | Siempre disponible, independiente de better-auth | PIN de empleado + JWT de 5 minutos           |
+
+El login legacy sigue siendo el contrato estable. better-auth está integrado como autoridad alternativa, pero el kiosco de empleados sin usuario queda fuera de ese flujo.
+
+## Roles
+
+| Rol                   | Nivel | Uso típico                                                |
+| :-------------------- | :---: | :-------------------------------------------------------- |
+| `Super_Administrador` |   5   | Administración total, gobernanza, usuarios, configuración |
+| `Administrador`       |   4   | Operación amplia, configuración y personal                |
+| `Supervisor`          |   3   | Planificación, personal y supervisión                     |
+| `Reloj_Control`       |   2   | Marcajes, asistencia, medidores y libro                   |
+| `Fiscalizador`        |   1   | Lectura de auditoría, gobernanza y control horario        |
+| `Usuario`             |   0   | Portal del trabajador y calendario propio                 |
+| `Archivado`           |  -1   | Sin acceso; el login se rechaza                           |
+
+El rol `Kiosk_Employee` es efímero: identifica la sesión de kiosco de un empleado sin usuario.
+
+## Sesiones
+
+| Rol                   | Duración | Sesiones concurrentes |
+| :-------------------- | :------: | :-------------------: |
+| `Super_Administrador` |   10 h   |          10           |
+| `Administrador`       |   4 h    |           1           |
+| `Supervisor`          |   1 h    |           1           |
+| `Fiscalizador`        |   1 h    |           1           |
+| `Reloj_Control`       |   12 h   |           2           |
+| `Usuario`             | ~1.8 min |           1           |
+
+- Las duraciones viven en `SystemConfig` (`AUTH_SESSION_DURATIONS`) y se pueden ajustar sin redeploy.
+- Al superar el cupo se expulsa la sesión menos activa; la asignación de cupo e inserción ocurre bajo lock por usuario.
+- `purge-sessions` y la invalidación global revocan sesiones y emiten `auth:force_logout` por Socket.IO.
+- Logout normal revoca el token y elimina la sesión activa.
+
+## MFA (TOTP)
+
+- Solo `Super_Administrador` puede configurar y confirmar MFA.
+- `POST /api/auth/mfa/setup` genera un secreto TOTP y un QR.
+- `POST /api/auth/mfa/verify` confirma el primer código y activa MFA.
+- `POST /api/auth/mfa/validate` completa el login cuando la cuenta tiene MFA.
+- El token pendiente de MFA es de un solo uso (`jti` persistido en `verification`).
+- Tras 5 códigos inválidos en 5 minutos, la cuenta queda bloqueada temporalmente.
+- Los contadores se confirman antes de devolver el 401; no se pierden por el throw.
+
+## Kiosco
+
+- `POST /api/auth/kiosk-login` valida `employeeId` + PIN con bcrypt.
+- Si el PIN es igual a los primeros 4 dígitos del RUT, la respuesta marca `mustChangePin`.
+- 5 PIN inválidos bloquean al empleado (`isPinBlocked=true`); un administrador debe desbloquearlo.
+- El JWT de kiosco dura 5 minutos y solo permite las acciones de marcaje.
+- El throttle de login también aplica a kiosco (clave por IP + `employeeId`).
+
+## Defensas perimetrales
+
+| Control             | Implementación                                                                            |
+| :------------------ | :---------------------------------------------------------------------------------------- |
+| Secretos fail-fast  | Sin `JWT_SECRET` el proceso aborta; sin `SEED_ADMIN_PASSWORD` el seed de producción falla |
+| Contraseñas         | bcrypt; cambio forzado cuando corresponde                                                 |
+| Rate limit global   | 5000 requests / 15 min; admin 1000; `/api/export/*` 10                                    |
+| Login / kiosco      | 5 intentos/min y bloqueo por fallos consecutivos                                          |
+| MFA                 | 5 intentos / 5 min                                                                        |
+| Body limit          | 1 MB; JSON inválido devuelve 400                                                          |
+| CORS                | Solo `ALLOWED_ORIGINS`; `*` abre sin credenciales                                         |
+| Cabeceras           | `@fastify/helmet`                                                                         |
+| Proxy               | `trustProxy` de 1 salto; el gateway es el único proxy interno                             |
+| Logs                | `authorization` redactado; sin tokens ni contraseñas                                      |
+| Auditoría           | Logs de aplicación + triggers PostgreSQL + cadena de integridad                           |
+| Cierre contable     | `accounting_lock_date` bloquea mutaciones de periodos cerrados                            |
+| Escaneo de secretos | `npm run secrets:scan` en preflight y CI                                                  |
+
+## Cierre contable
+
+`accounting_lock_date` en `SystemConfig` define el último periodo cerrado. Los servicios que mutan registros, turnos o configuraciones validan esa fecha y devuelven `LOCK_DATE_BLOCKED` cuando corresponde. El panel de gobernanza permite disparar el cierre contable automático y consultar su estado.
+
+## Superficie pública y sanitización
+
+La wiki y el repositorio son públicos. Por eso:
+
+- No se publican IPs internas, dominios productivos, credenciales ni rutas de host reales.
+- `OBSERVABILITY.md` y documentos operativos se referencian sin copiar valores sensibles.
+- `wiki-check` bloquea IPs privadas en las páginas.
+- Los ejemplos de entorno usan marcadores, nunca secretos reales.
+
+## Operación de seguridad
+
+1. Ante un 429 de login, esperar el `Retry-After`; no reintentar en bucle.
+2. Ante una sesión comprometida, usar `purge-sessions` o invalidar todas las sesiones del usuario.
+3. Ante un PIN bloqueado, desbloquear al empleado desde personal.
+4. Ante una anomalía de integridad, revisar el panel de gobernanza antes de mutar registros.
+5. Ante un cambio de secreto, actualizar el orquestador y reiniciar; no hay fallback.
+
+## Referencias
+
+- [ADR-0004: JWT fail-fast](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0004-jwt-fail-fast.md)
+- [ADR-0011: endurecimiento runtime y secretos](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0011-runtime-hardening.md)
+- [ADR-0019: estado persistente de MFA y PIN](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0019-auth-mfa-pin-estado-persistente.md)
+- [ADR-0031: better-auth](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0031-better-auth.md)
+- [ADR-0034: renamespace de roles](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0034-renamespaces-roles.md)
+- [Flujo de autenticación y MFA](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/flows/autenticacion-y-mfa.md)
