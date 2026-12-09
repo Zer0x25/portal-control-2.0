@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router";
 import { useAuth } from "../useAuth";
 import { useLoginAutomations } from "../useLoginAutomations";
 import { STORAGE_KEYS } from "../../constants";
-import { getDefaultRouteForRole } from "../../utils/routeUtils";
+import { getDefaultRoute } from "../../utils/routeUtils";
 import { useStore } from "../../store/useStore";
 import { ROUTES } from "../../constants";
 
@@ -63,7 +63,7 @@ export const usePersistentLayoutController = () => {
 
   const homeFabTarget = (() => {
     if (!currentUser) return null;
-    return getDefaultRouteForRole(currentUser.role);
+    return getDefaultRoute(currentUser);
   })();
 
   const showHomeFab = (() => {

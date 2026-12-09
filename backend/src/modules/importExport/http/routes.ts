@@ -23,7 +23,6 @@ export const importExportPlugin: FastifyPluginAsync<{
   auditStreamError(error: unknown, request: FastifyRequest): Promise<void>;
 }> = async (app, options) => {
   await app.register(multipart, { limits: { fileSize: 50 * 1024 * 1024, files: 1 } });
-  const auth = { config: { requiresAuth: true }, onRequest: [options.authenticate] };
   const elevated = (permission: PermissionKey) => ({
     config: { requiresAuth: true },
     onRequest: [options.authenticate, requirePermission(permission)],
@@ -74,7 +73,7 @@ export const importExportPlugin: FastifyPluginAsync<{
   ] as const) {
     app.get(
       `/api/export/${path}`,
-      { ...auth, preHandler: validateRequest("query", ExportQuerySchema) },
+      { ...elevated("records.export"), preHandler: validateRequest("query", ExportQuerySchema) },
       async (req, reply) => {
         const result = await options.service.pdf(kind, req.query, req.user);
         if (result.denied === true) return reply.code(403).send({ message: result.message });
@@ -96,7 +95,7 @@ export const importExportPlugin: FastifyPluginAsync<{
   );
   app.get(
     "/api/export/report-excel",
-    { ...auth, preHandler: validateRequest("query", ExportQuerySchema) },
+    { ...elevated("records.export"), preHandler: validateRequest("query", ExportQuerySchema) },
     async (req, reply) => {
       const filters = await options.service.prepareExcel(req.query, req.user);
       return sendHttpStream(

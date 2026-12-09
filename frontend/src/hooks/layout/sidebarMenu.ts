@@ -44,14 +44,26 @@ export const buildSidebarMenuByRole = ({
   const can = (permission: string) => hasPermission(subject, permission);
   const isElevatedRole = can("shifts.write");
   const isAdminOrElevated = can("users.read");
-  const isWorkerRole = role === "Usuario";
-  const isAuditorRole = role === "Fiscalizador";
   const canManageEmployees = can("employees.write");
 
-  if (isAuditorRole) {
+  // Rama trabajador: solo portal, sin paneles (spec 126: derivado de pages.*).
+  if (can("pages.workerPortal") && !can("pages.dashboard") && !can("pages.supervisor")) {
+    return [
+      { to: ROUTES.WORKER_PORTAL, icon: UserCircleIcon, label: "Portal", end: true },
+      { to: ROUTES.SHIFT_CALENDAR, icon: CalendarDaysIcon, label: "Calendario" },
+    ];
+  }
+
+  // Rama auditoría: lectura operativa sin dashboard/panel/portal (Fiscalizador).
+  if (
+    can("audit.read") &&
+    !can("pages.dashboard") &&
+    !can("pages.supervisor") &&
+    !can("pages.workerPortal")
+  ) {
     return [
       { to: ROUTES.TIME_CONTROL, icon: ClockIcon, label: "Control" },
-      ...(isControlInternoEnabled
+      ...(isControlInternoEnabled && can("pages.communications")
         ? [{ to: ROUTES.COMMUNICATIONS, icon: ChatBubbleLeftRightIcon, label: "Comunicados" }]
         : []),
       { to: ROUTES.SHIFT_CALENDAR, icon: CalendarDaysIcon, label: "Calendario" },
@@ -59,20 +71,13 @@ export const buildSidebarMenuByRole = ({
     ];
   }
 
-  if (isWorkerRole) {
-    return [
-      { to: ROUTES.WORKER_PORTAL, icon: UserCircleIcon, label: "Portal", end: true },
-      { to: ROUTES.SHIFT_CALENDAR, icon: CalendarDaysIcon, label: "Calendario" },
-    ];
-  }
-
   const items: SidebarMenuItem[] = [];
 
-  if (role !== "Supervisor" && isControlInternoEnabled) {
+  if (can("pages.dashboard") && isControlInternoEnabled) {
     items.push({ to: ROUTES.DASHBOARD, icon: HomeIcon, label: "Inicio", end: true });
   }
 
-  if (isElevatedRole) {
+  if (can("pages.supervisor")) {
     items.push({
       to: ROUTES.SUPERVISOR_DASHBOARD,
       icon: DocumentChartBarIcon,
@@ -88,7 +93,7 @@ export const buildSidebarMenuByRole = ({
     items.push({ to: ROUTES.METER_READINGS, icon: CalculatorIcon, label: "Medidores" });
   }
 
-  if (can("notes.read") && isControlInternoEnabled) {
+  if (can("pages.communications") && isControlInternoEnabled) {
     items.push({ to: ROUTES.COMMUNICATIONS, icon: ChatBubbleLeftRightIcon, label: "Comunicados" });
   }
 

@@ -9,7 +9,11 @@ import {
 } from "../../../models/schemas/employee.schemas";
 import { validateRequest } from "../../../platform/fastify/validation";
 import { ForbiddenError } from "../../../utils/AppError";
-import { requirePermission, subjectHasPermission } from "../../../platform/fastify/permissions";
+import {
+  conditionalPermission,
+  requirePermission,
+  subjectHasPermission,
+} from "../../../platform/fastify/permissions";
 import { employeeClockingOptionsResponse } from "./responseSchemas";
 import type { ExcelHttpStream } from "../../../utils/httpStream";
 import type { EmployeeFlows } from "../application/flows";
@@ -70,7 +74,12 @@ export const employeesPlugin: FastifyPluginAsync<EmployeesPluginOptions> = async
   app.put<{ Params: { id: string }; Body: EmployeeUpdateInput }>(
     "/api/employees/:id",
     {
-      ...authOnly,
+      config: { requiresAuth: true },
+      // El handler decide: employees.write o el propio kiosco (solo PIN).
+      onRequest: [
+        options.authenticate,
+        conditionalPermission("employees.write", "o el propio empleado vía kiosco (solo su PIN)"),
+      ],
       preHandler: [
         validateRequest("params", z.object({ id: z.string() })),
         validateRequest("body", EmployeeSchema.partial()),

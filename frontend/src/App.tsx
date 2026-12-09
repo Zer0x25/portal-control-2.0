@@ -4,7 +4,6 @@ import ProtectedRoute from "./router/ProtectedRoute";
 import { ROUTES } from "./constants";
 import { useAuthShellControls } from "./hooks/useAuth";
 import { useNavigationLoading } from "./hooks/useNavigationLoading";
-import { ROLES } from "./utils/mappings";
 import { useSocketEvents } from "./hooks/useSocketEvents";
 import { useControlInternoEnabledQuery } from "./hooks/queries/useConfigQuery";
 import LoadingSpinner from "./components/ui/LoadingSpinner";
@@ -261,9 +260,7 @@ const App: React.FC = () => {
               <Route
                 path={ROUTES.DASHBOARD}
                 element={
-                  <ProtectedRoute
-                    requiredRoles={[ROLES.CLOCK_CONTROL, ROLES.ADMIN, ROLES.SUPERVISOR_ELEVATED]}
-                  >
+                  <ProtectedRoute requiredPermissions={["pages.dashboard"]}>
                     <RenderProfiler id="dashboard">
                       <DashboardPage />
                     </RenderProfiler>
@@ -275,9 +272,7 @@ const App: React.FC = () => {
             <Route
               path={ROUTES.SUPERVISOR_DASHBOARD}
               element={
-                <ProtectedRoute
-                  requiredRoles={[ROLES.SUPERVISOR, ROLES.ADMIN, ROLES.SUPERVISOR_ELEVATED]}
-                >
+                <ProtectedRoute requiredPermissions={["pages.supervisor"]}>
                   <SupervisorDashboardPage />
                 </ProtectedRoute>
               }
@@ -319,15 +314,7 @@ const App: React.FC = () => {
                 <Route
                   path={ROUTES.COMMUNICATIONS}
                   element={
-                    <ProtectedRoute
-                      requiredRoles={[
-                        ROLES.CLOCK_CONTROL,
-                        ROLES.ADMIN,
-                        ROLES.SUPERVISOR_ELEVATED,
-                        ROLES.SUPERVISOR,
-                        ROLES.AUDITOR,
-                      ]}
-                    >
+                    <ProtectedRoute requiredPermissions={["pages.communications"]}>
                       <CommunicationsPage />
                     </ProtectedRoute>
                   }
@@ -396,7 +383,7 @@ const App: React.FC = () => {
             <Route
               path={ROUTES.WORKER_PORTAL}
               element={
-                <ProtectedRoute requiredRoles={[ROLES.USER]}>
+                <ProtectedRoute requiredPermissions={["pages.workerPortal"]}>
                   <RenderProfiler id="worker-portal">
                     <WorkerPortalPage />
                   </RenderProfiler>

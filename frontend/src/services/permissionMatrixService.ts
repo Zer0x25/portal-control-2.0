@@ -5,6 +5,8 @@ export interface PermissionRouteEntry {
   url: string;
   authenticated: boolean;
   permissions: string[];
+  /** Regla contextual que decide el handler (spec 126), si aplica. */
+  note?: string;
 }
 
 export interface PermissionMatrixData {

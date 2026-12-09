@@ -76,6 +76,7 @@ describe("Spec124 permission matrix API", () => {
       url: string;
       authenticated: boolean;
       permissions: string[];
+      note?: string;
     }[] = res.json().data.routes;
     expect(routes.length).toBeGreaterThan(100);
     const byRoute = (method: string, url: string) =>
@@ -91,6 +92,20 @@ describe("Spec124 permission matrix API", () => {
     expect(byRoute("GET", "/api/admin/permissions/matrix")?.permissions).toEqual([
       "permissions.read",
     ]);
+    // Spec 126: PUTs contextuales etiquetados y exports con permiso propio.
+    const putUser = byRoute("PUT", "/api/users/:id");
+    expect(putUser?.permissions).toEqual(["users.write"]);
+    expect(putUser?.note).toContain("propio usuario");
+    const putEmployee = byRoute("PUT", "/api/employees/:id");
+    expect(putEmployee?.permissions).toEqual(["employees.write"]);
+    expect(putEmployee?.note).toContain("kiosco");
+    for (const url of [
+      "/api/export/calendar-pdf",
+      "/api/export/report-pdf",
+      "/api/export/report-excel",
+    ]) {
+      expect(byRoute("GET", url)?.permissions, url).toEqual(["records.export"]);
+    }
     const health = byRoute("GET", "/api/health");
     expect(health?.permissions).toEqual([]);
     expect(health?.authenticated).toBe(false);

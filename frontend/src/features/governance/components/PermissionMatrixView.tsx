@@ -218,6 +218,11 @@ const PermissionMatrixView: React.FC<PermissionMatrixViewProps> = ({
                       </>
                     )}
                   </span>
+                  {row.note && (
+                    <span className="text-xs text-token-text-secondary">
+                      Condicional: {row.note}
+                    </span>
+                  )}
                   <span className="ml-auto text-xs text-token-text-secondary">
                     {row.roles.length > 0 ? row.roles.join(", ") : "sin roles habilitados"}
                   </span>

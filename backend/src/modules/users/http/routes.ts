@@ -10,7 +10,11 @@ import {
 } from "../../../models/schemas/auth-user.schemas";
 import { validateRequest } from "../../../platform/fastify/validation";
 import { ForbiddenError, ValidationError } from "../../../utils/AppError";
-import { requirePermission, subjectHasPermission } from "../../../platform/fastify/permissions";
+import {
+  conditionalPermission,
+  requirePermission,
+  subjectHasPermission,
+} from "../../../platform/fastify/permissions";
 import { resolveAccessToken } from "../../auth";
 import {
   mapUserRole,
@@ -87,7 +91,11 @@ export const usersPlugin: FastifyPluginAsync<UsersPluginOptions> = async (app, o
     "/api/users/:id",
     {
       config: { requiresAuth: true },
-      onRequest: [options.authenticate],
+      // El handler decide: users.write o el propio usuario (solo su contraseña).
+      onRequest: [
+        options.authenticate,
+        conditionalPermission("users.write", "o el propio usuario (solo su contraseña)"),
+      ],
       preHandler: [validateRequest("params", params), validateRequest("body", UpdateUserSchema)],
     },
     async (request) => {

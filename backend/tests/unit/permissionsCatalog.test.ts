@@ -101,6 +101,48 @@ describe("equivalencia con la matriz vigente (spec 124 AC3)", () => {
     expect(permissionsForRole("Kiosk_Employee")).toEqual(["records.readOwn", "kiosk.punch"]);
   });
 
+  it("páginas: defaults equivalentes a los requiredRoles previos (spec 126 AC1)", () => {
+    expect(has("Reloj_Control", "pages.dashboard")).toBe(true);
+    expect(has("Administrador", "pages.dashboard")).toBe(true);
+    expect(has("Supervisor", "pages.dashboard")).toBe(false);
+    expect(has("Usuario", "pages.dashboard")).toBe(false);
+    expect(has("Fiscalizador", "pages.dashboard")).toBe(false);
+
+    expect(has("Supervisor", "pages.supervisor")).toBe(true);
+    expect(has("Reloj_Control", "pages.supervisor")).toBe(false);
+    expect(has("Usuario", "pages.supervisor")).toBe(false);
+
+    for (const role of [
+      "Super_Administrador",
+      "Administrador",
+      "Supervisor",
+      "Reloj_Control",
+      "Fiscalizador",
+    ]) {
+      expect(has(role, "pages.communications"), role).toBe(true);
+    }
+    expect(has("Usuario", "pages.communications")).toBe(false);
+
+    expect(has("Usuario", "pages.workerPortal")).toBe(true);
+    expect(has("Supervisor", "pages.workerPortal")).toBe(false);
+    // Salvedad spec 126 AC3: SA tiene todo el staff, incluido el portal.
+    expect(has("Super_Administrador", "pages.workerPortal")).toBe(true);
+  });
+
+  it("records.export: defaults ALL_AUTH como los exports previos (spec 126 AC5)", () => {
+    for (const role of [
+      "Super_Administrador",
+      "Administrador",
+      "Supervisor",
+      "Reloj_Control",
+      "Fiscalizador",
+      "Usuario",
+    ]) {
+      expect(has(role, "records.export"), role).toBe(true);
+    }
+    expect(has("Kiosk_Employee", "records.export")).toBe(false);
+  });
+
   it("permisos sensibles declarados requiresMfa (activación en Fase 6)", () => {
     const sensitive = PERMISSIONS.filter((p) => p.requiresMfa).map((p) => p.key);
     expect(sensitive).toEqual(

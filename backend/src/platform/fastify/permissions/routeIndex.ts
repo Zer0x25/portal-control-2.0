@@ -13,6 +13,8 @@ export interface PermissionRouteEntry {
   authenticated: boolean;
   /** Permisos exigidos por los guards etiquetados; `[]` si la ruta no exige ninguno. */
   permissions: PermissionKey[];
+  /** Nota contextual (spec 126): regla adicional que decide el handler. */
+  note?: string;
 }
 
 export const permissionRouteIndex: { routes: PermissionRouteEntry[] } = { routes: [] };
@@ -34,4 +36,11 @@ export function getHookPermissions(hook: unknown): PermissionKey[] {
   const tagged = (hook as { requiredPermissions?: unknown }).requiredPermissions;
   if (!Array.isArray(tagged)) return [];
   return tagged.filter((value): value is PermissionKey => isPermissionKey(value));
+}
+
+/** Nota contextual adjunta por `conditionalPermission` (spec 126), si existe. */
+export function getHookNote(hook: unknown): string | undefined {
+  if (typeof hook !== "function") return undefined;
+  const note = (hook as { permissionNote?: unknown }).permissionNote;
+  return typeof note === "string" && note.length > 0 ? note : undefined;
 }
