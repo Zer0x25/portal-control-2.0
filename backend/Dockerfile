@@ -45,6 +45,11 @@ COPY --from=builder /app/prisma ./prisma
 # seed). Sin este COPY el arranque falla con "datasource.url is required".
 COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
 COPY --from=builder /app/src/generated/prisma ./src/generated/prisma
+# El seed (tsx prisma/seed.ts) importa desde src/ el catálogo RBAC
+# (spec 124): sin estas fuentes el entrypoint falla con MODULE_NOT_FOUND
+# y el contenedor nunca arranca. El catálogo es puro (sin imports).
+COPY --from=builder /app/src/services/permissions/seedCatalog.ts ./src/services/permissions/seedCatalog.ts
+COPY --from=builder /app/src/platform/fastify/permissions/catalog.ts ./src/platform/fastify/permissions/catalog.ts
 
 EXPOSE 4000
 
