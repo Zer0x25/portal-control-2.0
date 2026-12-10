@@ -51,6 +51,7 @@ export const usersPlugin: FastifyPluginAsync<UsersPluginOptions> = async (app, o
         page: query.page ? Number(query.page) : undefined,
         pageSize: query.pageSize ? Number(query.pageSize) : undefined,
         requesterRole: request.user?.role,
+        requesterArchived: request.user?.isArchived ?? false,
         requesterId: request.user?.id,
       });
       const users = result.users.map((user) => UserSchema.parse(user));

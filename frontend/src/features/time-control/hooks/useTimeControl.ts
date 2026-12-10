@@ -33,7 +33,7 @@ export const useTimeControl = () => {
   const closeQuickActionModal = () => setQuickActionRecord(null);
   const quickActionClockStatus = getContractClockingStatus(
     quickActionRecord as AttendanceRecord,
-    () => "fuera",
+    () => "sin_turno",
   );
   const modals = useTimeControlModals({ closeQuickActionModal });
 

@@ -127,7 +127,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = (props) => 
                 </div>
               </td>
               <td className="px-6 py-4">
-                <RoleBadge role={user.role} size="md" />
+                <RoleBadge role={user.role} isArchived={user.isArchived} size="md" />
               </td>
               <td className="px-6 py-4">
                 {user.employeeId ? (
@@ -208,7 +208,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = (props) => 
                 {user.username}
               </h3>
               <div className="flex gap-2 mt-2">
-                <RoleBadge role={user.role} size="xs" />
+                <RoleBadge role={user.role} isArchived={user.isArchived} size="xs" />
               </div>
             </div>
             {canManageUser(user) && (

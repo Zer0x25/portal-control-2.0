@@ -170,12 +170,12 @@ describe("calculateDailyHours", () => {
 });
 
 describe("getEmployeeClockingStatus", () => {
-  it('should return "fuera" for null records', () => {
-    expect(getEmployeeClockingStatus(null)).toBe("fuera");
+  it('should return "sin_turno" for null records', () => {
+    expect(getEmployeeClockingStatus(null)).toBe("sin_turno");
   });
-  it('should return "jornada_terminada_anomalia" for anomaly statuses', () => {
+  it('should return "anomalia" for anomaly statuses', () => {
     expect(getEmployeeClockingStatus({ ...mockRecordBase, status: "AnomaliaManual" })).toBe(
-      "jornada_terminada_anomalia",
+      "anomalia",
     );
   });
   it('should return "terminada" for complete records', () => {
@@ -202,6 +202,6 @@ describe("getEmployeeClockingStatus", () => {
         inicioColacionTimestamp: Date.now(),
         finColacionTimestamp: Date.now(),
       }),
-    ).toBe("en_jornada_post_colacion");
+    ).toBe("en_jornada");
   });
 });

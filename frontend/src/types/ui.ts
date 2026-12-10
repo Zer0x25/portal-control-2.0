@@ -1,15 +1,7 @@
 export type SyncState = "idle" | "syncing" | "success" | "error" | "no-network";
 
 export type ClockingStatus =
-  | "fuera"
-  | "en_jornada"
-  | "en_colacion"
-  | "terminada"
-  | "en_jornada_post_colacion"
-  | "jornada_terminada_anomalia"
-  | "por_iniciar"
-  | "no_programado"
-  | "ausente";
+  "sin_turno" | "por_iniciar" | "en_jornada" | "en_colacion" | "terminada" | "anomalia" | "ausente";
 
 export interface ModalState {
   type:

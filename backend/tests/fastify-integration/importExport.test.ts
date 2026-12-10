@@ -368,7 +368,7 @@ describe("Spec021 import/export on Fastify", () => {
         date: "2020-01-01",
         entrada: "2020-01-01T12:00:00Z",
         salida: "2020-01-01T20:00:00Z",
-        status: "Completado",
+        phase: "Completado",
         scheduledHours: 8,
         scheduledStartTime: "09:00",
         scheduledEndTime: "17:00",

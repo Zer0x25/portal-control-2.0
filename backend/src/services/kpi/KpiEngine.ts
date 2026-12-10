@@ -1,5 +1,6 @@
 import { TimeRecord } from "../../generated/prisma/client";
 import { ScheduleInfo } from "../schedulingService";
+import { derivePhase, type DayRecordLike } from "../../domain/dayState";
 
 export interface DailyHours {
   scheduledHours: number;
@@ -116,7 +117,7 @@ export class KpiEngine {
       }
       // Special Handling for Automatic Closure Anomaly
       // If salida is missing but status is AnomaliaManual, assume shift completed (no overtime)
-      if (record.status === "AnomaliaManual" && !record.salida) {
+      if (derivePhase(record as DayRecordLike) === "AnomaliaManual" && !record.salida) {
         return {
           scheduledHours: parseFloat(scheduledHours.toFixed(2)),
           workedHours: parseFloat(scheduledHours.toFixed(2)),

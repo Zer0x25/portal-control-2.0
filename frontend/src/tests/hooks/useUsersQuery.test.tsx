@@ -56,7 +56,7 @@ describe("useUsersQuery role and session gating", () => {
     client.clear();
   });
 
-  it.each(["Reloj_Control", "Usuario", "Supervisor", "Fiscalizador", "Archivado"] as const)(
+  it.each(["Reloj_Control", "Usuario", "Supervisor", "Fiscalizador"] as const)(
     "no ejecuta GET /api/users para rol sin permiso (%s)",
     (role) => {
       useStore.setState({ currentUser: buildUser(role), isAuthenticated: true });
@@ -68,6 +68,18 @@ describe("useUsersQuery role and session gating", () => {
       expect(recorder.countOf("GET", "/api/users")).toBe(0);
     },
   );
+
+  it("no ejecuta GET /api/users para usuario archivado aunque su rol lo permita", () => {
+    useStore.setState({
+      currentUser: { ...buildUser("Super_Administrador"), isArchived: true },
+      isAuthenticated: true,
+    });
+
+    const { result } = renderHook(() => useUsersQuery(), { wrapper });
+
+    expect(result.current.fetchStatus).toBe("idle");
+    expect(recorder.countOf("GET", "/api/users")).toBe(0);
+  });
 
   it.each(["Super_Administrador", "Administrador"] as const)(
     "ejecuta GET /api/users y filtra eliminados para rol autorizado (%s)",

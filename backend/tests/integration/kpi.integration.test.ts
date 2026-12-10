@@ -85,7 +85,7 @@ describe("KPI Integration and Metrics Layer", () => {
         date: testDateIso,
         entrada: `${testDateIso}T08:00:00Z`,
         salida: `${testDateIso}T18:00:00Z`,
-        status: "Completado",
+        phase: "Completado",
         source: "TEST_SUITE",
       },
     });
@@ -111,7 +111,7 @@ describe("KPI Integration and Metrics Layer", () => {
         date: testDateIso,
         entrada: `${testDateIso}T08:00:00Z`,
         salida: `${testDateIso}T19:00:00Z`,
-        status: "Completado",
+        phase: "Completado",
         source: "TEST_SUITE",
       },
     });
@@ -183,7 +183,7 @@ describe("KPI Integration and Metrics Layer", () => {
         date: testDateIso,
         entrada: `${testDateIso}T08:00:00Z`,
         salida: `${testDateIso}T21:00:00Z`,
-        status: "Completado",
+        phase: "Completado",
         source: "TEST_SUITE",
       },
     });
@@ -219,7 +219,7 @@ describe("KPI Integration and Metrics Layer", () => {
         date: testDateIso,
         entrada: `${testDateIso}T08:00:00Z`,
         salida: `${testDateIso}T18:00:00Z`,
-        status: "Completado",
+        phase: "Completado",
         source: "TEST_SUITE",
       },
     });
@@ -277,7 +277,7 @@ describe("KPI Integration and Metrics Layer", () => {
         date: testDateIso,
         entrada: `${testDateIso}T08:00:00Z`,
         salida: `${testDateIso}T18:00:00Z`,
-        status: "Completado",
+        phase: "Completado",
         source: "TEST_SUITE",
       },
     });

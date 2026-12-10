@@ -172,14 +172,15 @@ describe("Shared authentication with real JWT verification", () => {
       });
     });
 
-    it("rejects existing session when persisted user role is Archivado", async () => {
+    it("rejects existing session when persisted user isArchived", async () => {
       const f = fixture();
       vi.mocked(f.deps.users.find).mockResolvedValue({
         id: "u1",
         username: "persisted",
-        role: "Archivado",
+        role: "Usuario",
         employeeId: null,
         isForcePasswordChange: false,
+        isArchived: true,
       });
 
       await expect(f.authenticate(f.token, "/api/records", "GET")).rejects.toMatchObject({

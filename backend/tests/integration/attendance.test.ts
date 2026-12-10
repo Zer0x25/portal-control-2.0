@@ -57,7 +57,7 @@ describe("Attendance Integration Flow", () => {
 
     // Verify DB persistence
     const dbRecord = await prisma.timeRecord.findFirst({
-      where: { employeeId: testEmployeeId, status: "Laborando" },
+      where: { employeeId: testEmployeeId, phase: "Laborando" },
     });
     expect(dbRecord).not.toBeNull();
     expect(dbRecord?.entrada).not.toBeNull();
@@ -82,7 +82,7 @@ describe("Attendance Integration Flow", () => {
 
     // Verify DB persistence
     const dbRecord = await prisma.timeRecord.findFirst({
-      where: { employeeId: testEmployeeId, status: "Completado" },
+      where: { employeeId: testEmployeeId, phase: "Completado" },
     });
     expect(dbRecord).not.toBeNull();
     expect(dbRecord?.salida).not.toBeNull();
@@ -106,7 +106,7 @@ describe("Attendance Integration Flow", () => {
         date: new Date().toISOString().split("T")[0],
         entrada: new Date(now - 2 * 60 * 60 * 1000).toISOString(),
         inicioColacion: new Date(now - 30 * 60 * 1000).toISOString(),
-        status: "Colacion",
+        phase: "Laborando",
         source: "TEST_SUITE",
       },
     });
@@ -134,7 +134,7 @@ describe("Attendance Integration Flow", () => {
         date: new Date().toISOString().split("T")[0],
         entrada: new Date(now - 4 * 60 * 60 * 1000).toISOString(),
         inicioColacion: new Date(now - 61 * 60 * 1000).toISOString(),
-        status: "Colacion",
+        phase: "Laborando",
         source: "TEST_SUITE",
         scheduledStartTime: "08:00",
         scheduledEndTime: "18:00",
@@ -170,7 +170,7 @@ describe("Attendance Integration Flow", () => {
         date: new Date().toISOString().split("T")[0],
         entrada: new Date(now - 4 * 60 * 60 * 1000).toISOString(),
         inicioColacion: new Date(now - 61 * 60 * 1000).toISOString(),
-        status: "Colacion",
+        phase: "Laborando",
         source: "TEST_SUITE",
       },
     });

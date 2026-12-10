@@ -42,7 +42,21 @@ export const timeRecordWriteFormSchema = z.object({
   inicioColacion: optionalNullableText(),
   finColacion: optionalNullableText(),
   salida: optionalNullableText(),
-  status: z.string().optional(),
+  status: z
+    .enum([
+      "Laborando",
+      "Colacion",
+      "Completado",
+      "AnomaliaManual",
+      "Ausente",
+      "Permiso Especial",
+      "Vacaciones",
+      "Licencia Médica",
+      "DiaLibre",
+      "SinMarcajeTurnoAsignado",
+      "Feriado",
+    ])
+    .optional(),
   source: z.string().optional(),
   justification: optionalNullableText(),
 });

@@ -42,7 +42,6 @@ describe("TimeRecord anomaly correction and filtering flow", () => {
         employeeWorkdayType: "Normal",
         date: businessDate,
         entrada,
-        status: "SinMarcajeTurnoAsignado",
         source: "TEST_SUITE",
       },
     });
@@ -75,7 +74,8 @@ describe("TimeRecord anomaly correction and filtering flow", () => {
       username,
     );
 
-    expect(corrected.status).toBe("Completado");
+    // saveRecord retorna la fila cruda: la verdad es la fase persistida.
+    expect(corrected.phase).toBe("Completado");
 
     const anomaliesAfter = await TimeRecordService.listRecords({
       desde: businessDate,
@@ -98,7 +98,7 @@ describe("TimeRecord anomaly correction and filtering flow", () => {
         employeeWorkdayType: "Normal",
         date: businessDate,
         entrada: "2026-03-02T08:00:00.000Z",
-        status: "AnomaliaManual",
+        phase: "AnomaliaManual",
         source: "TEST_SUITE",
       },
     });
@@ -139,7 +139,7 @@ describe("TimeRecord anomaly correction and filtering flow", () => {
         date: businessDate,
         entrada: "2026-03-03T08:00:00.000Z",
         inicioColacion: "2026-03-03T13:00:00.000Z",
-        status: "AnomaliaManual",
+        phase: "AnomaliaManual",
         source: "TEST_SUITE",
       },
     });

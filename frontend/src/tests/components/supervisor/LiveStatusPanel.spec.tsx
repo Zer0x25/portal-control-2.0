@@ -36,7 +36,7 @@ describe("LiveStatusPanel Component", () => {
         area: "ADMIN",
         status: "Activo",
       } as any,
-      status: "fuera",
+      status: "sin_turno",
     },
     {
       employee: {

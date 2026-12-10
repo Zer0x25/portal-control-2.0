@@ -29,6 +29,8 @@ const publicUserSelect = {
   role: true,
   employeeId: true,
   isForcePasswordChange: true,
+  isArchived: true,
+  archivedAt: true,
   mfaEnabled: true,
   lastLogin: true,
   createdAt: true,
@@ -123,8 +125,9 @@ export class UserService {
   }
 
   private async listUsers(params: UserQuery) {
-    const { since, requesterRole, requesterId, search, role, page, pageSize } = params;
-    if (requesterRole === "Archivado") {
+    const { since, requesterRole, requesterArchived, requesterId, search, role, page, pageSize } =
+      params;
+    if (requesterArchived || requesterRole === "Archivado") {
       return { users: [], total: 0 };
     }
     const where: Prisma.UserWhereInput = {};
@@ -153,7 +156,12 @@ export class UserService {
     }
 
     if (role && role !== "Todos") {
-      where.role = this.mapRoleFromFrontend(role);
+      // Shim legacy (spec 131): el filtro histórico por rol Archivado pasa a flag.
+      if (role === "Archivado") {
+        where.isArchived = true;
+      } else {
+        where.role = this.mapRoleFromFrontend(role);
+      }
     }
 
     // Pagination Logic
@@ -183,6 +191,9 @@ export class UserService {
     const { employeeId, role, ...fields } = data;
     const update: Prisma.UserUpdateInput = { ...fields };
     if (role !== undefined) update.role = this.mapRoleFromFrontend(role);
+    // Spec 131: archivedAt se fija solo en la transición de archivado.
+    if (data.isArchived === true) update.archivedAt = new Date();
+    else if (data.isArchived === false) update.archivedAt = null;
     if (employeeId !== undefined)
       update.employee = employeeId ? { connect: { id: employeeId } } : { disconnect: true };
 
@@ -212,7 +223,7 @@ export class UserService {
       const passwordChanged = Boolean(data.passwordHash);
       const roleChanged = update.role !== undefined && update.role !== existing.role;
       if (roleChanged) await syncRoleAssignment(tx, id, updated.role);
-      const archivedRole = updated.role === "Archivado";
+      const archivedRole = update.isArchived === true;
       const forcedReset = update.isForcePasswordChange === true;
 
       let revokeMode: "NONE" | "ALL" | "EXCEPT_CURRENT" = "NONE";

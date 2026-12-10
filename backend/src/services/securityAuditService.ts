@@ -1,6 +1,7 @@
 import prisma, { withDirectTransaction } from "./db";
 import { auditService } from "./auditService";
 import { logger } from "../utils/logger";
+import { deriveLegacyStatus } from "../domain/dayState";
 
 /** Columns inspected when auditing the digital seal. */
 type SealViolation = {
@@ -56,7 +57,10 @@ export class SecurityAuditService {
         employeeName: true,
         date: true,
         updatedAt: true,
-        status: true,
+        phase: true,
+        absenceKind: true,
+        inicioColacion: true,
+        finColacion: true,
       },
     });
 
@@ -104,9 +108,17 @@ export class SecurityAuditService {
       }
     }
 
+    const violations: SealViolation[] = suspiciousRecords.map((record) => ({
+      id: record.id,
+      employeeName: record.employeeName,
+      date: record.date,
+      updatedAt: record.updatedAt,
+      status: deriveLegacyStatus(record),
+    }));
+
     return {
-      violations: suspiciousRecords,
-      totalViolations: suspiciousRecords.length,
+      violations,
+      totalViolations: violations.length,
     };
   }
 

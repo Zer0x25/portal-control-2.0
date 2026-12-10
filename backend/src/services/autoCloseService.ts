@@ -5,6 +5,7 @@ import { SocketService } from "./socketService";
 import { timeRecordIntegrityService } from "./timeRecordIntegrityService";
 import { schedulingService } from "./schedulingService";
 import { addBusinessDaysChile, toBusinessDateChile } from "../utils/timeUtils";
+import { dayFieldsForStatus, deriveLegacyStatus } from "../domain/dayState";
 
 const emailService = new EmailService();
 const FOURTEEN_HOURS_MS = 14 * 60 * 60 * 1000;
@@ -30,7 +31,7 @@ export const processAutoClosures = async () => {
   const openWhere = {
     entrada: { not: null },
     salida: null,
-    status: { notIn: ["Completado", "AnomaliaManual", "Ausente", "Feriado"] },
+    phase: "Laborando" as const,
     isDeleted: false,
   };
   const candidates = await prisma.timeRecord.findMany({ where: openWhere });
@@ -62,20 +63,21 @@ export const processAutoClosures = async () => {
         if (entradaTime === null || now.getTime() - entradaTime < FOURTEEN_HOURS_MS) continue;
         const elapsedHours = Math.round((now.getTime() - entradaTime) / 3600000);
         const closedAt = new Date();
+        const autoCloseJustification = JSON.stringify({
+          type: "SYSTEM_ANOMALY",
+          reason: "AUTO_CLOSE_EXCEEDED_14H",
+          comment: "Cerrado automáticamente por exceder el límite de 14 horas de jornada.",
+          metadata: {
+            autoClosedAt: closedAt.toISOString(),
+            threshold: 14,
+            originalDate: record.date,
+          },
+        });
         const closed = await tx.timeRecord.update({
           where: { id: record.id },
           data: {
-            status: "AnomaliaManual",
-            justification: JSON.stringify({
-              type: "SYSTEM_ANOMALY",
-              reason: "AUTO_CLOSE_EXCEEDED_14H",
-              comment: "Cerrado automáticamente por exceder el límite de 14 horas de jornada.",
-              metadata: {
-                autoClosedAt: closedAt.toISOString(),
-                threshold: 14,
-                originalDate: record.date,
-              },
-            }),
+            justification: autoCloseJustification,
+            ...dayFieldsForStatus("AnomaliaManual", autoCloseJustification),
             updatedAt: closedAt,
           },
         });
@@ -138,7 +140,7 @@ export const getAutoCloseDiagnosis = async () => {
     where: {
       salida: null,
       entrada: { not: null },
-      status: { notIn: ["Completado", "AnomaliaManual", "Ausente"] },
+      phase: "Laborando" as const,
       isDeleted: false,
     },
   });
@@ -150,7 +152,7 @@ export const getAutoCloseDiagnosis = async () => {
     return {
       id: record.id,
       employeeName: record.employeeName,
-      status: record.status,
+      status: deriveLegacyStatus(record),
       hoursElapsed: hours,
       shouldAutoClose: Number.isFinite(hours) && hours > 14,
       invalidEntradaFormat: !entradaTime,
@@ -208,6 +210,11 @@ export const processDailyAbsences = async (targetDate?: string) => {
       ) {
         await withDirectTransaction(async (tx) => {
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"punch:" + employee.id}))`;
+          const absenceJustification = JSON.stringify({
+            type: "SYSTEM_ANOMALY",
+            reason: "ABSENCE_DETECTED",
+            comment: "Ausencia detectada automáticamente por el sistema.",
+          });
           const record = await tx.timeRecord.create({
             data: {
               employeeId: employee.id,
@@ -216,13 +223,9 @@ export const processDailyAbsences = async (targetDate?: string) => {
               employeePosition: employee.position,
               employeeWorkdayType: employee.workdayType,
               date: dateStr,
-              status: "Ausente",
+              ...dayFieldsForStatus("Ausente", absenceJustification),
               source: "SYSTEM_AUTO",
-              justification: JSON.stringify({
-                type: "SYSTEM_ANOMALY",
-                reason: "ABSENCE_DETECTED",
-                comment: "Ausencia detectada automáticamente por el sistema.",
-              }),
+              justification: absenceJustification,
             },
           });
           await timeRecordIntegrityService.sealAfterMutation(tx, employee.id, record.id);

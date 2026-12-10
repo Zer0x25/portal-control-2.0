@@ -25,6 +25,7 @@ export const authenticateAccessToken = createAuthenticate({
           role: true,
           employeeId: true,
           isForcePasswordChange: true,
+          isArchived: true,
           mfaEnabled: true,
         },
       }),

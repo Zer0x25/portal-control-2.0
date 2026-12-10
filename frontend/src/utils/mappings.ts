@@ -114,7 +114,6 @@ export const ROLE_HIERARCHY: Record<UserRole, number> = {
   Reloj_Control: 2,
   Fiscalizador: 1,
   Usuario: 0,
-  Archivado: -1, // Lowest possible level, no permissions
 };
 
 export const LEAVE_TYPES: LeaveRecord["type"][] = [
@@ -184,26 +183,12 @@ export const CLOCKING_STATUS_CONFIG: Record<
     text: "text-token-status-laborando-text",
     description: "El empleado ha marcado su entrada y está trabajando.",
   },
-  en_jornada_post_colacion: {
-    label: "En Jornada",
-    dot: "bg-token-status-laborando",
-    bg: "bg-token-status-laborando-surface",
-    text: "text-token-status-laborando-text",
-    description: "El empleado ha regresado de su colación y está trabajando.",
-  },
   en_colacion: {
     label: "En Colación",
     dot: "bg-token-status-colacion",
     bg: "bg-token-status-colacion-surface",
     text: "text-token-status-colacion-text",
     description: "El empleado ha iniciado su período de colación.",
-  },
-  fuera: {
-    label: "Fuera de Turno",
-    dot: "bg-token-text-tertiary",
-    bg: "bg-token-surface-stripe",
-    text: "text-token-text-secondary",
-    description: "Estado genérico para personal que no ha iniciado jornada.",
   },
   por_iniciar: {
     label: "Por Iniciar",
@@ -212,12 +197,12 @@ export const CLOCKING_STATUS_CONFIG: Record<
     text: "text-token-status-sin-marcaje-text",
     description: "El empleado tiene turno hoy pero aún no ha marcado entrada.",
   },
-  no_programado: {
-    label: "No Programado / Libre",
+  sin_turno: {
+    label: "Sin Turno / Fuera de Jornada",
     dot: "bg-token-status-no-programado",
     bg: "bg-token-status-no-programado-surface",
     text: "text-token-status-no-programado-text",
-    description: "El empleado no tiene turno asignado para el día de hoy.",
+    description: "El empleado no tiene turno asignado para hoy o no ha iniciado jornada.",
   },
   ausente: {
     label: "Ausente (Hoy)",
@@ -233,7 +218,7 @@ export const CLOCKING_STATUS_CONFIG: Record<
     text: "text-token-status-completado-text",
     description: "El empleado completó su jornada y marcó la salida el día de hoy.",
   },
-  jornada_terminada_anomalia: {
+  anomalia: {
     label: "Finalizada (Anomalía)",
     dot: "bg-token-status-anomalia",
     bg: "bg-token-status-anomalia-surface",

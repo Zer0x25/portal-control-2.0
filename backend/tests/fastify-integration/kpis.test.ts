@@ -37,7 +37,7 @@ async function seedRecord(date: string) {
       date,
       entrada: `${date}T12:00:00.000Z`,
       salida: `${date}T20:00:00.000Z`,
-      status: "Completado",
+      phase: "Completado",
       scheduledStartTime: "09:00",
       scheduledEndTime: "17:00",
       scheduledHours: 8,
@@ -357,7 +357,7 @@ describe("Spec 018 KPI on Fastify", () => {
     expect((await http("POST", "/api/kpis/detailed-report", range("2020-01-06"))).status).toBe(200);
     const cache = await prismaDirect.monthlyEmployeeStats.findFirstOrThrow();
     const stored = JSON.parse(cache.dailyBreakdown);
-    expect(stored.version).toBe(3);
+    expect(stored.version).toBe(4);
     expect(stored.days).toHaveLength(31);
     expect(stored.days[19]).toMatchObject({ isoDate: "2020-01-20", scheduledHours: 8 });
     expect(stored.days[20].status).toBe("Vacaciones");
@@ -375,7 +375,7 @@ describe("Spec 018 KPI on Fastify", () => {
     expect(
       JSON.parse((await prismaDirect.monthlyEmployeeStats.findFirstOrThrow()).dailyBreakdown)
         .version,
-    ).toBe(3);
+    ).toBe(4);
   });
   it("returns 500 on actual cache write failure without inserting partial cache", async () => {
     await seedRecord("2020-01-06");
@@ -396,7 +396,6 @@ describe("Spec 018 KPI on Fastify", () => {
         employeeId: employee.id,
         employeeName: employee.name,
         date: today(),
-        status: "Ausente",
         scheduledHours: 8,
       },
     });
@@ -426,7 +425,6 @@ describe("Spec 018 KPI on Fastify", () => {
         employeeId: employee.id,
         employeeName: employee.name,
         date: today(),
-        status: "Ausente",
         scheduledHours: 8,
       },
     });
@@ -484,7 +482,7 @@ describe("Spec 018 KPI on Fastify", () => {
           employeeId: employee.id,
           employeeName: employee.name,
           date: day,
-          status: "Laborando",
+          phase: "Laborando",
           entrada: "2026-10-07T00:00:00Z",
         },
       });
@@ -505,7 +503,7 @@ describe("Spec 018 KPI on Fastify", () => {
             employeeId: employee.id,
             employeeName: employee.name,
             date: yesterday,
-            status: "Completado",
+            phase: "Completado",
           },
         });
       await prismaDirect.timeRecord.create({
@@ -513,7 +511,6 @@ describe("Spec 018 KPI on Fastify", () => {
           employeeId: employee.id,
           employeeName: employee.name,
           date: "2026-10-07",
-          status: "Ausente",
         },
       });
       const overview = await http("GET", "/api/kpis/overview");
@@ -564,7 +561,7 @@ describe("Spec 018 KPI on Fastify", () => {
         date,
         entrada: `${date}T12:00:00.000Z`,
         salida: `${date}T16:00:00.000Z`,
-        status: "Completado",
+        phase: "Completado",
         scheduledStartTime: "09:00",
         scheduledEndTime: "13:00",
         scheduledHours: 4,

@@ -9,6 +9,7 @@ import { redactAuditFields } from "../modules/audit";
 import { TimeRecordService } from "./TimeRecordService";
 import { timeRecordIntegrityService } from "./timeRecordIntegrityService";
 import { Prisma, TimeRecord } from "../generated/prisma/client";
+import { dayFieldsForStatus, deriveAbsenceKind, derivePhase } from "../domain/dayState";
 
 export interface CorrectionListParams {
   since?: string;
@@ -468,20 +469,30 @@ export class CorrectionService {
         const nextSalida =
           recordField === "salida" ? currentRequest.requestedValue : currentTimeRecord.salida;
 
-        if (
-          (currentTimeRecord.status === "AnomaliaManual" ||
-            currentTimeRecord.status === "SinMarcajeTurnoAsignado") &&
+        // Spec 132: el heal se decide por ejes (anomalía o día sin ejes que
+        // ahora queda completo) y persiste la fase Completado.
+        const shouldHeal =
+          (derivePhase(currentTimeRecord) === "AnomaliaManual" ||
+            (derivePhase(currentTimeRecord) === null &&
+              deriveAbsenceKind(currentTimeRecord) === null)) &&
           nextEntrada &&
           nextSalida &&
           nextEntrada !== "SIN REGISTRO" &&
-          nextSalida !== "SIN REGISTRO"
-        ) {
-          patch.status = "Completado";
-        }
+          nextSalida !== "SIN REGISTRO";
 
         updatedTimeRecord = await tx.timeRecord.update({
           where: { id: currentRequest.timeRecordId },
-          data: patch,
+          data: {
+            ...patch,
+            // Solo cuando el heal completa la jornada se re-derivan los ejes;
+            // una corrección de campo común no toca fase/resolución previas.
+            ...(shouldHeal
+              ? dayFieldsForStatus("Completado", null, {
+                  resolvedBy: actorUsername || resolvedBy || null,
+                  resolvedAt: new Date(),
+                })
+              : {}),
+          },
         });
 
         await timeRecordIntegrityService.sealAfterMutation(

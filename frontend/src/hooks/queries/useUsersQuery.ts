@@ -20,8 +20,10 @@ export const useUsersQuery = (options: { readonly enabled?: boolean } = {}) => {
   const hasToken = !!authService.getToken();
   const isForcePasswordChange = useStore((state) => state.currentUser?.mustChangePassword === true);
   const currentUserRole = useStore((state) => state.currentUser?.role);
+  const currentUserArchived = useStore((state) => state.currentUser?.isArchived === true);
   const canReadUsers =
-    currentUserRole === "Super_Administrador" || currentUserRole === "Administrador";
+    !currentUserArchived &&
+    (currentUserRole === "Super_Administrador" || currentUserRole === "Administrador");
 
   return useQuery<User[]>({
     queryKey: queryKeys.users(),

@@ -4,6 +4,8 @@ export interface UserProjection {
   role: string;
   employeeId: string | null;
   isForcePasswordChange: boolean;
+  isArchived?: boolean;
+  archivedAt?: Date | null;
   mfaEnabled: boolean;
   lastLogin: Date | null;
   createdAt: Date;
@@ -15,6 +17,8 @@ export interface PublicUser {
   role: string;
   employeeId: string | null;
   mustChangePassword: boolean;
+  isArchived: boolean;
+  archivedAt: string | null;
   mfaEnabled: boolean;
   lastLogin: string | null;
   createdAt: string;
@@ -28,6 +32,8 @@ export function toPublicUser(user: UserProjection): PublicUser {
     role: user.role ? user.role.trim().replace(/\s+/g, "_") : "Usuario",
     employeeId: user.employeeId,
     mustChangePassword: user.isForcePasswordChange,
+    isArchived: user.isArchived ?? false,
+    archivedAt: user.archivedAt?.toISOString() ?? null,
     mfaEnabled: user.mfaEnabled,
     lastLogin: user.lastLogin?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),

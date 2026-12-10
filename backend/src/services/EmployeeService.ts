@@ -25,7 +25,7 @@ export function deriveInitialPinFromRut(rut: string): string {
 }
 
 /** Role fields `listEmployees` reads for row-level scoping. */
-type EmployeeListAuthUser = Partial<Pick<AuthUser, "role" | "employeeId">>;
+type EmployeeListAuthUser = Partial<Pick<AuthUser, "role" | "employeeId" | "isArchived">>;
 
 /**
  * Filter fields read by `listEmployees`. HTTP query values arrive untyped and
@@ -192,7 +192,8 @@ export class EmployeeService {
         await tx.$queryRaw`SELECT id FROM users WHERE id = ${user.id} FOR UPDATE`;
         await tx.user.update({
           where: { id: user.id },
-          data: { role: "Archivado" },
+          // Spec 131: archivar es flag de cuenta; el rol real se conserva.
+          data: { isArchived: true, archivedAt: new Date() },
         });
         await tx.activeSession.deleteMany({ where: { userId: user.id } });
         return { forceLogoutUserId: user.id, forceLogoutEmployeeId: id };
@@ -208,7 +209,9 @@ export class EmployeeService {
         await tx.user.update({
           where: { id: user.id },
           data: {
-            role: "Usuario",
+            // Spec 131: desarchivar solo limpia el flag (el rol se conservó).
+            isArchived: false,
+            archivedAt: null,
             passwordHash: defaultPassword,
             isForcePasswordChange: true,
           },
@@ -270,7 +273,7 @@ export class EmployeeService {
     authUser?: EmployeeListAuthUser,
     isPublicKiosk?: boolean,
   ) {
-    if (authUser?.role === "Archivado") {
+    if (authUser?.isArchived) {
       return { rawEmployees: [], total: 0 };
     }
     if (authUser?.role === "Usuario" && !authUser.employeeId) {
@@ -355,7 +358,7 @@ export class EmployeeService {
   }
 
   async listClockingOptions(authUser?: EmployeeListAuthUser) {
-    if (authUser?.role === "Archivado") return [];
+    if (authUser?.isArchived) return [];
     if (authUser?.role === "Usuario" && !authUser.employeeId) return [];
     if (authUser?.role === "Supervisor" && authUser.employeeId) {
       const supervisor = await prisma.employee.findUnique({

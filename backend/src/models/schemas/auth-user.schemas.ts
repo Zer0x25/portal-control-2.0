@@ -25,7 +25,8 @@ export const UpdateUserSchema = z
   .object({
     username: z.string().trim().min(3).optional(),
     password: z.string().min(6).optional(),
-    role: z.enum([...userRoleEnum.options, "Archivado"]).optional(),
+    role: userRoleEnum.optional(),
+    isArchived: z.boolean().optional(),
     employeeId: z.string().nullable().optional(),
     mustChangePassword: z.boolean().optional(),
   })
@@ -35,7 +36,9 @@ export const UserSchema = z
   .object({
     id: z.string(),
     username: z.string(),
-    role: z.enum([...userRoleEnum.options, "Archivado"]),
+    role: userRoleEnum,
+    isArchived: z.boolean().optional(),
+    archivedAt: z.string().nullable().optional(),
     employeeId: z.string().nullable().optional(),
     mustChangePassword: z.boolean().optional(),
     mfaEnabled: z.boolean().optional(),

@@ -10,6 +10,7 @@ export interface UpdateUserDto {
   username?: string;
   password?: string;
   role?: string;
+  isArchived?: boolean;
   employeeId?: string | null;
   mustChangePassword?: boolean;
   isForcePasswordChange?: boolean;
@@ -22,6 +23,7 @@ export interface UpdateUserActorContext {
 export interface UserQuery {
   since?: string | number;
   requesterRole?: string;
+  requesterArchived?: boolean;
   requesterId?: string;
   search?: string;
   role?: string;
@@ -32,6 +34,8 @@ export interface UserWrite {
   username?: string;
   passwordHash?: string;
   role?: string;
+  isArchived?: boolean;
+  archivedAt?: Date | null;
   employeeId?: string | null;
   isForcePasswordChange?: boolean;
 }
@@ -118,7 +122,15 @@ export function createUserFlows(deps: UserFlowDependencies) {
         input.isForcePasswordChange === undefined
       )
         data.isForcePasswordChange = false;
-      if (input.role) data.role = mapUserRole(input.role);
+      if (input.role) {
+        // Shim legacy (spec 131): clientes antiguos archivan vía role.
+        if (mapUserRole(input.role) === "Archivado") {
+          data.isArchived = true;
+        } else {
+          data.role = mapUserRole(input.role);
+        }
+      }
+      if (input.isArchived !== undefined) data.isArchived = input.isArchived;
       if (input.employeeId !== undefined) data.employeeId = input.employeeId;
       if (input.mustChangePassword !== undefined)
         data.isForcePasswordChange = input.mustChangePassword;

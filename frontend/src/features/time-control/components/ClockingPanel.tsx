@@ -36,7 +36,7 @@ const ClockingPanelImpl: React.FC<ClockingPanelProps> = ({
   const jornadaInicioDisabled =
     !selectedEmployeeId ||
     isStatusBlocked ||
-    !["fuera", "terminada"].includes(clockStatus) ||
+    !["sin_turno", "terminada"].includes(clockStatus) ||
     isActionDisabled;
   const colacionInicioDisabled =
     !selectedEmployeeId || isStatusBlocked || clockStatus !== "en_jornada" || isActionDisabled;
@@ -45,7 +45,7 @@ const ClockingPanelImpl: React.FC<ClockingPanelProps> = ({
   const jornadaFinDisabled =
     !selectedEmployeeId ||
     isStatusBlocked ||
-    !["en_jornada", "en_jornada_post_colacion", "en_colacion"].includes(clockStatus) ||
+    !["en_jornada", "en_colacion"].includes(clockStatus) ||
     isActionDisabled;
 
   return (

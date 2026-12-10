@@ -88,7 +88,7 @@ describe("LeaveService.materializeDays", () => {
     const dayList = businessDays(startDate, days);
     return {
       employeeId: "emp1",
-      type: "Licencia",
+      type: "Licencia Médica",
       startDate: dayList[0],
       endDate: dayList[dayList.length - 1],
       notes: "Test Leave",
@@ -118,19 +118,22 @@ describe("LeaveService.materializeDays", () => {
     await LeaveService.upsert(futureLeave(3));
 
     const data = recordCreate.mock.calls[0][0].data as {
-      status: string;
+      absenceKind: string;
+      phase: string | null;
       source: string;
       scheduledHours: number;
       justification: string;
       employeeName: string;
     };
 
-    expect(data.status).toBe("Licencia");
+    // Spec 132: sin columna status; el motivo viaja en absenceKind.
+    expect(data.absenceKind).toBe("LicenciaMedica");
+    expect(data.phase).toBeNull();
     expect(data.source).toBe("SYSTEM_LEAVE");
     expect(data.scheduledHours).toBe(0);
     expect(data.employeeName).toBe("Test");
     expect(JSON.parse(data.justification)).toMatchObject({
-      type: "Licencia",
+      type: "Licencia Médica",
       leaveId: "leave1",
       notes: "Autogenerado por Licencia",
     });

@@ -1,6 +1,7 @@
 import { toPublicEmployee } from "../../modules/employees";
 import { Employee } from "../../generated/prisma/client";
 import { KpiSummaryAccumulator, KpiSummaryDetails, PeriodStats } from "./types";
+import { isSpecialPermitStatus } from "../../domain/dayState";
 
 export class KpiAggregationService {
   createSummaryAccumulator(): KpiSummaryAccumulator {
@@ -57,7 +58,7 @@ export class KpiAggregationService {
       if (d.status === "Licencia Médica") {
         details.medicalLeaveRecords.push({ employeeName: employee.name, date: d.isoDate });
       }
-      if (d.status === "Permiso" || d.status === "Permiso Especial") {
+      if (isSpecialPermitStatus(d.status)) {
         summary.specialPermitCount += 1;
         details.specialPermitRecords.push({ employeeName: employee.name, date: d.isoDate });
       }

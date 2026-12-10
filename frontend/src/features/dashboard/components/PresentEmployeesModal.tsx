@@ -12,11 +12,7 @@ import type { ClockingStatus, EmployeeWithClockingStatus } from "../../../types"
  * Estados que cuentan como "presente" — mismo criterio que el backend usa
  * para `teamStatus.present` (KpiReportService.getOverview).
  */
-const PRESENT_STATUSES: readonly ClockingStatus[] = [
-  "en_jornada",
-  "en_colacion",
-  "en_jornada_post_colacion",
-];
+const PRESENT_STATUSES: readonly ClockingStatus[] = ["en_jornada", "en_colacion"];
 
 interface PresentEmployeesModalProps {
   isOpen: boolean;

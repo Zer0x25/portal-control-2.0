@@ -114,7 +114,7 @@ describe("Spec 014 records on Fastify", () => {
           ...row,
           employeeId: employee.id,
           employeeName: employee.name,
-          status: "Completado",
+          phase: "Completado",
         },
       });
       await timeRecordIntegrityService.sealAfterMutation(prismaDirect, employee.id, row.id, {
@@ -127,7 +127,7 @@ describe("Spec 014 records on Fastify", () => {
     expect(verified.body.summary).toMatchObject({ checkedCount: 2, brokenCount: 0 });
     await prismaDirect.timeRecord.update({
       where: { id: "chain-d" },
-      data: { status: "Alterado" },
+      data: { phase: null, absenceKind: null },
     });
     const altered = await http("GET", url);
     expect(altered.status).toBe(200);
@@ -337,6 +337,72 @@ describe("Spec 014 records on Fastify", () => {
     ).toBe(true);
     expect(events()).toEqual([["timeRecord:deleted", { id: created.body.id }]]);
     expect((await http("DELETE", "/api/records/missing")).status).toBe(404);
+  });
+  it("persists spec 130 day-state columns on create, punch and anomaly resolution", async () => {
+    const anomalyJustification = JSON.stringify({
+      type: "SYSTEM_ANOMALY",
+      reason: "AUTO_CLOSE_EXCEEDED_14H",
+    });
+    const created = await http(
+      "POST",
+      "/api/records",
+      write({ status: "AnomaliaManual", justification: anomalyJustification }),
+    );
+    expect(created.status).toBe(200);
+    const anomalyRow = await prismaDirect.timeRecord.findUniqueOrThrow({
+      where: { id: created.body.id },
+    });
+    expect(anomalyRow).toMatchObject({
+      phase: "AnomaliaManual",
+      absenceKind: null,
+      reviewReason: "EXCEEDED_14H",
+    });
+
+    const entry = await http("POST", "/api/records/punch", {
+      employeeId: employee.id,
+      forcedType: "entrada",
+    });
+    expect(entry.status).toBe(200);
+    expect(
+      await prismaDirect.timeRecord.findUniqueOrThrow({ where: { id: created.body.id } }),
+    ).toMatchObject({ phase: "Laborando", reviewReason: null });
+
+    await prismaDirect.timeRecord.update({
+      where: { id: created.body.id },
+      data: { entrada: new Date(Date.now() - 20_000).toISOString() },
+    });
+    const exit = await http("POST", "/api/records/punch", {
+      employeeId: employee.id,
+      forcedType: "salida",
+    });
+    expect(exit.status).toBe(200);
+    expect(
+      await prismaDirect.timeRecord.findUniqueOrThrow({ where: { id: created.body.id } }),
+    ).toMatchObject({ phase: "Completado", absenceKind: null });
+
+    // Misma fila del día reutilizada por upsert (employee/day), como en la suite.
+    const vacation = await http("POST", "/api/records", write({ status: "Vacaciones" }));
+    expect(vacation.status).toBe(200);
+    expect(vacation.body.id).toBe(created.body.id);
+    expect(
+      await prismaDirect.timeRecord.findUniqueOrThrow({ where: { id: created.body.id } }),
+    ).toMatchObject({ phase: null, absenceKind: "Vacaciones" });
+
+    const resolved = await http("POST", `/api/records/${created.body.id}/resolve-anomaly`, {
+      resolution: "PERMIT_MARK",
+    });
+    expect(resolved.status).toBe(200);
+    const resolvedRow = await prismaDirect.timeRecord.findUniqueOrThrow({
+      where: { id: created.body.id },
+    });
+    expect(resolvedRow).toMatchObject({
+      phase: null,
+      absenceKind: "PermisoEspecial",
+      reviewReason: null,
+      resolution: "PERMIT_MARK",
+      resolvedBy: "records-admin",
+    });
+    expect(resolvedRow.resolvedAt).toBeInstanceOf(Date);
   });
   it("preserves auto-close ignored body and accounting lock on create/delete/punch", async () => {
     const res = await http("POST", "/api/records/auto-close", { ignored: true });

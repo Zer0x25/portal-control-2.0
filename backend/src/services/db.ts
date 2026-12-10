@@ -61,6 +61,10 @@ const directPrisma = directPool
     })
   : basePrisma;
 
+// Superficie de `withDirectTransaction` y de `workCoordinator` (raw queries de
+// locks/permits): cliente directo plano, sin extensión (spec 133).
+export const prismaDirect = directPrisma;
+
 type TransactionOptions = {
   maxWait?: number;
   timeout?: number;
@@ -74,7 +78,7 @@ export async function withDirectTransaction<T>(
   const context = requestContext.getStore();
   const username = context?.username || "SYSTEM";
 
-  return directPrisma.$transaction(async (tx) => {
+  return prismaDirect.$transaction(async (tx) => {
     if (context?.skipTrigger) {
       await tx.$executeRaw`SELECT set_config('audit.skip_trigger', 'true', true)`;
     } else if (username) {
@@ -197,7 +201,6 @@ function createExtendedClient(client: PrismaClient) {
 // This ensures that mutations are wrapped in a transaction that sets the audit session variables
 // AND that application-level audit logs are recorded after success.
 export const prisma = createExtendedClient(basePrisma);
-export const prismaDirect = directPrisma;
 
 export default prisma;
 

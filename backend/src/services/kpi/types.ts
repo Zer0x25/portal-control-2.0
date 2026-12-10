@@ -24,6 +24,9 @@ export interface DailyMetric {
   justificationType?: string;
   isHoliday: boolean;
   status: string;
+  /** Spec 131: ejes persistidos del día (spec 130) congelados en el snapshot mensual. */
+  phase?: string | null;
+  absenceKind?: string | null;
 }
 
 export interface PeriodStats {
@@ -57,6 +60,8 @@ export interface KpiSummaryDetails {
 }
 
 export type EnrichedRecord = TimeRecord & {
+  /** Spec 132: status histórico computado desde los ejes (sin columna). */
+  status: string;
   entradaTimestamp: number | null;
   inicioColacionTimestamp: number | null;
   finColacionTimestamp: number | null;
@@ -73,10 +78,8 @@ export type EnrichedRecord = TimeRecord & {
  * `TimeRecordService.resolveAnomaly` parses the id back into a real employee and
  * date before writing, which is why the id carries them.
  */
-export type VirtualTimeRecord = Pick<
-  TimeRecord,
-  "id" | "employeeId" | "employeeName" | "date" | "status"
-> & {
+export type VirtualTimeRecord = Pick<TimeRecord, "id" | "employeeId" | "employeeName" | "date"> & {
+  status: string;
   justification: unknown | null;
 };
 

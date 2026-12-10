@@ -18,8 +18,10 @@ const CANONICAL_TIME_RECORD_STATUSES = [
   "Ausente",
   "Permiso Especial",
   "Vacaciones",
+  "Licencia Médica",
   "DiaLibre",
   "SinMarcajeTurnoAsignado",
+  "Feriado",
 ] as const;
 
 interface TimeRecordFiltersProps {

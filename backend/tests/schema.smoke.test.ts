@@ -53,8 +53,10 @@ describe("Schema Smoke", () => {
     }
   });
 
-  it("allows nullable employeeId, Archivado role, and rejects blank username in UpdateUserSchema", () => {
-    expect(UpdateUserSchema.safeParse({ employeeId: null, role: "Archivado" }).success).toBe(true);
+  it("allows nullable employeeId and isArchived flag, rejects Archivado role and blank username in UpdateUserSchema", () => {
+    expect(UpdateUserSchema.safeParse({ employeeId: null, isArchived: true }).success).toBe(true);
+    // Spec 131: Archivado ya no es un rol asignable; es flag de cuenta.
+    expect(UpdateUserSchema.safeParse({ role: "Archivado" }).success).toBe(false);
     expect(UpdateUserSchema.safeParse({ username: "   " }).success).toBe(false);
   });
 

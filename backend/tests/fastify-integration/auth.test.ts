@@ -124,11 +124,18 @@ describe("Fastify auth on disposable PostgreSQL with real bcrypt/JWT/MFA/session
   });
   it.each([
     ["wrong", "Supervisor", 401],
-    [password, "Archivado", 403],
+    [password, "Usuario", 403],
   ] as const)(
     "preserves rejected login %s/%s status %s with no session",
     async (supplied, role, status) => {
       await user("alice", role);
+      if (status === 403) {
+        // Spec 131: archivado es flag de cuenta, no rol.
+        await prismaDirect.user.update({
+          where: { username: "alice" },
+          data: { isArchived: true, archivedAt: new Date() },
+        });
+      }
       const migrated = await login("alice", supplied);
       expect(migrated.statusCode).toBe(status);
       expect(migrated.json()).toMatchObject({
@@ -527,7 +534,7 @@ describe("Spec 010 MFA and PIN security", () => {
       const pending = (await login(actor.username)).json().mfaToken;
       await prismaDirect.user.update({
         where: { id: actor.id },
-        data: { role: "Archivado", mfaEnabled: enabled },
+        data: { isArchived: true, archivedAt: new Date(), mfaEnabled: enabled },
       });
       const migrated = await complete(pending, validCode(actor));
       expect(migrated.statusCode).toBe(403);
@@ -784,7 +791,10 @@ describe("Spec 010 MFA and PIN security", () => {
       ).statusCode,
     ).toBe(401);
 
-    await prismaDirect.user.update({ where: { id: supElev.id }, data: { role: "Archivado" } });
+    await prismaDirect.user.update({
+      where: { id: supElev.id },
+      data: { isArchived: true, archivedAt: new Date() },
+    });
     expect(
       (await app.inject({ url: "/api/holidays", headers: headers(supToken) })).statusCode,
     ).toBe(403);

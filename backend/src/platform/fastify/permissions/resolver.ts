@@ -11,6 +11,8 @@ export interface PermissionSubject {
   id?: string;
   role: string;
   permissions?: readonly string[];
+  /** Spec 131: cuenta archivada ⇒ sin permisos efectivos, cualquiera sea el rol. */
+  isArchived?: boolean;
 }
 
 export interface PermissionResolver {
@@ -22,6 +24,7 @@ export interface PermissionResolver {
 export const codePermissionResolver: PermissionResolver = {
   source: "code",
   async resolve(subject) {
+    if (subject.isArchived) return [];
     return permissionsForRole(subject.role);
   },
 };
@@ -33,6 +36,7 @@ export const codePermissionResolver: PermissionResolver = {
  * por rol (equivalente a la matriz histórica).
  */
 export function effectivePermissions(subject: PermissionSubject): readonly string[] {
+  if (subject.isArchived) return [];
   return subject.permissions ?? permissionsForRole(subject.role);
 }
 

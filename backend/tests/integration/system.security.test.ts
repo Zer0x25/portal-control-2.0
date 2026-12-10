@@ -86,7 +86,7 @@ describe("System Security and Audit Integration", () => {
             employeeName: "Security Audit Tester",
             date: "2026-06-01",
             entrada: new Date().toISOString(),
-            status: "Laborando",
+            phase: "Laborando",
             integrityHash: null, // Explicitly no hash
           },
         });
@@ -110,7 +110,7 @@ describe("System Security and Audit Integration", () => {
           date: "2026-06-01",
           entrada: "2026-06-01T08:00:00Z",
           updatedAt: new Date("2026-06-01T10:00:00Z"),
-          status: "Laborando",
+          phase: "Laborando",
         },
       });
       await timeRecordIntegrityService.sealRecord(prisma, r1.id);
@@ -123,7 +123,7 @@ describe("System Security and Audit Integration", () => {
           date: "2026-06-02",
           entrada: "2026-06-02T08:00:00Z",
           updatedAt: new Date("2026-06-02T10:00:00Z"),
-          status: "Laborando",
+          phase: "Laborando",
         },
       });
       await timeRecordIntegrityService.sealRecord(prisma, r2.id);

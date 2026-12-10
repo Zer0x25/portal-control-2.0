@@ -8,12 +8,18 @@ import {
   getChileDateISO,
   getMonthEndBusinessDateChile,
 } from "../utils/timeUtils";
+import { deriveLegacyStatus, hasResolutionColumns } from "../domain/dayState";
 
 export interface AnomalyItem {
   id: string;
   employeeName: string;
   date: string;
   status: string;
+  phase?: string | null;
+  absenceKind?: string | null;
+  resolvedBy?: string | null;
+  resolvedAt?: Date | string | null;
+  resolution?: string | null;
   employeeId?: string;
   employeeWorkdayType?: string;
   employeeArea?: string;
@@ -110,15 +116,14 @@ export class ClosureValidationService {
   async getBlockingItems(startDate: string, endDate: string): Promise<BlockingItems> {
     // 1. Find explicit anomalies in the range
     // Note: manual anomalies are blocking items
-    const persistedAnomalies: AnomalyItem[] = await prisma.timeRecord.findMany({
+    const persistedRows = await prisma.timeRecord.findMany({
       where: {
         date: {
           gte: startDate,
           lte: endDate,
         },
-        status: {
-          in: ["AnomaliaManual", "SinMarcajeTurnoAsignado"],
-        },
+        // Spec 132: anomalía persistida = fase anómala (sin columna status).
+        phase: "AnomaliaManual",
         isDeleted: false,
       },
       select: {
@@ -129,13 +134,23 @@ export class ClosureValidationService {
         employeePosition: true,
         employeeWorkdayType: true,
         date: true,
-        status: true,
+        phase: true,
+        absenceKind: true,
+        resolvedBy: true,
+        resolvedAt: true,
+        resolution: true,
         justification: true,
       },
     });
+    const persistedAnomalies: AnomalyItem[] = persistedRows.map((row) => ({
+      ...row,
+      status: deriveLegacyStatus(row),
+    }));
 
     const filteredAnomalies = persistedAnomalies.filter((anomaly) => {
-      // If the anomaly is "acknowledged" (Reconocida), it should not block closure
+      // Spec 130: resolución persistida en columnas no bloquea el cierre.
+      if (hasResolutionColumns(anomaly)) return false;
+      // Legacy: filas previas a las columnas se reconocen vía justification.
       if (anomaly.justification) {
         try {
           const just = JSON.parse(anomaly.justification);

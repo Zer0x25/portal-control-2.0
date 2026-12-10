@@ -6,8 +6,7 @@ export type UserRole =
   | "Supervisor"
   | "Super_Administrador"
   | "Administrador"
-  | "Fiscalizador"
-  | "Archivado";
+  | "Fiscalizador";
 
 export interface User extends Syncable {
   id: string;
@@ -16,6 +15,8 @@ export interface User extends Syncable {
   role: UserRole;
   employeeId?: string;
   mustChangePassword?: boolean;
+  isArchived?: boolean;
+  archivedAt?: string | null;
   mfaEnabled?: boolean;
   /** Permisos efectivos RBAC (spec 124); ausente en sesiones legacy. */
   permissions?: string[];

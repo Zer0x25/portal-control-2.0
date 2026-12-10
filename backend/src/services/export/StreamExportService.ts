@@ -865,7 +865,13 @@ export class StreamExportService {
         tr.inicio_colacion as "inicioColacion",
         tr.fin_colacion as "finColacion",
         tr.salida,
-        tr.status,
+        CASE
+          WHEN tr.absence_kind IS NOT NULL THEN tr.absence_kind::text
+          WHEN tr.phase = 'Laborando' THEN CASE WHEN tr.inicio_colacion IS NOT NULL AND tr.fin_colacion IS NULL THEN 'Colacion' ELSE 'Laborando' END
+          WHEN tr.phase = 'Completado' THEN 'Completado'
+          WHEN tr.phase = 'AnomaliaManual' THEN 'AnomaliaManual'
+          ELSE 'Ausente'
+        END AS status,
         tr.source,
         tr.justification,
         tr.scheduled_start_time as "scheduledStartTime",

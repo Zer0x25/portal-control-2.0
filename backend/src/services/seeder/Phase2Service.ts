@@ -11,6 +11,7 @@ import {
   shiftNames,
 } from "./SeederData";
 import { timeRecordIntegrityService } from "../timeRecordIntegrityService";
+import { dayFieldsForStatus } from "../../domain/dayState";
 
 const shortId = () => ulid();
 const toLocalDateStr = (d: Date): string => {
@@ -183,7 +184,7 @@ export class Phase2Service {
           employeeArea: emp.area,
           employeeWorkdayType: emp.workdayType,
           date: dateStr,
-          status: "Feriado",
+          ...dayFieldsForStatus("Feriado"),
           source: "SYSTEM_HOLIDAY",
           justification: JSON.stringify({ type: "Feriado", name: holidayName }),
           scheduledStartTime: isWorkDay ? schedule?.startTime : null,
@@ -206,7 +207,7 @@ export class Phase2Service {
           employeeArea: emp.area,
           employeeWorkdayType: emp.workdayType,
           date: dateStr,
-          status: "Ausente",
+          ...dayFieldsForStatus("Ausente"),
           source: "SYSTEM",
           scheduledStartTime: schedule.startTime ?? null,
           scheduledEndTime: schedule.endTime ?? null,
@@ -284,7 +285,7 @@ export class Phase2Service {
         inicioColacion,
         finColacion,
         salida,
-        status: "Completado",
+        ...dayFieldsForStatus("Completado"),
         source: "SYSTEM",
         scheduledStartTime: start,
         scheduledEndTime: end,
@@ -387,7 +388,7 @@ export class Phase2Service {
 
     const candidates = await prisma.timeRecord.findMany({
       where: {
-        status: { in: ["Completado"] },
+        phase: "Completado",
         date: lockDate ? { gte: fromDate, gt: lockDate } : { gte: fromDate },
         entrada: { not: null },
       },

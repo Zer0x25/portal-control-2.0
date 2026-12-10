@@ -920,7 +920,7 @@ export const CERTIFIED_DESIGN_SYSTEM_STORIES = [
       "token-text-tertiary",
     ],
     variants: ["size:md", "size:sm", "size:xs"],
-    props: ["role", "className?", "size?"],
+    props: ["role", "isArchived?", "className?", "size?"],
   },
   {
     path: "src/components/ui/Select.tsx",

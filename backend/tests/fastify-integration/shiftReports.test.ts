@@ -113,7 +113,6 @@ describe("Spec 017 shift reports on Fastify", () => {
         employeeId: "novelty-employee",
         employeeName: "Ana",
         date: today(),
-        status: "Ausente",
       },
     });
     expect((await http("POST", "/api/shift-reports", body())).status).toBe(200);

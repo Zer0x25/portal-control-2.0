@@ -172,7 +172,7 @@ describe("Marcaje Kiosco Phase 4 Hardening", () => {
         date: "2026-11-15",
         entrada: "2026-11-15T12:00:00.000Z",
         salida: null,
-        status: "AnomaliaManual",
+        phase: "AnomaliaManual",
         source: "KIOSK",
       },
     });

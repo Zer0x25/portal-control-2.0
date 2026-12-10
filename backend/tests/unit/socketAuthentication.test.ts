@@ -62,7 +62,7 @@ it("denies expired/invalid/revoked tokens, removed users, archived, force-change
   mocks.users.mockResolvedValue([
     { id: "valid", role: "Supervisor", isForcePasswordChange: false },
     { id: "changed", role: "Usuario", isForcePasswordChange: false },
-    { id: "archived", role: "Archivado", isForcePasswordChange: false },
+    { id: "archived", role: "Supervisor", isForcePasswordChange: false, isArchived: true },
     { id: "forceChange", role: "Supervisor", isForcePasswordChange: true },
   ]);
   expect(

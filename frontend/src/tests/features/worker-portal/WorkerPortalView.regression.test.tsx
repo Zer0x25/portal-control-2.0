@@ -46,7 +46,7 @@ function makeProps(overrides: Partial<React.ComponentProps<typeof WorkerPortalVi
     isMobile: false,
     monthOptions: [{ value: "2026-03", label: "Marzo 2026" }],
     enrichedRecords: [],
-    status: "fuera",
+    status: "sin_turno",
     requestsMap: new Map(),
     handleExportPDF: vi.fn(),
     handleClockingAction: vi.fn(),
@@ -110,9 +110,9 @@ describe("WorkerPortalView antiregresión (spec 028)", () => {
     }
   });
 
-  it("deshabilita acciones según estado (fuera → solo Inicio Jornada habilitado)", () => {
+  it("deshabilita acciones según estado (sin_turno → solo Inicio Jornada habilitado)", () => {
     const handleClockingAction = vi.fn();
-    render(<WorkerPortalView {...makeProps({ status: "fuera", handleClockingAction })} />);
+    render(<WorkerPortalView {...makeProps({ status: "sin_turno", handleClockingAction })} />);
     expect(screen.getByRole("button", { name: "Inicio Jornada" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Inicio Colación" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Fin Colación" })).toBeDisabled();

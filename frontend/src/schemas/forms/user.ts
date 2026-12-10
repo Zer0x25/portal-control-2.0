@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { UserRole } from "../../types/index";
 import { USER_ROLES, optionalNullableText, optionalText, requiredTextMin } from "./common";
 
-const USER_UPDATE_ROLES = [...USER_ROLES, "Archivado"] as const;
+const USER_UPDATE_ROLES = USER_ROLES;
 
 /**
  * Spec 036 T5 (AC2): alta de usuario (`UserForm.tsx`).
@@ -27,6 +27,7 @@ export const userUpdateFormSchema = z.object({
   username: requiredTextMin("El usuario", 3).optional(),
   password: requiredTextMin("La contraseña", 6).optional(),
   role: z.enum(USER_UPDATE_ROLES).optional(),
+  isArchived: z.boolean().optional(),
   employeeId: optionalNullableText(),
 });
 
@@ -53,6 +54,8 @@ export interface UserFormValues {
   password?: string;
   /** Nivel de autorizacion. */
   role: UserRole;
+  /** Cuenta archivada (spec 131: flag de ciclo de vida, no rol). */
+  isArchived?: boolean;
   /** Empleado vinculado (opcional). */
   employeeId?: string | null;
 }

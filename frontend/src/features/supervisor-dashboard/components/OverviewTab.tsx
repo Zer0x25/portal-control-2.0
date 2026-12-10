@@ -34,26 +34,19 @@ const OverviewTab: React.FC = () => {
 
     employeesWithStatus.forEach((s) => {
       if (
-        [
-          "en_jornada",
-          "en_jornada_post_colacion",
-          "en_colacion",
-          "por_iniciar",
-          "ausente",
-          "terminada",
-          "jornada_terminada_anomalia",
-        ].includes(s.status)
+        ["en_jornada", "en_colacion", "por_iniciar", "ausente", "terminada", "anomalia"].includes(
+          s.status,
+        )
       ) {
         counts.scheduled++;
       }
 
-      if (s.status === "en_jornada" || s.status === "en_jornada_post_colacion") counts.working++;
+      if (s.status === "en_jornada") counts.working++;
       else if (s.status === "en_colacion") counts.onBreak++;
       else if (s.status === "por_iniciar") counts.pending++;
       else if (s.status === "ausente") counts.absent++;
-      else if (s.status === "terminada" || s.status === "jornada_terminada_anomalia")
-        counts.finished++;
-      else if (s.status === "no_programado") counts.dayOff++;
+      else if (s.status === "terminada" || s.status === "anomalia") counts.finished++;
+      else if (s.status === "sin_turno") counts.dayOff++;
     });
 
     return counts;
@@ -66,20 +59,19 @@ const OverviewTab: React.FC = () => {
       onClick: () =>
         setSelectedStatuses([
           "en_jornada",
-          "en_jornada_post_colacion",
           "en_colacion",
           "por_iniciar",
           "ausente",
           "terminada",
-          "jornada_terminada_anomalia",
+          "anomalia",
         ]),
       isActive: selectedStatuses.length > 5,
     },
     {
       value: stats.working,
       label: "Personal en Jornada",
-      onClick: () => setSelectedStatuses(["en_jornada", "en_jornada_post_colacion"]),
-      isActive: selectedStatuses.includes("en_jornada") && selectedStatuses.length === 2,
+      onClick: () => setSelectedStatuses(["en_jornada"]),
+      isActive: selectedStatuses.includes("en_jornada") && selectedStatuses.length === 1,
     },
     {
       value: stats.onBreak,
@@ -102,14 +94,14 @@ const OverviewTab: React.FC = () => {
     {
       value: stats.finished,
       label: "Jornadas Finalizadas",
-      onClick: () => setSelectedStatuses(["terminada", "jornada_terminada_anomalia"]),
+      onClick: () => setSelectedStatuses(["terminada", "anomalia"]),
       isActive: selectedStatuses.includes("terminada") && selectedStatuses.length === 2,
     },
     {
       value: stats.dayOff,
       label: "Día Descanso (No Prog.)",
-      onClick: () => setSelectedStatuses(["no_programado"]),
-      isActive: selectedStatuses.includes("no_programado") && selectedStatuses.length === 1,
+      onClick: () => setSelectedStatuses(["sin_turno"]),
+      isActive: selectedStatuses.includes("sin_turno") && selectedStatuses.length === 1,
     },
   ];
 

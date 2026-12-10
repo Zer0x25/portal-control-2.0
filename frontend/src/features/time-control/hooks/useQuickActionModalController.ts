@@ -84,9 +84,7 @@ export const useQuickActionModalController = ({
 
   const canStartBreak = clockStatus === "en_jornada";
   const canEndBreak = clockStatus === "en_colacion";
-  const canClockOut = ["en_jornada", "en_jornada_post_colacion", "en_colacion"].includes(
-    clockStatus,
-  );
+  const canClockOut = ["en_jornada", "en_colacion"].includes(clockStatus);
 
   return {
     activeTab,

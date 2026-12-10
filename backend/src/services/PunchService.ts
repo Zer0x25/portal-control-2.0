@@ -16,6 +16,13 @@ import {
   PunchState,
   PunchStatus,
 } from "../domain/attendanceRules";
+import {
+  dayFieldsForStatus,
+  deriveAbsenceKind,
+  deriveLegacyStatus,
+  derivePhase,
+  isLeaveMaterializedStatus,
+} from "../domain/dayState";
 import { getChileDateISO, getMinutesFromMidnightChile } from "../utils/timeUtils";
 import { TimeRecord, Prisma } from "../generated/prisma/client";
 
@@ -44,9 +51,6 @@ const parseJustification = (value: string | null | undefined): Record<string, un
 };
 
 const emailService = new EmailService();
-
-/** Estados de día no laborable materializados por licencias (LeaveService.materializeDays). */
-const LEAVE_DAY_STATUSES = ["Vacaciones", "Permiso Especial", "Licencia Médica", "DiaLibre"];
 
 const hasAnyPunch = (record: {
   entrada?: string | null;
@@ -166,22 +170,19 @@ export class PunchService {
               isDeleted: false,
               OR: [
                 {
+                  // Hoy: cualquier fila vigente salvo completada o feriado.
                   date: serverDate,
-                  status: {
-                    notIn: ["Completado", "Feriado"],
-                  },
+                  AND: [
+                    {
+                      OR: [{ phase: "Laborando" }, { phase: "AnomaliaManual" }, { phase: null }],
+                    },
+                    { OR: [{ absenceKind: { not: "Feriado" } }, { absenceKind: null }] },
+                  ],
                 },
                 {
+                  // Pasadas: solo jornadas abiertas huérfanas (auto-cierre).
                   date: { lt: serverDate },
-                  status: {
-                    notIn: [
-                      "Completado",
-                      "Ausente",
-                      "Feriado",
-                      "AnomaliaManual",
-                      "SinMarcajeTurnoAsignado",
-                    ],
-                  },
+                  phase: "Laborando",
                 },
               ],
             },
@@ -196,30 +197,34 @@ export class PunchService {
             if (record.date > serverDate) {
               record = null;
             } else if (
-              record.status === "AnomaliaManual" ||
-              record.status === "SinMarcajeTurnoAsignado" ||
-              (LEAVE_DAY_STATUSES.includes(record.status) && !hasAnyPunch(record))
+              derivePhase(record) === "AnomaliaManual" ||
+              (isLeaveMaterializedStatus(deriveAbsenceKind(record)) && !hasAnyPunch(record))
             ) {
               record = null;
             }
           }
 
           // Handle orphaned sessions
-          if (record && record.status !== "Ausente" && shouldAutoClose(record)) {
+          if (
+            record &&
+            deriveLegacyStatus(record) !== "Ausente" &&
+            shouldAutoClose({ ...record, status: deriveLegacyStatus(record) })
+          ) {
+            const autoCloseJustification = JSON.stringify({
+              type: "SYSTEM_ANOMALY",
+              reason: "AUTO_CLOSE_EXCEEDED_14H",
+              comment: "Cerrado automáticamente por exceder el límite de 14 horas de jornada.",
+              metadata: {
+                autoClosedAt: now.toISOString(),
+                threshold: 14,
+              },
+            });
             const autoClosed = await tx.timeRecord.update({
               where: { id: record.id },
               data: {
-                status: "AnomaliaManual",
                 salida: null,
-                justification: JSON.stringify({
-                  type: "SYSTEM_ANOMALY",
-                  reason: "AUTO_CLOSE_EXCEEDED_14H",
-                  comment: "Cerrado automáticamente por exceder el límite de 14 horas de jornada.",
-                  metadata: {
-                    autoClosedAt: now.toISOString(),
-                    threshold: 14,
-                  },
-                }),
+                justification: autoCloseJustification,
+                ...dayFieldsForStatus("AnomaliaManual", autoCloseJustification),
                 updatedAt: new Date(),
               },
             });
@@ -313,13 +318,11 @@ export class PunchService {
             if (updateField === "entrada") {
               const existingRecord = await tx.timeRecord.findFirst({
                 where: { employeeId, date: serverDate, entrada: { not: null }, isDeleted: false },
-                select: { id: true, status: true },
+                select: { id: true, phase: true },
               });
               if (existingRecord) {
                 throw new Error(
-                  existingRecord.status === "Completado"
-                    ? "WORKDAY_FINISHED"
-                    : "ALREADY_PUNCHED_IN",
+                  existingRecord.phase === "Completado" ? "WORKDAY_FINISHED" : "ALREADY_PUNCHED_IN",
                 );
               }
             }
@@ -350,7 +353,7 @@ export class PunchService {
                 employeeWorkdayType: employee.workdayType,
                 date: serverDate,
                 [updateField]: serverTime,
-                status: nextStatus,
+                ...dayFieldsForStatus(nextStatus),
                 source: source || "KIOSK_BACKEND",
                 entradaLatitude: latitude ?? null,
                 entradaLongitude: longitude ?? null,
@@ -369,12 +372,11 @@ export class PunchService {
 
             const dataToUpdate: Prisma.TimeRecordUncheckedUpdateInput = {
               [updateField]: serverTime,
-              status: nextStatus,
               updatedAt: new Date(),
             };
 
             // Preserve traceability when an auto-generated absence is replaced by a real punch.
-            if (record.status === "Ausente" && updateField === "entrada") {
+            if (deriveLegacyStatus(record) === "Ausente" && updateField === "entrada") {
               const currentJustification = parseJustification(record.justification);
 
               dataToUpdate.justification = JSON.stringify({
@@ -412,6 +414,16 @@ export class PunchService {
             if (updateField === "entrada" || updateField === "salida") {
               dataToUpdate[`${updateField}Latitude`] = latitude ?? null;
               dataToUpdate[`${updateField}Longitude`] = longitude ?? null;
+            }
+
+            // Spec 130: ejes separados junto al status (fase 2 dual-write).
+            const justificationForReason =
+              typeof dataToUpdate.justification === "string"
+                ? dataToUpdate.justification
+                : record.justification;
+            Object.assign(dataToUpdate, dayFieldsForStatus(nextStatus, justificationForReason));
+            if (exceptionType === "BREAK_INCOMPLETE_TIMEOUT") {
+              dataToUpdate.reviewReason = "BREAK_INCOMPLETE";
             }
 
             finalRecord = await tx.timeRecord.update({

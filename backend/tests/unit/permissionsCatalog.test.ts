@@ -38,7 +38,7 @@ describe("catálogo de permisos (spec 124 AC1/AC11)", () => {
     }
   });
 
-  it("Super_Administrador tiene todo el personal; Archivado y desconocidos, ninguno", () => {
+  it("Super_Administrador tiene todo el personal; roles desconocidos, ninguno", () => {
     const staff = PERMISSION_KEYS.filter((k) => k !== "kiosk.punch" && k !== "records.readOwn");
     expect(staff.every((k) => has("Super_Administrador", k))).toBe(true);
     expect(permissionsForRole("Archivado")).toEqual([]);

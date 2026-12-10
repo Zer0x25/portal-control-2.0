@@ -151,7 +151,7 @@ const DashboardContainer: React.FC = () => {
 
   const quickActionClockStatus = getContractClockingStatus(
     modals.quickActionRecord as AttendanceRecord,
-    () => "fuera",
+    () => "sin_turno",
   );
 
   // Typing the widget props dictionary to avoid 'any' where possible

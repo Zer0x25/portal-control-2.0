@@ -16,7 +16,6 @@ const meta = {
         "Reloj_Control",
         "Fiscalizador",
         "Usuario",
-        "Archivado",
       ],
     },
     size: { control: "inline-radio", options: ["xs", "sm", "md"] },
