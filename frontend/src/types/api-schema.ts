@@ -5455,6 +5455,13 @@ export interface components {
       syncStatus?: string;
       lastModified?: number;
       isDeleted?: boolean;
+      createdAt?: string;
+      updatedAt?: string;
+      deletedAt?: string | null;
+      entradaLatitude?: number | null;
+      entradaLongitude?: number | null;
+      salidaLatitude?: number | null;
+      salidaLongitude?: number | null;
     };
     /** @enum {string} */
     TimeRecordStatus:

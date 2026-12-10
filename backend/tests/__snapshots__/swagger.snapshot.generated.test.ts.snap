@@ -81,8 +81,15 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
           "clockingStatus": {
             "$ref": "#/components/schemas/ClockingStatus",
           },
+          "createdAt": {
+            "type": "string",
+          },
           "date": {
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string",
+          },
+          "deletedAt": {
+            "nullable": true,
             "type": "string",
           },
           "employeeArea": {
@@ -104,6 +111,14 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
           "entrada": {
             "nullable": true,
             "type": "string",
+          },
+          "entradaLatitude": {
+            "nullable": true,
+            "type": "number",
+          },
+          "entradaLongitude": {
+            "nullable": true,
+            "type": "number",
           },
           "entradaTimestamp": {
             "nullable": true,
@@ -171,6 +186,14 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
             "nullable": true,
             "type": "string",
           },
+          "salidaLatitude": {
+            "nullable": true,
+            "type": "number",
+          },
+          "salidaLongitude": {
+            "nullable": true,
+            "type": "number",
+          },
           "salidaTimestamp": {
             "nullable": true,
             "type": "number",
@@ -206,6 +229,9 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
             "$ref": "#/components/schemas/TimeRecordStatus",
           },
           "syncStatus": {
+            "type": "string",
+          },
+          "updatedAt": {
             "type": "string",
           },
           "workedHours": {

@@ -305,7 +305,14 @@
           "lateMinutes": { "type": "number" },
           "syncStatus": { "type": "string" },
           "lastModified": { "type": "number" },
-          "isDeleted": { "type": "boolean" }
+          "isDeleted": { "type": "boolean" },
+          "createdAt": { "type": "string" },
+          "updatedAt": { "type": "string" },
+          "deletedAt": { "type": "string", "nullable": true },
+          "entradaLatitude": { "type": "number", "nullable": true },
+          "entradaLongitude": { "type": "number", "nullable": true },
+          "salidaLatitude": { "type": "number", "nullable": true },
+          "salidaLongitude": { "type": "number", "nullable": true }
         },
         "required": ["employeeId", "date"]
       },
