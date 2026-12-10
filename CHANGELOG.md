@@ -1,5 +1,13 @@
 # Changelog
 
+## [8.49.1](https://github.com/Zer0x25/portal-control-2.0/compare/v8.49.0...v8.49.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **frontend:** corregir regresiones del gate de staging del CD (spec 140) ([9f23a28](https://github.com/Zer0x25/portal-control-2.0/commit/9f23a286aa59a84bcfc7553b59d9424b51b441d2))
+* **frontend:** corregir regresiones del gate de staging del CD (spec 140) ([4ba0e3f](https://github.com/Zer0x25/portal-control-2.0/commit/4ba0e3f691dbb63c5a047a15b242ce39001543a3))
+
 ## [8.49.0](https://github.com/Zer0x25/portal-control-2.0/compare/v8.48.0...v8.49.0) (2026-12-10)
 
 
