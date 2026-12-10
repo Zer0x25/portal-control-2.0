@@ -75,6 +75,20 @@ describe("Attendance Integration Flow", () => {
       user: { id: testUserId, username: "test_tester", role: "Super_Administrador" },
     } as any;
 
+    // Spec 135: el cooldown anti-doble-marcaje (15 s, PunchService) exige
+    // separar entrada de salida; se retrocede la entrada del punch-in previo
+    // (mismo precedente que kioskHardening).
+    const latest = await prisma.timeRecord.findFirst({
+      where: { employeeId: testEmployeeId },
+      orderBy: { createdAt: "desc" },
+    });
+    if (latest) {
+      await prisma.timeRecord.update({
+        where: { id: latest.id },
+        data: { entrada: new Date(Date.now() - 20_000).toISOString() },
+      });
+    }
+
     const result = await PunchService.handlePunch(mockReq, testEmployeeId, "TEST_SUITE", "salida");
 
     expect(result.action).toBe("SALIDA");
