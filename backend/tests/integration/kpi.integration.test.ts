@@ -240,7 +240,7 @@ describe("KPI Integration and Metrics Layer", () => {
     });
   });
 
-  it("should use monthly cache when a month is locked", async () => {
+  it("should use monthly cache when a month is locked and invalidate it on source change", async () => {
     const today = new Date();
     const nextMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1);
     const nextMonthIso = nextMonth.toISOString().split("T")[0];
@@ -296,13 +296,24 @@ describe("KPI Integration and Metrics Layer", () => {
       employeeIds: [testEmployeeId],
     });
 
-    // 3. Alter a record (Live data change)
+    // 2b. Spec 135: locked month without source changes serves the snapshot (9.0).
+    const cachedReport = await kpiService.getDetailedReport({
+      startDate: currentMonthStartIso,
+      endDate: currentMonthEndIso,
+      employeeIds: [testEmployeeId],
+    });
+    const cachedStat = cachedReport.details[testEmployeeId]?.find((d) => d.isoDate === testDateIso);
+    expect(cachedStat?.workedHours).toBe(9.0);
+
+    // 3. Alter a record (live data change bumps the KPI source revision via
+    // the kpi_source_changed trigger, e204846).
     await prisma.timeRecord.updateMany({
       where: { employeeId: testEmployeeId, date: testDateIso },
       data: { entrada: `${testDateIso}T16:00:00Z` },
     });
 
-    // 4. Request again - should return the cached 9.0 hours
+    // 4. The revision mismatch invalidates the snapshot and the detail
+    // regenerates from live data: 18:00 − 16:00 − 1h colación = 1.0.
     const report = await kpiService.getDetailedReport({
       startDate: currentMonthStartIso,
       endDate: currentMonthEndIso,
@@ -311,7 +322,7 @@ describe("KPI Integration and Metrics Layer", () => {
 
     const targetStat = report.details[testEmployeeId].find((d) => d.isoDate === testDateIso);
     expect(targetStat).toBeDefined();
-    expect(targetStat?.workedHours).toBe(9.0);
+    expect(targetStat?.workedHours).toBe(1.0);
 
     // 5. Cleanup lock date specifically for this test case
     await prisma.systemConfig.deleteMany({ where: { key: "accounting_lock_date" } });
