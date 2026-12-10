@@ -204,4 +204,48 @@ describe("getEmployeeClockingStatus", () => {
       }),
     ).toBe("en_jornada");
   });
+  // Spec 137: los ejes persistidos ganan sobre el status computado.
+  it("should prefer the persisted phase over the legacy status", () => {
+    expect(
+      getEmployeeClockingStatus({
+        ...mockRecordBase,
+        status: "Laborando",
+        phase: "Completado",
+        entradaTimestamp: Date.now(),
+      }),
+    ).toBe("terminada");
+    expect(
+      getEmployeeClockingStatus({
+        ...mockRecordBase,
+        status: "Completado",
+        phase: "AnomaliaManual",
+      }),
+    ).toBe("anomalia");
+  });
+  it("should derive from axes alone when the record carries no status", () => {
+    const axesOnly = {
+      ...mockRecordBase,
+      phase: "Laborando" as const,
+      entradaTimestamp: Date.now(),
+    };
+    delete (axesOnly as Partial<DailyTimeRecord>).status;
+    expect(getEmployeeClockingStatus(axesOnly as DailyTimeRecord)).toBe("en_jornada");
+  });
+  it("should apply the anomaly special case from the persisted phase in calculateDailyHours", () => {
+    const result = calculateDailyHours(
+      {
+        ...mockRecordBase,
+        status: "Ausente",
+        phase: "AnomaliaManual",
+        scheduledHours: 8,
+        entradaTimestamp: Date.now() - 5 * 60 * 1000,
+        salida: undefined,
+        salidaTimestamp: undefined,
+      },
+      mockScheduleInfo,
+      mockEmployee,
+    );
+    expect(result.justificationType).toBe("Sin Marcación de Salida");
+    expect(result.workedHours).toBe(8);
+  });
 });

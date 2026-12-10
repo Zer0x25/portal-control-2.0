@@ -1,21 +1,11 @@
 import { Syncable } from "./common";
 import { Justification } from "./scheduling";
 import { ClockingStatus } from "./ui";
+import type { components } from "./api-schema";
 
 export type TimeRecordField = "entrada" | "inicioColacion" | "finColacion" | "salida";
-export type TimeRecordStatus =
-  // Canonical statuses
-  | "Laborando"
-  | "Colacion"
-  | "Completado"
-  | "AnomaliaManual"
-  | "Ausente"
-  | "Permiso Especial"
-  | "Vacaciones"
-  | "Licencia Médica"
-  | "DiaLibre"
-  | "SinMarcajeTurnoAsignado"
-  | "Feriado";
+// Spec 137: unica fuente = SDK generado (backend), sin uniones literales duplicadas.
+export type TimeRecordStatus = components["schemas"]["TimeRecordStatus"];
 
 export interface DailyTimeRecord extends Syncable {
   id: string;
@@ -50,28 +40,18 @@ export interface DailyTimeRecord extends Syncable {
   source?: "SELF_SERVICE" | "OPERATOR" | "KIOSK" | "KIOSK_BACKEND" | "WEB";
 }
 
-export type AttendanceStatus =
-  | "Normal"
-  | "Atraso"
-  | "Ausente"
-  | "Vacaciones"
-  | "Licencia Médica"
-  | "Permiso Especial"
-  | "Feriado"
-  | "DiaLibre";
+export type AttendanceStatus = components["schemas"]["AttendanceStatus"];
 
 /**
  * Ejes persistidos del estado del día (spec 134): declarados en
  * `AttendanceRecordResponse` del SDK. `absenceKind` viaja en DbValue
  * (sin espacios), tal como persiste en BD.
  */
-export type DayPhase = "Laborando" | "Completado" | "AnomaliaManual";
+export type DayPhase = components["schemas"]["DayPhase"];
 
-export type AbsenceKind =
-  "Vacaciones" | "LicenciaMedica" | "PermisoEspecial" | "Feriado" | "DiaLibre";
+export type AbsenceKind = components["schemas"]["AbsenceKind"];
 
-export type ReviewReason =
-  "EXCEEDED_14H" | "EXCEEDED_12H" | "BREAK_INCOMPLETE" | "MISSING_EXIT" | "MISSING_ENTRY";
+export type ReviewReason = components["schemas"]["ReviewReason"];
 
 export interface AttendanceRecord extends DailyTimeRecord {
   workedHours?: number;

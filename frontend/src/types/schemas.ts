@@ -85,6 +85,19 @@ export const DailyTimeRecordSchema = SyncableSchema.extend({
     "Feriado",
     "SinMarcajeTurnoAsignado",
   ]),
+  // Spec 137: ejes persistidos (opcionales; el parseo no debe descartarlos).
+  phase: z.enum(["Laborando", "Completado", "AnomaliaManual"]).nullable().optional(),
+  absenceKind: z
+    .enum(["Vacaciones", "LicenciaMedica", "PermisoEspecial", "Feriado", "DiaLibre"])
+    .nullable()
+    .optional(),
+  reviewReason: z
+    .enum(["EXCEEDED_14H", "EXCEEDED_12H", "BREAK_INCOMPLETE", "MISSING_EXIT", "MISSING_ENTRY"])
+    .nullable()
+    .optional(),
+  resolvedBy: z.string().nullable().optional(),
+  resolvedAt: z.string().nullable().optional(),
+  resolution: z.string().nullable().optional(),
   entrada: z.string().nullable().optional(),
   inicioColacion: z.string().nullable().optional(),
   finColacion: z.string().nullable().optional(),

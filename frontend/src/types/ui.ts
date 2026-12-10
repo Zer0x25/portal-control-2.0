@@ -1,7 +1,9 @@
+import type { components } from "./api-schema";
+
 export type SyncState = "idle" | "syncing" | "success" | "error" | "no-network";
 
-export type ClockingStatus =
-  "sin_turno" | "por_iniciar" | "en_jornada" | "en_colacion" | "terminada" | "anomalia" | "ausente";
+// Spec 137: unica fuente = SDK generado (backend).
+export type ClockingStatus = components["schemas"]["ClockingStatus"];
 
 export interface ModalState {
   type:
