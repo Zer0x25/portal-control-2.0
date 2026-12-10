@@ -9,11 +9,11 @@ description: >
 
 Ejecuta los comandos desde la raíz del repositorio.
 
-| Comando                       | Validación                                                               |
-| ----------------------------- | ------------------------------------------------------------------------ |
-| `npm run preflight`           | Gobernanza, formato Markdown, lint y tipos en los dos paquetes.          |
-| `npm run preflight -- --pr`   | Gobernanza, formato Markdown y suites locales de los paquetes afectados. |
-| `npm run preflight -- --full` | Pasada completa de backend, frontend y Storybook.                        |
+| Comando                       | Validación                                                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `npm run preflight`           | Gobernanza, formato Markdown, lint, tipos, formatos y deterministas (manifiesto del catálogo y tokens en frontend). |
+| `npm run preflight -- --pr`   | Gobernanza, formato Markdown y suites locales de los paquetes afectados.                                            |
+| `npm run preflight -- --full` | Pasada completa de backend, frontend y Storybook.                                                                   |
 
 Ejecuta el modo `--pr` antes de abrir un PR, subir cambios a su rama o solicitar su fusión a `main`. El script combina el diff de la rama desde su ancestro común con `origin/main` y los cambios locales, incluidos archivos nuevos. La salida indica los paquetes seleccionados. Un cambio compartido selecciona ambos paquetes. Un cambio en `backend/docs/swagger.json` activa los checks de frontend y backend. Si Git no puede calcular el diff, el script ejecuta la pasada completa.
 

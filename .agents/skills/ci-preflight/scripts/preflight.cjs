@@ -114,15 +114,19 @@ async function checkPackage(workspace, scope) {
   const cwd = path.join(rootDir, workspace);
   await run("npm", ["run", "lint:budget", "--", "--only", workspace], `${workspace} · lint:budget`);
   await npm("check", cwd);
+  // Chequeos deterministas baratos también en el modo default (spec 136):
+  // formato en ambos paquetes; manifiesto y tokens en frontend.
+  await npm("format:check", cwd);
+  if (workspace === "frontend") {
+    await npm("catalog:manifest:check", cwd);
+    await npm("tokens:check", cwd);
+  }
   if (!pr && !full) return;
 
-  await npm("format:check", cwd);
   if (workspace === "backend") {
     await npm("test:unit:ci", cwd);
     await npm("test:schemas-refactor", cwd);
   } else {
-    await npm("catalog:manifest:check", cwd);
-    await npm("tokens:check", cwd);
     await npm("audit:design-system", cwd);
     await npm("test:run:ci", cwd);
     if (scope.stories) await npm("test:storybook", cwd);

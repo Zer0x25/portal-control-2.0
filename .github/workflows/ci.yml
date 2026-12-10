@@ -254,13 +254,30 @@ jobs:
         id: fastify_integration
         run: npm run test:api:integration
 
+      # Spec 136: suite tests/integration (DB real) como gate; antes solo
+      # corría en local y acumuló fallas silenciosas (spec 135). El runner
+      # crea la DB pweb3_test y aplica migraciones sobre este PostgreSQL.
+      - name: Backend DB integration suite on disposable PostgreSQL
+        id: backend_integration
+        env:
+          JWT_SECRET: test-secret
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/pweb3_test
+          TEST_DIRECT_URL: postgresql://postgres:postgres@localhost:5433/pweb3_test
+        run: |
+          docker run -d --name pg-integration -e POSTGRES_PASSWORD=postgres -p 5433:5432 postgres:18.4-alpine
+          for i in $(seq 1 30); do
+            if docker exec pg-integration pg_isready -U postgres >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          npm run test:integration:ci
+
       - name: Generate Backend Summary
         if: always()
         run: |
           echo "### ⚙️ Backend CI Validation" >> $GITHUB_STEP_SUMMARY
-          if [ "${{ steps.validate.outcome }}" = "success" ] && [ "${{ steps.fastify_integration.outcome }}" = "success" ]; then
+          if [ "${{ steps.validate.outcome }}" = "success" ] && [ "${{ steps.fastify_integration.outcome }}" = "success" ] && [ "${{ steps.backend_integration.outcome }}" = "success" ]; then
             echo "- **Estado:** ✅ APROBADO" >> $GITHUB_STEP_SUMMARY
-            echo "- **Validaciones:** Formato Prettier, ESLint, TypeScript Check, SDK Sync, Snapshot Schemas, cobertura, Build e integración Fastify/PostgreSQL pasaron exitosamente." >> $GITHUB_STEP_SUMMARY
+            echo "- **Validaciones:** Formato Prettier, ESLint, TypeScript Check, SDK Sync, Snapshot Schemas, cobertura, Build e integraciones Fastify y DB/PostgreSQL pasaron exitosamente." >> $GITHUB_STEP_SUMMARY
           else
             echo "- **Estado:** ❌ FALLIDO" >> $GITHUB_STEP_SUMMARY
             echo "- **Diagnóstico:** Revisa el paso 'Run backend CI validation'. Si eres un agente AI, consulta \`AGENTS.md\` para ejecutar \`npm run check\` y \`npm run lint\` localmente." >> $GITHUB_STEP_SUMMARY
