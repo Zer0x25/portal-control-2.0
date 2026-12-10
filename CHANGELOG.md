@@ -1,5 +1,35 @@
 # Changelog
 
+## [8.48.0](https://github.com/Zer0x25/portal-control-2.0/compare/v8.47.0...v8.48.0) (2026-12-09)
+
+
+### Features
+
+* **permisos:** analítica de uso de permisos para revisiones periódicas (spec 128) ([226c6f7](https://github.com/Zer0x25/portal-control-2.0/commit/226c6f7235a26e819b46127fa8c4637f7f71de30))
+* **permisos:** badge de sin uso, filtro y CSV con uso (spec 128) ([5d0f324](https://github.com/Zer0x25/portal-control-2.0/commit/5d0f324559a5771bd057a9447df461254ed1100f))
+* **permisos:** cierre spec 128 analítica de uso ([d6d0f02](https://github.com/Zer0x25/portal-control-2.0/commit/d6d0f027de325436edff05907d50f024788a44b0))
+* **permisos:** contratos sincronizados, docs y cierre spec 125 ([2e17dfa](https://github.com/Zer0x25/portal-control-2.0/commit/2e17dfa59229e8474d8b3c34b2dc417d32181ef0))
+* **permisos:** docs y manifiesto spec 128 ([4e8ec6b](https://github.com/Zer0x25/portal-control-2.0/commit/4e8ec6b914b917fdec94ff6fde3c671306b9d049))
+* **permisos:** docs, manifiesto y cierre spec 126 ([2a84417](https://github.com/Zer0x25/portal-control-2.0/commit/2a844172c076920837ff43f031f938556cf8db6c))
+* **permisos:** docs, manifiesto y cierre spec 127 ([c35058a](https://github.com/Zer0x25/portal-control-2.0/commit/c35058ad7178d4d10f6e0a9ea26ff2941d257f7a))
+* **permisos:** editor intuitivo y vista de rutas en la matriz (spec 125) ([aeec9dd](https://github.com/Zer0x25/portal-control-2.0/commit/aeec9dd7424edcd66af5b6083adc2d994b3d8987))
+* **permisos:** índice de rutas por permiso derivado de los guards (spec 125) ([dacdc6e](https://github.com/Zer0x25/portal-control-2.0/commit/dacdc6e7230183b62d800f7e1db5c8470141428d))
+* **permisos:** matriz RBAC v2 con rutas por permiso y editor intuitivo (spec 125) ([8be7ba2](https://github.com/Zer0x25/portal-control-2.0/commit/8be7ba20777fca28d63c8298b6f54813a9588fb0))
+* **permisos:** páginas gobernadas por la matriz y reglas contextuales visibles (spec 126) ([e05f8bc](https://github.com/Zer0x25/portal-control-2.0/commit/e05f8bcf67d9d280776b1bf46aec7f63ad4c08a5))
+* **permisos:** páginas gobernadas por pages.* en guards, menú y aterrizaje (spec 126) ([7efc1f2](https://github.com/Zer0x25/portal-control-2.0/commit/7efc1f2141d5c8165b244e9bd198161ccdad08aa))
+* **permisos:** permisos de página, PUTs condicionales y records.export (spec 126) ([8cee374](https://github.com/Zer0x25/portal-control-2.0/commit/8cee37498b0b716aad1c512974af3ca63a1586de))
+* **permisos:** simulador de acceso efectivo, alertas SoD y export CSV (spec 127) ([485e218](https://github.com/Zer0x25/portal-control-2.0/commit/485e218dd06869ac6e6a6246a77f55dc678ef277))
+* **permisos:** simulador de acceso efectivo, alertas SoD y export CSV (spec 127) ([26ae173](https://github.com/Zer0x25/portal-control-2.0/commit/26ae17340b03394f698f80e66079751c58c5ddb6))
+* **permisos:** tabla permission_usage y migración aditiva (spec 128) ([6011c3b](https://github.com/Zer0x25/portal-control-2.0/commit/6011c3b0a8df6e6ca3e2b384c16ef06419fe7deb))
+* **permisos:** tracker de uso amortiguado y registro en guards (spec 128) ([7f50e51](https://github.com/Zer0x25/portal-control-2.0/commit/7f50e51e95a691d1d0c2e8032c76d5a350b22908))
+* **permisos:** usage por permiso en el payload de la matriz (spec 128) ([0c1a41d](https://github.com/Zer0x25/portal-control-2.0/commit/0c1a41de94d7bb9e606b715a9d19d25e99f6848a))
+
+
+### Bug Fixes
+
+* **db:** tipar la invocación de query en $allOperations con el cliente Prisma 7.10 ([b58593e](https://github.com/Zer0x25/portal-control-2.0/commit/b58593e29b321b84b105b51744491a42706b42a4))
+* **permisos:** tolerar ausencia de usage en respuestas anteriores a spec 128 ([a459244](https://github.com/Zer0x25/portal-control-2.0/commit/a459244a1b2b5f227d7fd91efd7465fbf263d3b2))
+
 ## [8.47.0](https://github.com/Zer0x25/portal-control-2.0/compare/v8.46.1...v8.47.0) (2026-12-09)
 
 
