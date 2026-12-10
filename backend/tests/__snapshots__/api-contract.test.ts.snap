@@ -5,6 +5,16 @@ exports[`API Contract > Swagger specification should match the saved snapshot 1`
   "components": {
     "parameters": {},
     "schemas": {
+      "AbsenceKind": {
+        "enum": [
+          "Vacaciones",
+          "LicenciaMedica",
+          "PermisoEspecial",
+          "Feriado",
+          "DiaLibre",
+        ],
+        "type": "string",
+      },
       "ApiResponse": {
         "properties": {
           "message": {
@@ -55,6 +65,16 @@ exports[`API Contract > Swagger specification should match the saved snapshot 1`
       },
       "AttendanceRecordResponse": {
         "properties": {
+          "absenceKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AbsenceKind",
+              },
+              {
+                "nullable": true,
+              },
+            ],
+          },
           "attendanceStatus": {
             "$ref": "#/components/schemas/AttendanceStatus",
           },
@@ -128,6 +148,38 @@ exports[`API Contract > Swagger specification should match the saved snapshot 1`
           },
           "overtimeHours": {
             "type": "number",
+          },
+          "phase": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DayPhase",
+              },
+              {
+                "nullable": true,
+              },
+            ],
+          },
+          "resolution": {
+            "nullable": true,
+            "type": "string",
+          },
+          "resolvedAt": {
+            "nullable": true,
+            "type": "string",
+          },
+          "resolvedBy": {
+            "nullable": true,
+            "type": "string",
+          },
+          "reviewReason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReviewReason",
+              },
+              {
+                "nullable": true,
+              },
+            ],
           },
           "salida": {
             "nullable": true,
@@ -782,6 +834,14 @@ exports[`API Contract > Swagger specification should match the saved snapshot 1`
           "alerts",
         ],
         "type": "object",
+      },
+      "DayPhase": {
+        "enum": [
+          "Laborando",
+          "Completado",
+          "AnomaliaManual",
+        ],
+        "type": "string",
       },
       "Department": {
         "properties": {
@@ -2383,6 +2443,16 @@ exports[`API Contract > Swagger specification should match the saved snapshot 1`
           "filename",
         ],
         "type": "object",
+      },
+      "ReviewReason": {
+        "enum": [
+          "EXCEEDED_14H",
+          "EXCEEDED_12H",
+          "BREAK_INCOMPLETE",
+          "MISSING_EXIT",
+          "MISSING_ENTRY",
+        ],
+        "type": "string",
       },
       "ScheduleInfo": {
         "properties": {

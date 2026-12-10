@@ -62,6 +62,22 @@ export const AttendanceStatusSchema = z
   ])
   .openapi("AttendanceStatus");
 
+/**
+ * Ejes persistidos del estado del día (specs 130/134, ADR-0038): valores
+ * tal como persisten en BD (`absenceKind` usa el DbValue sin espacios).
+ */
+export const DayPhaseSchema = z
+  .enum(["Laborando", "Completado", "AnomaliaManual"])
+  .openapi("DayPhase");
+
+export const AbsenceKindSchema = z
+  .enum(["Vacaciones", "LicenciaMedica", "PermisoEspecial", "Feriado", "DiaLibre"])
+  .openapi("AbsenceKind");
+
+export const ReviewReasonSchema = z
+  .enum(["EXCEEDED_14H", "EXCEEDED_12H", "BREAK_INCOMPLETE", "MISSING_EXIT", "MISSING_ENTRY"])
+  .openapi("ReviewReason");
+
 export const AttendanceRecordResponseSchema = z
   .object({
     id: z.string().optional(),
@@ -72,6 +88,12 @@ export const AttendanceRecordResponseSchema = z
     employeeWorkdayType: z.string().optional(),
     date: isoDateSchema(),
     status: TimeRecordStatusSchema.optional(),
+    phase: DayPhaseSchema.nullable().optional(),
+    absenceKind: AbsenceKindSchema.nullable().optional(),
+    reviewReason: ReviewReasonSchema.nullable().optional(),
+    resolvedBy: z.string().nullable().optional(),
+    resolvedAt: z.string().nullable().optional(),
+    resolution: z.string().nullable().optional(),
     entrada: z.string().optional().nullable(),
     inicioColacion: z.string().optional().nullable(),
     finColacion: z.string().optional().nullable(),

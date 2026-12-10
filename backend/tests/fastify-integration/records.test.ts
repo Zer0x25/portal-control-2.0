@@ -82,6 +82,8 @@ describe("Spec 014 records on Fastify", () => {
     const created = await http("POST", "/api/records", write());
     expect(created.status).toBe(200);
     expect(typeof created.body.id).toBe("string");
+    // Spec 134: el save retorna la fila cruda con ejes declarados (Ausente = sin ejes).
+    expect(created.body).toMatchObject({ phase: null, absenceKind: null, reviewReason: null });
     const reused = await http("POST", "/api/records", write({ status: "Vacaciones" }));
     expect(reused.status).toBe(200);
     expect(reused.body.id).toBe(created.body.id);
@@ -89,7 +91,14 @@ describe("Spec 014 records on Fastify", () => {
     const list = await http("GET", `/api/records?employeeId=${employee.id}&page=1&pageSize=10`);
     expect(list.status).toBe(200);
     expect(list.body.total).toBe(1);
-    expect(list.body.data[0]).toMatchObject({ employeeId: employee.id, syncStatus: "synced" });
+    expect(list.body.data[0]).toMatchObject({
+      employeeId: employee.id,
+      syncStatus: "synced",
+      // Spec 134: la lista enriquecida expone los ejes persistidos (reuso Vacaciones).
+      phase: null,
+      absenceKind: "Vacaciones",
+      reviewReason: null,
+    });
     const verified = await http(
       "GET",
       `/api/records/integrity/verify?employeeId=${employee.id}&from=${today()}&to=${today()}`,
@@ -376,6 +385,12 @@ describe("Spec 014 records on Fastify", () => {
       forcedType: "salida",
     });
     expect(exit.status).toBe(200);
+    // Spec 134: el punch retorna registro enriquecido con ejes + status computado.
+    expect(exit.body.record).toMatchObject({
+      phase: "Completado",
+      absenceKind: null,
+      status: "Completado",
+    });
     expect(
       await prismaDirect.timeRecord.findUniqueOrThrow({ where: { id: created.body.id } }),
     ).toMatchObject({ phase: "Completado", absenceKind: null });
@@ -384,6 +399,7 @@ describe("Spec 014 records on Fastify", () => {
     const vacation = await http("POST", "/api/records", write({ status: "Vacaciones" }));
     expect(vacation.status).toBe(200);
     expect(vacation.body.id).toBe(created.body.id);
+    expect(vacation.body).toMatchObject({ phase: null, absenceKind: "Vacaciones" });
     expect(
       await prismaDirect.timeRecord.findUniqueOrThrow({ where: { id: created.body.id } }),
     ).toMatchObject({ phase: null, absenceKind: "Vacaciones" });
@@ -392,6 +408,14 @@ describe("Spec 014 records on Fastify", () => {
       resolution: "PERMIT_MARK",
     });
     expect(resolved.status).toBe(200);
+    // Spec 134: resolve-anomaly retorna la fila con resolución por ejes (resolvedAt ISO).
+    expect(resolved.body).toMatchObject({
+      phase: null,
+      absenceKind: "PermisoEspecial",
+      resolution: "PERMIT_MARK",
+      resolvedBy: "records-admin",
+    });
+    expect(typeof resolved.body.resolvedAt).toBe("string");
     const resolvedRow = await prismaDirect.timeRecord.findUniqueOrThrow({
       where: { id: created.body.id },
     });
