@@ -83,7 +83,7 @@ export class AuthService {
       return { success: false, reason: "INVALID_CREDENTIALS" };
     }
 
-    if (user.role === "Archivado") {
+    if (user.isArchived) {
       return { success: false, reason: "USER_ARCHIVED" };
     }
 
@@ -432,7 +432,7 @@ export class AuthService {
       await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
       const user = await tx.user.findUnique({ where: { id: userId } });
       if (!user) throw new AuthError("MFA no disponible para esta cuenta");
-      if (user.role === "Archivado")
+      if (user.isArchived)
         throw new ForbiddenError("Acceso denegado: Su cuenta de usuario está archivada");
       if (this.credentialStamp(user) !== expectedStamp)
         throw new AuthError("Credenciales cambiaron; reinicia el inicio de sesión");

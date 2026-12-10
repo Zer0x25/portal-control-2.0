@@ -23,6 +23,16 @@ import { logger } from "../utils/logger";
 import type { TimeRecord } from "../generated/prisma/client";
 import type { SchedulingContext } from "./schedulingService";
 import type { VerifyFilters } from "./timeRecordIntegrityService";
+import {
+  ABSENCE_KIND_TO_DB,
+  dayFieldsForStatus,
+  deriveAbsenceKind,
+  deriveAttendanceStatus as deriveDayAttendanceStatus,
+  deriveLegacyStatus,
+  isAbsentLikeRecord,
+  isAnomalyStatus,
+  normalizeTimeRecordStatus,
+} from "../domain/dayState";
 import type { ExportFilters as ViewExportFilters } from "../modules/records";
 
 /**
@@ -80,7 +90,7 @@ type RecordAuthUser = {
  * Real rows come from Prisma (a superset); virtual rows are synthesized from the
  * employee alone, so only these columns are guaranteed to be present. Everything
  * outside the employee-identity block is optional because virtual rows omit it —
- * resolution supplies its own status and the `salida` fallback tolerates absence.
+ * resolution supplies its own axes and the `salida` fallback tolerates absence.
  */
 type AnomalyRecord = Pick<
   TimeRecord,
@@ -91,27 +101,29 @@ type AnomalyRecord = Pick<
   | "employeeArea"
   | "employeeWorkdayType"
 > &
-  Partial<Pick<TimeRecord, "status" | "salida" | "scheduledEndTime">>;
+  Partial<Pick<TimeRecord, "salida" | "scheduledEndTime">>;
+
+/** Traduce el filtro API `?status=` (vocabulario histórico) a predicados por ejes (spec 132). */
+function whereForLegacyStatus(status: string): Prisma.TimeRecordWhereInput {
+  const kind = deriveAbsenceKind(status);
+  if (kind) return { absenceKind: ABSENCE_KIND_TO_DB[kind] };
+  switch (normalizeTimeRecordStatus(status)) {
+    case "Laborando":
+      return { phase: "Laborando", NOT: { inicioColacion: { not: null }, finColacion: null } };
+    case "Colacion":
+      return { phase: "Laborando", inicioColacion: { not: null }, finColacion: null };
+    case "Completado":
+      return { phase: "Completado" };
+    case "AnomaliaManual":
+      return { phase: "AnomaliaManual" };
+    default:
+      // Ausente/SinMarcajeTurnoAsignado fusionados: sin fase ni motivo (spec 130).
+      return { phase: null, absenceKind: null };
+  }
+}
 
 export class TimeRecordService {
   private static readonly kpiFormattingService = new KpiFormattingService();
-
-  private static readonly ATTENDANCE_STATUS_BY_RECORD = new Map<string, string>([
-    ["Ausente", "Ausente"],
-    ["Vacaciones", "Vacaciones"],
-    ["Licencia Médica", "Licencia Médica"],
-    ["Permiso Especial", "Permiso Especial"],
-    ["Feriado", "Feriado"],
-    ["DiaLibre", "DiaLibre"],
-  ]);
-
-  private static readonly ATTENDANCE_STATUS_BY_PLANNING = new Map<string, string>([
-    ["Vacaciones", "Vacaciones"],
-    ["LicenciaMedica", "Licencia Médica"],
-    ["PermisoEspecial", "Permiso Especial"],
-    ["Feriado", "Feriado"],
-    ["DiaLibre", "DiaLibre"],
-  ]);
 
   private static deriveLateInfo(
     rec: TimeRecord,
@@ -132,34 +144,6 @@ export class TimeRecordService {
     return { isLate: false };
   }
 
-  private static deriveAttendanceStatus(
-    rec: TimeRecord,
-    schedule: Awaited<ReturnType<typeof schedulingService.getEmployeeDailyScheduleInfo>>,
-    isLate: boolean,
-  ): string | undefined {
-    const recordStatus = typeof rec.status === "string" ? rec.status : undefined;
-    if (recordStatus && TimeRecordService.ATTENDANCE_STATUS_BY_RECORD.has(recordStatus)) {
-      return TimeRecordService.ATTENDANCE_STATUS_BY_RECORD.get(recordStatus);
-    }
-
-    const planningStatus = schedule?.planningStatus;
-    if (planningStatus && TimeRecordService.ATTENDANCE_STATUS_BY_PLANNING.has(planningStatus)) {
-      return TimeRecordService.ATTENDANCE_STATUS_BY_PLANNING.get(planningStatus);
-    }
-
-    if (isLate) return "Atraso";
-
-    if (rec.entrada || rec.salida || rec.inicioColacion || rec.finColacion) {
-      return "Normal";
-    }
-
-    if (schedule?.isWorkDay) {
-      return "Ausente";
-    }
-
-    return undefined;
-  }
-
   static async enrichRecord(rec: TimeRecord, context?: SchedulingContext) {
     let parsedJustification: unknown = rec.justification;
     if (rec.justification && typeof rec.justification === "string") {
@@ -176,6 +160,8 @@ export class TimeRecordService {
     // 1. Basic Enrichement (Legacy/Persistence Sync)
     const enriched = {
       ...rec,
+      // Spec 132: status computado desde los ejes (columna eliminada).
+      status: deriveLegacyStatus(rec),
       entradaTimestamp: rec.entrada ? new Date(rec.entrada).getTime() : null,
       inicioColacionTimestamp: rec.inicioColacion ? new Date(rec.inicioColacion).getTime() : null,
       finColacionTimestamp: rec.finColacion ? new Date(rec.finColacion).getTime() : null,
@@ -202,7 +188,7 @@ export class TimeRecordService {
           rec.employeeWorkdayType || "Ordinaria",
         );
         const { isLate, lateMinutes } = TimeRecordService.deriveLateInfo(rec, schedule);
-        const attendanceStatus = TimeRecordService.deriveAttendanceStatus(rec, schedule, isLate);
+        const attendanceStatus = deriveDayAttendanceStatus(rec, schedule, isLate);
 
         return {
           ...enriched,
@@ -400,6 +386,9 @@ export class TimeRecordService {
    * Crea o actualiza un registro de tiempo con validación de horas extras e integridad.
    */
   static async saveRecord(recordData: TimeRecordInput, actorUsername: string) {
+    // Spec 132: el status del payload API se traduce a ejes; no se persiste.
+    let effectiveStatus =
+      normalizeTimeRecordStatus(recordData.status) ?? recordData.status ?? "Laborando";
     const data: Prisma.TimeRecordUncheckedCreateInput = {
       employeeId: recordData.employeeId,
       employeeName: recordData.employeeName,
@@ -411,7 +400,6 @@ export class TimeRecordService {
       inicioColacion: recordData.inicioColacion,
       finColacion: recordData.finColacion,
       salida: recordData.salida,
-      status: recordData.status || "Laborando",
       source: recordData.source || "SELF_SERVICE",
       justification: recordData.justification
         ? typeof recordData.justification === "string"
@@ -451,14 +439,23 @@ export class TimeRecordService {
 
       // Automatic state cleaning: if anomaly state is now complete (entrada + salida), set to Completado
       if (
-        (data.status === "AnomaliaManual" || data.status === "SinMarcajeTurnoAsignado") &&
+        isAnomalyStatus(effectiveStatus) &&
         data.entrada &&
         data.salida &&
         data.entrada !== "SIN REGISTRO" &&
         data.salida !== "SIN REGISTRO"
       ) {
-        data.status = "Completado";
+        effectiveStatus = "Completado";
       }
+
+      // Spec 130/132: derivar ejes separados tras la limpieza, justo antes de persistir.
+      Object.assign(
+        data,
+        dayFieldsForStatus(
+          effectiveStatus,
+          typeof data.justification === "string" ? data.justification : null,
+        ),
+      );
 
       const saved = await tx.timeRecord.upsert({
         where: { id: recordData.id },
@@ -532,6 +529,22 @@ export class TimeRecordService {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"punch:" + record.employeeId}))`;
       let result;
 
+      // Spec 130/132: columnas de resolución junto al JSON histórico. El status
+      // legacy de cada resolución ya no se persiste: solo salen los ejes.
+      const RESOLUTION_STATUS = {
+        ABSENCE_MARK: "Ausente",
+        SHIFT_HOURS_ACK: "Completado",
+        PERMIT_MARK: "Permiso Especial",
+        DAY_OFF_MARK: "DiaLibre",
+        VACATION_MARK: "Vacaciones",
+      } as const;
+      const withResolutionFields = (justification: unknown) =>
+        dayFieldsForStatus(
+          RESOLUTION_STATUS[resolution],
+          typeof justification === "string" ? justification : null,
+          { resolvedBy: actorUsername, resolvedAt: new Date(), resolution },
+        );
+
       if (isVirtual) {
         // If a real record already exists for employee/day, resolve by updating it.
         const existingForDay = await tx.timeRecord.findFirst({
@@ -549,7 +562,6 @@ export class TimeRecordService {
           let updateData: Prisma.TimeRecordUpdateInput = {};
           if (resolution === "ABSENCE_MARK") {
             updateData = {
-              status: "Ausente",
               entrada: "SIN REGISTRO",
               salida: "SIN REGISTRO",
               justification: JSON.stringify({
@@ -562,7 +574,6 @@ export class TimeRecordService {
             };
           } else if (resolution === "SHIFT_HOURS_ACK") {
             updateData = {
-              status: "Completado",
               salida: existingForDay.salida || existingForDay.scheduledEndTime || "SIN REGISTRO",
               justification: JSON.stringify({
                 type: "SYSTEM_ANOMALY",
@@ -574,7 +585,6 @@ export class TimeRecordService {
             };
           } else if (resolution === "PERMIT_MARK") {
             updateData = {
-              status: "Permiso Especial",
               entrada: null,
               salida: null,
               justification: JSON.stringify({
@@ -587,7 +597,6 @@ export class TimeRecordService {
             };
           } else if (resolution === "DAY_OFF_MARK") {
             updateData = {
-              status: "DiaLibre",
               entrada: null,
               salida: null,
               justification: JSON.stringify({
@@ -600,7 +609,6 @@ export class TimeRecordService {
             };
           } else if (resolution === "VACATION_MARK") {
             updateData = {
-              status: "Vacaciones",
               entrada: null,
               salida: null,
               justification: JSON.stringify({
@@ -615,7 +623,11 @@ export class TimeRecordService {
 
           result = await tx.timeRecord.update({
             where: { id: existingId },
-            data: { ...updateData, updatedAt: new Date() },
+            data: {
+              ...updateData,
+              ...withResolutionFields(updateData.justification),
+              updatedAt: new Date(),
+            },
           });
         } else {
           let createData: Prisma.TimeRecordUncheckedCreateInput = {
@@ -625,14 +637,12 @@ export class TimeRecordService {
             employeeArea: record.employeeArea,
             employeePosition: record.employeePosition,
             employeeWorkdayType: record.employeeWorkdayType,
-            status: "Laborando", // Temporary base status
             source: "SYSTEM",
           };
 
           if (resolution === "ABSENCE_MARK") {
             createData = {
               ...createData,
-              status: "Ausente",
               entrada: "SIN REGISTRO",
               salida: "SIN REGISTRO",
               justification: JSON.stringify({
@@ -649,7 +659,6 @@ export class TimeRecordService {
             // we use "SIN REGISTRO" as a fallback.
             createData = {
               ...createData,
-              status: "Completado",
               salida: "SIN REGISTRO",
               justification: JSON.stringify({
                 type: "SYSTEM_ANOMALY",
@@ -662,7 +671,6 @@ export class TimeRecordService {
           } else if (resolution === "PERMIT_MARK") {
             createData = {
               ...createData,
-              status: "Permiso Especial",
               justification: JSON.stringify({
                 type: "Permiso Especial",
                 reason: "MISSING_MARK",
@@ -674,7 +682,6 @@ export class TimeRecordService {
           } else if (resolution === "DAY_OFF_MARK") {
             createData = {
               ...createData,
-              status: "DiaLibre",
               justification: JSON.stringify({
                 type: "Permiso Especial",
                 reason: "MISSING_MARK",
@@ -686,7 +693,6 @@ export class TimeRecordService {
           } else if (resolution === "VACATION_MARK") {
             createData = {
               ...createData,
-              status: "Vacaciones",
               justification: JSON.stringify({
                 type: "Vacaciones",
                 reason: "MISSING_MARK",
@@ -697,13 +703,17 @@ export class TimeRecordService {
             };
           }
 
-          result = await tx.timeRecord.create({ data: createData });
+          result = await tx.timeRecord.create({
+            data: {
+              ...createData,
+              ...withResolutionFields(createData.justification),
+            },
+          });
         }
       } else {
         let updateData: Prisma.TimeRecordUpdateInput = {};
         if (resolution === "ABSENCE_MARK") {
           updateData = {
-            status: "Ausente",
             entrada: "SIN REGISTRO",
             salida: "SIN REGISTRO",
             justification: JSON.stringify({
@@ -716,7 +726,6 @@ export class TimeRecordService {
           };
         } else if (resolution === "SHIFT_HOURS_ACK") {
           updateData = {
-            status: "Completado",
             salida: record.salida || record.scheduledEndTime || "SIN REGISTRO",
             justification: JSON.stringify({
               type: "SYSTEM_ANOMALY",
@@ -728,7 +737,6 @@ export class TimeRecordService {
           };
         } else if (resolution === "PERMIT_MARK") {
           updateData = {
-            status: "Permiso Especial",
             entrada: null,
             salida: null,
             justification: JSON.stringify({
@@ -741,7 +749,6 @@ export class TimeRecordService {
           };
         } else if (resolution === "DAY_OFF_MARK") {
           updateData = {
-            status: "DiaLibre",
             entrada: null,
             salida: null,
             justification: JSON.stringify({
@@ -754,7 +761,6 @@ export class TimeRecordService {
           };
         } else if (resolution === "VACATION_MARK") {
           updateData = {
-            status: "Vacaciones",
             entrada: null,
             salida: null,
             justification: JSON.stringify({
@@ -768,7 +774,11 @@ export class TimeRecordService {
         }
         result = await tx.timeRecord.update({
           where: { id },
-          data: { ...updateData, updatedAt: new Date() },
+          data: {
+            ...updateData,
+            ...withResolutionFields(updateData.justification),
+            updatedAt: new Date(),
+          },
         });
       }
 
@@ -787,8 +797,8 @@ export class TimeRecordService {
           recordId: result.id,
           virtualId: isVirtual ? id : undefined,
           resolution,
-          oldStatus: isVirtual ? "SinMarcaje" : record.status,
-          newStatus: result.status,
+          oldStatus: isVirtual ? "SinMarcaje" : deriveLegacyStatus(record),
+          newStatus: deriveLegacyStatus(result),
         },
       });
 
@@ -802,11 +812,16 @@ export class TimeRecordService {
   static async createBulkRecords(records: TimeRecordInput[], actorUsername: string) {
     if (records.length > MAX_BULK_TIME_RECORDS)
       throw new ValidationError(`El lote admite hasta ${MAX_BULK_TIME_RECORDS} registros.`);
-    const formatted = records.map((r) => ({
-      ...r,
-      justification: r.justification ? JSON.stringify(r.justification) : null,
-      status: r.status || "Laborando",
-    }));
+    const formatted = records.map((r) => {
+      const justification = r.justification ? JSON.stringify(r.justification) : null;
+      const rest = { ...r };
+      delete rest.status;
+      return {
+        ...rest,
+        justification,
+        ...dayFieldsForStatus(r.status || "Laborando", justification),
+      };
+    });
 
     const audits = await withDirectTransaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(17018, hashtext(${"accounting_lock_date"}))`;
@@ -884,11 +899,13 @@ export class TimeRecordService {
     const where: Prisma.TimeRecordWhereInput = {};
 
     if (status) {
-      where.status = status as string;
+      Object.assign(where, whereForLegacyStatus(String(status)));
     } else if (showAnomalies === "true" || showAnomalies === true) {
-      where.status = {
-        in: ["AnomaliaManual", "SinMarcajeTurnoAsignado"],
-      };
+      // Anomalía vigente: fase anómala o día sin ejes sin resolver (ex SinMarcaje).
+      where.OR = [
+        { phase: "AnomaliaManual" },
+        { phase: null, absenceKind: null, resolvedAt: null },
+      ];
     }
 
     // Base Filters
@@ -1012,7 +1029,7 @@ export class TimeRecordService {
         typeof employeeId === "string" && employeeId.length > 0 ? employeeId : undefined;
 
       const virtualAnomalies = blocks.anomalies
-        .filter((a) => a.status === "SinMarcajeTurnoAsignado")
+        .filter((a) => normalizeTimeRecordStatus(a.status) === "SinMarcajeTurnoAsignado")
         .filter((a) => {
           if (authScopedEmployeeId && a.employeeId !== authScopedEmployeeId) return false;
           if (requestedEmployeeId && a.employeeId !== requestedEmployeeId) return false;
@@ -1070,21 +1087,13 @@ export class TimeRecordService {
    *
    * Semántica espejo del cómputo cliente (`buildAttendanceSeries`):
    * - total: empleados distintos con fila ese día.
-   * - presente: con `entrada` y estado no-ausencia (mismos 5 estados).
+   * - presente: con `entrada` y estado no-ausencia (`isAbsentLikeRecord`, spec 130).
    * - atraso: presente con `scheduledStartTime` almacenado y
    *   entrada > inicio + 15 min (misma tolerancia que `deriveLateInfo`,
    *   usando el inicio almacenado en la fila en vez del schedule vivo;
    *   divergen solo si el turno se editó después del marcaje).
    * Días sin filas se emiten en cero para serie continua.
    */
-  private static readonly ABSENT_LIKE_STATUSES = new Set([
-    "Ausente",
-    "DiaLibre",
-    "Vacaciones",
-    "Permiso Especial",
-    "Feriado",
-  ]);
-
   private static readonly LATE_TOLERANCE_MINUTES = 15;
 
   static async dailyAttendance(
@@ -1121,7 +1130,8 @@ export class TimeRecordService {
         date: true,
         employeeId: true,
         entrada: true,
-        status: true,
+        phase: true,
+        absenceKind: true,
         scheduledStartTime: true,
       },
     });
@@ -1138,7 +1148,7 @@ export class TimeRecordService {
       }
       bucket.total.add(row.employeeId);
 
-      const isAbsentLike = TimeRecordService.ABSENT_LIKE_STATUSES.has(row.status);
+      const isAbsentLike = isAbsentLikeRecord(row);
       const isPresent = Boolean(row.entrada) && !isAbsentLike;
       if (!isPresent) continue;
       bucket.present.add(row.employeeId);

@@ -42,7 +42,7 @@ describe("WorkerPortalView", () => {
     isMobile: false,
     monthOptions: [{ value: "2026-03", label: "Marzo 2026" }],
     enrichedRecords: [],
-    status: "fuera",
+    status: "sin_turno",
     requestsMap: new Map(),
     handleExportPDF: vi.fn(),
     handleClockingAction: vi.fn(),

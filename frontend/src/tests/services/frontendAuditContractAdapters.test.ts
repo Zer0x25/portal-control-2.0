@@ -19,7 +19,7 @@ const baseRecord = (overrides: Partial<AttendanceRecord> = {}): AttendanceRecord
 
 describe("frontend audit contract adapters", () => {
   it("prefers backend clockingStatus over legacy fallback", () => {
-    const fallback = vi.fn(() => "fuera" as const);
+    const fallback = vi.fn(() => "sin_turno" as const);
 
     const status = getContractClockingStatus(
       baseRecord({

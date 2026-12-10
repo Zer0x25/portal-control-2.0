@@ -134,9 +134,13 @@ describe("Spec 016 leaves/corrections on Fastify", () => {
     });
     const records = await prismaDirect.timeRecord.findMany({ orderBy: { date: "asc" } });
     expect(records.map((r) => r.date)).toEqual([date(1), date(2), date(3)]);
-    expect(records[0]).toMatchObject({ entrada: punched.entrada, status: "En Curso" });
+    expect(records[0]).toMatchObject({
+      entrada: punched.entrada,
+      phase: null,
+      absenceKind: null,
+    });
     for (const r of records.slice(1)) {
-      expect(r.status).toBe("Vacaciones");
+      expect(r.absenceKind).toBe("Vacaciones");
       expect(r.integrityHash).toBeTruthy();
       expect(JSON.parse(r.justification!)).toMatchObject({ leaveId: "leave-real" });
     }
@@ -289,7 +293,7 @@ describe("Spec 016 leaves/corrections on Fastify", () => {
     ).toBe(201);
     const rows = await prismaDirect.timeRecord.findMany({ orderBy: { date: "asc" } });
     expect(rows.map((r) => r.isDeleted)).toEqual([true, false, false]);
-    expect(rows[0]).toMatchObject({ status: "Laborando", justification: "manual" });
+    expect(rows[0]).toMatchObject({ phase: "Laborando", justification: "manual" });
     for (const row of rows.slice(1))
       expect(JSON.parse(row.justification!)).toMatchObject({ leaveId: "replacement" });
   });
@@ -316,7 +320,8 @@ describe("Spec 016 leaves/corrections on Fastify", () => {
       await http("POST", "/api/leaves", leave({ id: "punched", endDate: date(1) }));
       await http("DELETE", "/api/leaves/punched");
       expect(await prismaDirect.timeRecord.findUnique({ where: { id: record.id } })).toMatchObject({
-        status: "En Curso",
+        phase: null,
+        absenceKind: null,
         isDeleted: false,
         [field]: record[field as keyof typeof record],
       });
@@ -772,7 +777,7 @@ describe("Spec 016 leaves/corrections on Fastify", () => {
     expect(result.body.status).toBe("approved");
     expect(
       await prismaDirect.timeRecord.findUniqueOrThrow({ where: { id: "correction-record" } }),
-    ).toMatchObject({ salida: request.requestedValue, status: "Completado" });
+    ).toMatchObject({ salida: request.requestedValue, phase: "Completado" });
   });
   it("approves concurrently with one patch/audit/event winner and heals complete anomaly", async () => {
     const request = await seedRequest();
@@ -791,7 +796,7 @@ describe("Spec 016 leaves/corrections on Fastify", () => {
     const record = await prismaDirect.timeRecord.findUniqueOrThrow({
       where: { id: "correction-record" },
     });
-    expect(record).toMatchObject({ salida: request.requestedValue, status: "Completado" });
+    expect(record).toMatchObject({ salida: request.requestedValue, phase: "Completado" });
     expect(await prismaDirect.auditLog.count({ where: { action: "TIME_RECORD_EDITED" } })).toBe(1);
     expect(
       await prismaDirect.auditLog.count({ where: { action: "CORRECTION_REQUEST_STATUS_UPDATED" } }),

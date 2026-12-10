@@ -55,7 +55,7 @@ export async function authorizeSocketTokens(tokens: string[]): Promise<Set<strin
   const users = sessions.length
     ? await prisma.user.findMany({
         where: { id: { in: sessions.map(({ userId }) => userId) } },
-        select: { id: true, role: true, isForcePasswordChange: true },
+        select: { id: true, role: true, isForcePasswordChange: true, isArchived: true },
       })
     : [];
   const byHash = new Map(sessions.map((session) => [session.tokenHash, session.userId]));
@@ -79,7 +79,7 @@ export async function authorizeSocketTokens(tokens: string[]): Promise<Set<strin
       byHash.get(hash) === user.id &&
       dbUser &&
       dbUser.role === user.role &&
-      dbUser.role !== "Archivado" &&
+      !dbUser.isArchived &&
       !dbUser.isForcePasswordChange
     ) {
       valid.add(token);
@@ -94,13 +94,13 @@ export async function authorizeSocketTokens(tokens: string[]): Promise<Set<strin
     const baUsers = baSessions.length
       ? await prisma.user.findMany({
           where: { id: { in: baSessions.map((s) => s.userId) } },
-          select: { id: true, role: true, isForcePasswordChange: true },
+          select: { id: true, role: true, isForcePasswordChange: true, isArchived: true },
         })
       : [];
     const baByUser = new Map(baUsers.map((u) => [u.id, u]));
     for (const s of baSessions) {
       const dbUser = baByUser.get(s.userId);
-      if (dbUser && dbUser.role !== "Archivado" && !dbUser.isForcePasswordChange) {
+      if (dbUser && !dbUser.isArchived && !dbUser.isForcePasswordChange) {
         valid.add(s.token);
       }
     }

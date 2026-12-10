@@ -57,9 +57,9 @@ describe("PresentEmployeesModal", () => {
         employeeStatuses={[
           makeEntry("EMP001", "Juan Perez", "en_jornada"),
           makeEntry("EMP002", "Ana Soto", "en_colacion"),
-          makeEntry("EMP003", "Pedro Rios", "en_jornada_post_colacion"),
+          makeEntry("EMP003", "Pedro Rios", "en_jornada"),
           makeEntry("EMP004", "Luis Vera", "terminada"),
-          makeEntry("EMP005", "Sofia Paz", "no_programado"),
+          makeEntry("EMP005", "Sofia Paz", "sin_turno"),
           makeEntry("EMP006", "Diez Wells", "por_iniciar"),
         ]}
         onEmployeeDoubleClick={noop}

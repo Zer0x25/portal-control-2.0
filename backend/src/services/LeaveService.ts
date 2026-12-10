@@ -9,6 +9,7 @@ import {
   formatDateUTCISO,
   parseDateOnlyUTC,
 } from "../utils/timeUtils";
+import { dayFieldsForStatus } from "../domain/dayState";
 
 export interface LeaveListParams {
   page?: number;
@@ -330,7 +331,7 @@ export class LeaveService {
         data: {
           isDeleted: false,
           deletedAt: null,
-          status: leave.type,
+          ...dayFieldsForStatus(leave.type),
           justification: JSON.stringify({
             type: leave.type,
             leaveId: leave.id,
@@ -366,7 +367,7 @@ export class LeaveService {
           date: dateStr,
           isDeleted: false,
           deletedAt: null,
-          status: leave.type,
+          ...dayFieldsForStatus(leave.type),
           source: "SYSTEM_LEAVE",
           justification: JSON.stringify({
             type: leave.type,

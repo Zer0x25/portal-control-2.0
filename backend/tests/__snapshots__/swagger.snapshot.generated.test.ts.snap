@@ -437,14 +437,12 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
       },
       "ClockingStatus": {
         "enum": [
-          "fuera",
+          "sin_turno",
           "por_iniciar",
           "en_jornada",
           "en_colacion",
-          "en_jornada_post_colacion",
           "terminada",
-          "jornada_terminada_anomalia",
-          "no_programado",
+          "anomalia",
           "ausente",
         ],
         "type": "string",
@@ -650,6 +648,11 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
             "type": "string",
           },
           "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+            ],
             "type": "string",
           },
           "timeRecordId": {
@@ -3514,6 +3517,7 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
           "Ausente",
           "Permiso Especial",
           "Vacaciones",
+          "Licencia Médica",
           "DiaLibre",
           "SinMarcajeTurnoAsignado",
           "Feriado",
@@ -3554,7 +3558,7 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
             "type": "string",
           },
           "status": {
-            "type": "string",
+            "$ref": "#/components/schemas/TimeRecordStatus",
           },
         },
         "required": [
@@ -3591,6 +3595,9 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
             "nullable": true,
             "type": "string",
           },
+          "isArchived": {
+            "type": "boolean",
+          },
           "mustChangePassword": {
             "type": "boolean",
           },
@@ -3606,7 +3613,6 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
               "Super_Administrador",
               "Administrador",
               "Fiscalizador",
-              "Archivado",
             ],
             "type": "string",
           },
@@ -3620,6 +3626,10 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
       "User": {
         "additionalProperties": false,
         "properties": {
+          "archivedAt": {
+            "nullable": true,
+            "type": "string",
+          },
           "createdAt": {
             "type": "string",
           },
@@ -3629,6 +3639,9 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
           },
           "id": {
             "type": "string",
+          },
+          "isArchived": {
+            "type": "boolean",
           },
           "isDeleted": {
             "type": "boolean",
@@ -3654,7 +3667,6 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
               "Super_Administrador",
               "Administrador",
               "Fiscalizador",
-              "Archivado",
             ],
             "type": "string",
           },

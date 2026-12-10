@@ -57,6 +57,7 @@ export function createDbPermissionResolver(
   return {
     source: "db",
     async resolve(subject) {
+      if (subject.isArchived) return [];
       try {
         const revision = await loader.loadRevision();
         if (!cached || cached.revision !== revision) {

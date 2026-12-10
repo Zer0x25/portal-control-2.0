@@ -71,7 +71,7 @@ describe("TimeRecordService.enrichRecord", () => {
       updatedAt: new Date("2026-03-06T12:00:00Z"),
     });
 
-    expect(enriched.clockingStatus).toBe("fuera");
+    expect(enriched.clockingStatus).toBe("sin_turno");
     expect(enriched.attendanceStatus).toBe("Ausente");
     expect(enriched.isLate).toBe(false);
     expect(enriched.lateMinutes).toBeUndefined();
@@ -96,6 +96,6 @@ describe("TimeRecordService.enrichRecord", () => {
 
     expect(vacation.attendanceStatus).toBe("Vacaciones");
     expect(vacation.isLate).toBe(false);
-    expect(vacation.clockingStatus).toBe("fuera");
+    expect(vacation.clockingStatus).toBe("sin_turno");
   });
 });

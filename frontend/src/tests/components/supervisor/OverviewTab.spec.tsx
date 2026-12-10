@@ -29,10 +29,10 @@ describe("OverviewTab Component", () => {
   const buildOverviewMock = (overrides: Partial<any> = {}) => ({
     employeeStatuses: [
       { employee: { id: "1", name: "Juan" }, status: "en_jornada" },
-      { employee: { id: "4", name: "Sofia" }, status: "en_jornada_post_colacion" },
-      { employee: { id: "5", name: "Ana" }, status: "jornada_terminada_anomalia" },
+      { employee: { id: "4", name: "Sofia" }, status: "en_jornada" },
+      { employee: { id: "5", name: "Ana" }, status: "anomalia" },
       { employee: { id: "2", name: "Maria" }, status: "ausente" },
-      { employee: { id: "3", name: "Pedro" }, status: "no_programado" },
+      { employee: { id: "3", name: "Pedro" }, status: "sin_turno" },
     ],
     ...overrides,
   });
@@ -68,17 +68,17 @@ describe("OverviewTab Component", () => {
     const workingStat = screen.getByText("Personal en Jornada");
     fireEvent.click(workingStat);
 
-    expect(screen.getByText("Selected: en_jornada,en_jornada_post_colacion")).toBeInTheDocument();
+    expect(screen.getByText("Selected: en_jornada")).toBeInTheDocument();
   });
 
   it("should update selectedStatuses for day-off and finished KPI cards", () => {
     render(<OverviewTab />);
 
     fireEvent.click(screen.getByText("Día Descanso (No Prog.)"));
-    expect(screen.getByText("Selected: no_programado")).toBeInTheDocument();
+    expect(screen.getByText("Selected: sin_turno")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Jornadas Finalizadas"));
-    expect(screen.getByText("Selected: terminada,jornada_terminada_anomalia")).toBeInTheDocument();
+    expect(screen.getByText("Selected: terminada,anomalia")).toBeInTheDocument();
   });
 
   it("should pass correct employees to LiveStatusPanel", () => {

@@ -3,6 +3,7 @@ import { Prisma, TimeRecord } from "../generated/prisma/client";
 import type { prisma as extendedPrisma } from "./db";
 import { auditService } from "./auditService";
 import { integrityStatusService } from "./integrityStatusService";
+import { deriveLegacyStatus } from "../domain/dayState";
 
 type VerifyFilters = {
   employeeId?: string;
@@ -64,11 +65,15 @@ type CanonicalRecord = Pick<
   | "inicioColacion"
   | "finColacion"
   | "salida"
-  | "status"
+  | "phase"
+  | "absenceKind"
   | "source"
   | "updatedAt"
   | "integrityVersion"
->;
+> & {
+  /** Spec 132: filas previas al drop aún traen el string; si no, se deriva de los ejes. */
+  status?: string | null;
+};
 
 type TxLike = {
   timeRecord: {
@@ -102,7 +107,7 @@ export const timeRecordIntegrityService = {
       record.inicioColacion,
       record.finColacion,
       record.salida,
-      record.status,
+      record.status ?? deriveLegacyStatus(record),
       record.source,
       record.updatedAt.toISOString(),
       prevHash,
@@ -434,7 +439,8 @@ export const timeRecordIntegrityService = {
           inicioColacion: true,
           finColacion: true,
           salida: true,
-          status: true,
+          phase: true,
+          absenceKind: true,
           source: true,
           updatedAt: true,
           integrityVersion: true,

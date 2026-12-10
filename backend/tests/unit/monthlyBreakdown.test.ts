@@ -39,7 +39,7 @@ describe("Monthly KPI cache contract", () => {
   it("rejects an obsolete source generation and previous cache versions", () => {
     const rows = days(2026, 9);
     expect(readMonthlyBreakdown(serializeMonthlyBreakdown(rows, "41"), 2026, 9, "42")).toBeNull();
-    for (const version of [1, 2]) {
+    for (const version of [1, 2, 3]) {
       expect(
         readMonthlyBreakdown(
           JSON.stringify({ version, sourceRevision: "42", days: rows }),
@@ -49,6 +49,28 @@ describe("Monthly KPI cache contract", () => {
         ),
       ).toBeNull();
     }
+  });
+  it("persists spec 131 phase/absenceKind snapshot fields per day", () => {
+    const rows = days(2026, 9).map((day, index) =>
+      index === 0
+        ? { ...day, phase: "Completado", absenceKind: null }
+        : index === 1
+          ? { ...day, phase: null, absenceKind: "Licencia Médica" }
+          : day,
+    );
+    expect(readMonthlyBreakdown(serializeMonthlyBreakdown(rows, "42"), 2026, 9, "42")).toEqual(
+      rows,
+    );
+
+    const malformed = rows.map((day, i) => (i ? day : { ...day, phase: 3 }));
+    expect(
+      readMonthlyBreakdown(
+        JSON.stringify({ version: 4, sourceRevision: "42", days: malformed }),
+        2026,
+        9,
+        "42",
+      ),
+    ).toBeNull();
   });
   it("rejects missing, duplicate, wrong-month and malformed days", () => {
     const rows = days(2026, 9);
@@ -61,7 +83,7 @@ describe("Monthly KPI cache contract", () => {
     ]) {
       expect(
         readMonthlyBreakdown(
-          JSON.stringify({ version: 3, sourceRevision: "42", days: invalid }),
+          JSON.stringify({ version: 4, sourceRevision: "42", days: invalid }),
           2026,
           9,
           "42",

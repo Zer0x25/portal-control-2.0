@@ -75,8 +75,11 @@ export async function seedPermissionCatalog(
   });
 
   const assignable = new Set<string>(ASSIGNABLE_ROLES);
-  const allUsers = await client.user.findMany({ select: { id: true, role: true } });
-  const users = allUsers.filter((user) => assignable.has(user.role));
+  const allUsers = await client.user.findMany({
+    select: { id: true, role: true, isArchived: true },
+  });
+  // Spec 131: las cuentas archivadas no reciben asignación (sin permisos).
+  const users = allUsers.filter((user) => assignable.has(user.role) && !user.isArchived);
   const assignments = users
     .map((user) => ({ userId: user.id, roleId: roleIds.get(user.role)! }))
     .filter((row) => row.roleId !== undefined);

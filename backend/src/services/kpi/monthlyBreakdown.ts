@@ -1,7 +1,8 @@
 import type { DailyMetric } from "./types";
 
 // Version 3 invalidates clocks previously formatted in the server timezone.
-const CACHE_VERSION = 3;
+// Version 4 (spec 131) adds per-day phase/absenceKind snapshot fields.
+const CACHE_VERSION = 4;
 export const serializeMonthlyBreakdown = (days: DailyMetric[], sourceRevision: string): string =>
   JSON.stringify({ version: CACHE_VERSION, sourceRevision, days });
 
@@ -23,11 +24,15 @@ const stringFields = [
 function isDailyMetric(value: unknown): value is DailyMetric {
   if (!value || typeof value !== "object") return false;
   const day = value as Record<string, unknown>;
+  const optionalAxis = (key: string) =>
+    day[key] === undefined || day[key] === null || typeof day[key] === "string";
   return (
     numericFields.every((key) => typeof day[key] === "number" && Number.isFinite(day[key])) &&
     stringFields.every((key) => typeof day[key] === "string") &&
     typeof day.isHoliday === "boolean" &&
-    (day.justificationType === undefined || typeof day.justificationType === "string")
+    (day.justificationType === undefined || typeof day.justificationType === "string") &&
+    optionalAxis("phase") &&
+    optionalAxis("absenceKind")
   );
 }
 

@@ -67,7 +67,7 @@ describe("seed de catálogo RBAC (spec 124 AC4)", () => {
   const users = [
     { id: "u-admin", role: "Super_Administrador" },
     { id: "u-base", role: "Usuario" },
-    { id: "u-arch", role: "Archivado" },
+    { id: "u-arch", role: "Usuario", isArchived: true },
   ];
 
   it("siembra permisos, roles, vínculos y backfill; segunda pasada no duplica", async () => {
@@ -101,7 +101,7 @@ describe("seed de catálogo RBAC (spec 124 AC4)", () => {
     expect([...fake.roles.keys()]).not.toContain("Kiosk_Employee");
   });
 
-  it("usuarios Archivado no reciben asignación (sin permisos en modo db)", async () => {
+  it("usuarios archivados (isArchived) no reciben asignación (sin permisos en modo db)", async () => {
     const fake = fakeClient(users);
     await seedPermissionCatalog(fake.client);
     expect([...fake.assignments].some((a) => a.startsWith("u-arch|"))).toBe(false);

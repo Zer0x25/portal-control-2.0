@@ -85,8 +85,8 @@ export const useClockingPanel = (): ClockingPanelState & ClockingPanelActions =>
     (isError || !employeeRecordsQuery || (latestRecord && !latestRecord.clockingStatus)),
   );
   const clockStatus: ClockingStatus = latestRecord
-    ? getContractClockingStatus(latestRecord, () => "fuera")
-    : "fuera";
+    ? getContractClockingStatus(latestRecord, () => "sin_turno")
+    : "sin_turno";
 
   const selectedEmployee = activeEmployees.find((e) => e.id === selectedEmployeeId) || null;
 
@@ -202,14 +202,12 @@ export const useClockingPanel = (): ClockingPanelState & ClockingPanelActions =>
   }, [activeEmployees, searchTerm, selectedEmployeeId]);
 
   const statusLabels: Record<ClockingStatus, string> = {
-    fuera: "Fuera de Jornada",
+    sin_turno: "Sin Turno / Fuera de Jornada",
     en_jornada: "En Jornada",
-    en_jornada_post_colacion: "En Jornada (Post-Colación)",
     en_colacion: "En Colación",
     terminada: "Jornada Terminada",
-    jornada_terminada_anomalia: "Jornada Cerrada (Anomalía)",
+    anomalia: "Jornada Cerrada (Anomalía)",
     por_iniciar: "Por Iniciar",
-    no_programado: "No Programado",
     ausente: "Ausente",
   };
 

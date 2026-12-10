@@ -14,6 +14,7 @@ import {
   toBusinessDateChile,
 } from "../../utils/timeUtils";
 import { toEndInclusive } from "../../utils/timePolicy";
+import { deriveLegacyStatus, derivePhase } from "../../domain/dayState";
 
 const kpiCache = new KpiCache();
 
@@ -160,7 +161,7 @@ export class KpiReportService {
     const { activeEmployees, employeeStatuses, anomalies } = await this.buildTeamSnapshot();
 
     const presentRecords = employeeStatuses.filter((s) =>
-      ["en_jornada", "en_colacion", "en_jornada_post_colacion"].includes(s.status),
+      ["en_jornada", "en_colacion"].includes(s.status),
     );
 
     return {
@@ -243,7 +244,7 @@ export class KpiReportService {
       const record = latestByEmployee.get(emp.id);
       let status = this.kpiFormattingService.getEmployeeClockingStatus(record);
 
-      if (status === "fuera") {
+      if (status === "sin_turno") {
         const schedule = await schedulingService.getEmployeeDailyScheduleInfo(
           emp.id,
           today,
@@ -251,8 +252,8 @@ export class KpiReportService {
           emp,
         );
         if (!schedule || !schedule.isWorkDay) {
-          status = "no_programado";
-        } else if (schedule.startTime && record?.status === "Ausente") {
+          status = "sin_turno";
+        } else if (schedule.startTime && record && deriveLegacyStatus(record) === "Ausente") {
           status = "ausente";
         } else {
           status = "por_iniciar";
@@ -290,13 +291,13 @@ export class KpiReportService {
 
     for (const s of employeeStatuses) {
       // Physical anomalies (AnomaliaManual, CerradoBySystem, etc)
-      if (s.status === "jornada_terminada_anomalia" && s.lastRecord) {
+      if (s.status === "anomalia" && s.lastRecord) {
         anomalies.push(s.lastRecord);
         continue;
       }
 
       // Check for overdue open shifts (exceeding 14h)
-      if (s.lastRecord?.status === "Laborando" || s.lastRecord?.status === "Colacion") {
+      if (s.lastRecord && derivePhase(s.lastRecord) === "Laborando") {
         const entradaTs = s.lastRecord.entrada ? new Date(s.lastRecord.entrada).getTime() : 0;
         if (entradaTs && nowMs - entradaTs > fourteenHoursInMs && !s.lastRecord.justification) {
           anomalies.push(s.lastRecord);

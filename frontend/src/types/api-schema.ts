@@ -5377,8 +5377,8 @@ export interface components {
         | "Supervisor"
         | "Super_Administrador"
         | "Administrador"
-        | "Fiscalizador"
-        | "Archivado";
+        | "Fiscalizador";
+      isArchived?: boolean;
       employeeId?: string | null;
       mustChangePassword?: boolean;
     };
@@ -5399,8 +5399,9 @@ export interface components {
         | "Supervisor"
         | "Super_Administrador"
         | "Administrador"
-        | "Fiscalizador"
-        | "Archivado";
+        | "Fiscalizador";
+      isArchived?: boolean;
+      archivedAt?: string | null;
       employeeId?: string | null;
       mustChangePassword?: boolean;
       mfaEnabled?: boolean;
@@ -5456,19 +5457,18 @@ export interface components {
       | "Ausente"
       | "Permiso Especial"
       | "Vacaciones"
+      | "Licencia Médica"
       | "DiaLibre"
       | "SinMarcajeTurnoAsignado"
       | "Feriado";
     /** @enum {string} */
     ClockingStatus:
-      | "fuera"
+      | "sin_turno"
       | "por_iniciar"
       | "en_jornada"
       | "en_colacion"
-      | "en_jornada_post_colacion"
       | "terminada"
-      | "jornada_terminada_anomalia"
-      | "no_programado"
+      | "anomalia"
       | "ausente";
     /** @enum {string} */
     AttendanceStatus:
@@ -5488,7 +5488,7 @@ export interface components {
       inicioColacion?: string | null;
       finColacion?: string | null;
       salida?: string | null;
-      status?: string;
+      status?: components["schemas"]["TimeRecordStatus"];
       source?: string;
       justification?: string | null;
     };
@@ -5514,7 +5514,8 @@ export interface components {
       originalValue: string;
       requestedValue: string;
       reason: string;
-      status: string;
+      /** @enum {string} */
+      status: "pending" | "approved" | "rejected";
       rejectionReason: string | null;
       resolvedBy: string | null;
       /** Format: date-time */

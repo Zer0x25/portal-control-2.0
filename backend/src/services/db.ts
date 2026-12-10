@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import { requestContext } from "../utils/context";
 import { SocketService } from "./socketService";
 import { logger } from "../utils/logger";
+import { dayFieldsForStatus } from "../domain/dayState";
 
 const prismaLogConfig: Prisma.PrismaClientOptions["log"] = ["error", "warn"];
 
@@ -51,6 +52,52 @@ const basePrisma = new PrismaClient({
   log: prismaLogConfig,
 });
 
+/**
+ * Puente Fase 4b (spec 132): convierte un `status` legacy presente en los args
+ * de escritura de TimeRecord a los ejes persistidos y lo elimina antes de
+ * ejecutar. Cubre fixtures de tests y scripts que aún no migraron; los sitios
+ * de `src` ya no lo usan. Retirar en Fase 4c al migrar esos fixtures.
+ */
+function stripLegacyTimeRecordStatus(data: unknown): void {
+  if (Array.isArray(data)) {
+    for (const item of data) stripLegacyTimeRecordStatus(item);
+    return;
+  }
+  if (data === null || typeof data !== "object") return;
+  const record = data as Record<string, unknown>;
+  const status = record.status;
+  if (typeof status !== "string") return;
+  const fields = dayFieldsForStatus(
+    status,
+    typeof record.justification === "string" ? record.justification : null,
+  );
+  delete record.status;
+  if (record.phase === undefined) record.phase = fields.phase;
+  if (record.absenceKind === undefined) record.absenceKind = fields.absenceKind;
+  if (record.reviewReason === undefined) record.reviewReason = fields.reviewReason;
+}
+
+const TIME_RECORD_WRITE_OPERATIONS = new Set([
+  "create",
+  "update",
+  "upsert",
+  "createMany",
+  "updateMany",
+]);
+
+function translateLegacyTimeRecordWriteArgs(
+  model: string | undefined,
+  operation: string,
+  args: unknown,
+): void {
+  if (model !== "TimeRecord" || !TIME_RECORD_WRITE_OPERATIONS.has(operation)) return;
+  if (args === null || typeof args !== "object") return;
+  const a = args as Record<string, unknown>;
+  stripLegacyTimeRecordStatus(a.data);
+  stripLegacyTimeRecordStatus(a.create);
+  stripLegacyTimeRecordStatus(a.update);
+}
+
 // Direct client for interactive transactions that are incompatible with PgBouncer transaction pooling
 const directDatabaseUrl = process.env.DIRECT_URL?.trim();
 const directPool = directDatabaseUrl ? createPool(directDatabaseUrl, directPoolMax) : null;
@@ -60,6 +107,20 @@ const directPrisma = directPool
       log: prismaLogConfig,
     })
   : basePrisma;
+
+// El cliente directo comparte el adaptador legacy de la Fase 4b (spec 132) y es
+// la superficie de `withDirectTransaction` (su $transaction conserva la extensión).
+export const prismaDirect = directPrisma.$extends({
+  query: {
+    $allModels: {
+      async $allOperations({ model, operation, args, query }) {
+        translateLegacyTimeRecordWriteArgs(model, operation, args);
+        const runQuery = query as (operationArgs: typeof args) => Promise<unknown>;
+        return runQuery(args);
+      },
+    },
+  },
+});
 
 type TransactionOptions = {
   maxWait?: number;
@@ -74,7 +135,7 @@ export async function withDirectTransaction<T>(
   const context = requestContext.getStore();
   const username = context?.username || "SYSTEM";
 
-  return directPrisma.$transaction(async (tx) => {
+  return prismaDirect.$transaction(async (tx) => {
     if (context?.skipTrigger) {
       await tx.$executeRaw`SELECT set_config('audit.skip_trigger', 'true', true)`;
     } else if (username) {
@@ -91,6 +152,7 @@ function createExtendedClient(client: PrismaClient) {
     query: {
       $allModels: {
         async $allOperations({ model, operation, args, query }) {
+          translateLegacyTimeRecordWriteArgs(model, operation, args);
           // Prisma 7.10 tipa `query` como `never` en este callback sin
           // genéricos de modelo; se invoca vía alias tipado (sin cambio runtime).
           const runQuery = query as (operationArgs: typeof args) => Promise<unknown>;
@@ -197,7 +259,6 @@ function createExtendedClient(client: PrismaClient) {
 // This ensures that mutations are wrapped in a transaction that sets the audit session variables
 // AND that application-level audit logs are recorded after success.
 export const prisma = createExtendedClient(basePrisma);
-export const prismaDirect = directPrisma;
 
 export default prisma;
 

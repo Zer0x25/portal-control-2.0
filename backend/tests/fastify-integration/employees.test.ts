@@ -323,9 +323,12 @@ describe("Spec 013 employees on Fastify", () => {
     });
     expect(archived.status).toBe(200);
     withoutPin(archived.body);
-    expect(
-      (await prismaDirect.user.findUniqueOrThrow({ where: { employeeId: input.id } })).role,
-    ).toBe("Archivado");
+    const archivedLinked = await prismaDirect.user.findUniqueOrThrow({
+      where: { employeeId: input.id },
+    });
+    // Spec 131: flag de cuenta, rol real conservado.
+    expect(archivedLinked.isArchived).toBe(true);
+    expect(archivedLinked.role).toBe("Usuario");
     expect(await prismaDirect.user.count()).toBe(2);
     const logs = await prismaDirect.auditLog.findMany({
       where: { category: "OPERATIONS", action: { startsWith: "EMPLEADO_ESTADO_CAMBIADO" } },
@@ -335,6 +338,7 @@ describe("Spec 013 employees on Fastify", () => {
     const restored = await http("PUT", `/api/employees/${input.id}`, { status: "Activo" });
     expect(restored.status).toBe(200);
     const linked = await prismaDirect.user.findUniqueOrThrow({ where: { employeeId: input.id } });
+    expect(linked.isArchived).toBe(false);
     expect(linked.role).toBe("Usuario");
     expect(linked.isForcePasswordChange).toBe(true);
     const employee = await prismaDirect.employee.findUniqueOrThrow({ where: { id: input.id } });
@@ -468,7 +472,10 @@ describe("Spec 013 employees on Fastify", () => {
     const archived = await http("PUT", "/api/employees/EMP-ARCHIVE-1", { status: "Archivado" });
     expect(archived.status).toBe(200);
     const archivedUser = await prismaDirect.user.findUniqueOrThrow({ where: { id: linked.id } });
-    expect(archivedUser.role).toBe("Archivado");
+    // Spec 131: archivar conserva el rol real y marca el flag de cuenta.
+    expect(archivedUser.isArchived).toBe(true);
+    expect(archivedUser.archivedAt).toBeInstanceOf(Date);
+    expect(archivedUser.role).toBe(linked.role);
     expect(await prismaDirect.activeSession.count({ where: { userId: linked.id } })).toBe(0);
     expect(forceUserSpy).toHaveBeenCalledWith(
       linked.id,

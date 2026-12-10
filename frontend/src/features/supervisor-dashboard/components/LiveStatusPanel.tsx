@@ -38,11 +38,7 @@ const LiveStatusPanel: React.FC<LiveStatusPanelProps> = ({
 
       if (selectedStatuses.includes("all")) return nameMatch;
 
-      const isStatusMatch = selectedStatuses.some((s) => {
-        if (s === "en_jornada")
-          return status === "en_jornada" || status === "en_jornada_post_colacion";
-        return status === s;
-      });
+      const isStatusMatch = selectedStatuses.some((s) => status === s);
 
       return nameMatch && isStatusMatch;
     });

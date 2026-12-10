@@ -70,7 +70,7 @@ export const useKioskData = () => {
   const [rutError, setRutError] = useState("");
   const [newPin, setNewPin] = useState("");
   const [confirmNewPin, setConfirmNewPin] = useState("");
-  const [clockStatus, setClockStatus] = useState<ClockingStatus>("fuera");
+  const [clockStatus, setClockStatus] = useState<ClockingStatus>("sin_turno");
   const [latestOpenRecord, setLatestOpenRecord] = useState<DailyTimeRecord | null>(null);
   const [isKioskArmed, setIsKioskArmed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -139,10 +139,10 @@ export const useKioskData = () => {
         .filter((r) => !r.isDeleted && r.date === todayChile)
         .sort((a, b) => (b.entradaTimestamp || 0) - (a.entradaTimestamp || 0))[0];
 
-      const status = getContractClockingStatus(latestRecord as AttendanceRecord, () => "fuera");
+      const status = getContractClockingStatus(latestRecord as AttendanceRecord, () => "sin_turno");
       setClockStatus(status);
 
-      if (["fuera", "terminada", "jornada_terminada_anomalia"].includes(status)) {
+      if (["sin_turno", "terminada", "anomalia"].includes(status)) {
         setLatestOpenRecord(null);
       } else {
         setLatestOpenRecord(latestRecord);
@@ -167,7 +167,7 @@ export const useKioskData = () => {
       setNewPin("");
       setConfirmNewPin("");
       setEnteredRutPrefix("");
-      setClockStatus("fuera");
+      setClockStatus("sin_turno");
       setLatestOpenRecord(null);
       setIsSubmitting(false);
       authService.removeKioskToken();
@@ -201,10 +201,13 @@ export const useKioskData = () => {
           if (controller.signal.aborted) return;
 
           const latestRecord = freshRecords.data[0];
-          const status = getContractClockingStatus(latestRecord as AttendanceRecord, () => "fuera");
+          const status = getContractClockingStatus(
+            latestRecord as AttendanceRecord,
+            () => "sin_turno",
+          );
 
           setClockStatus(status);
-          if (!["fuera", "terminada", "jornada_terminada_anomalia"].includes(status)) {
+          if (!["sin_turno", "terminada", "anomalia"].includes(status)) {
             setLatestOpenRecord(latestRecord);
           } else {
             setLatestOpenRecord(null);
@@ -474,14 +477,9 @@ export const useKioskData = () => {
       {
         id: "jornada_inicio" as const,
         label: "Inicio Jornada",
-        enabled: [
-          "fuera",
-          "terminada",
-          "jornada_terminada_anomalia",
-          "por_iniciar",
-          "no_programado",
-          "ausente",
-        ].includes(clockStatus),
+        enabled: ["sin_turno", "terminada", "anomalia", "por_iniciar", "ausente"].includes(
+          clockStatus,
+        ),
         actionType: "jornada_inicio" as ClockingActionType,
       },
       {
@@ -499,7 +497,7 @@ export const useKioskData = () => {
       {
         id: "jornada_fin" as const,
         label: "Fin Jornada",
-        enabled: ["en_jornada", "en_jornada_post_colacion", "en_colacion"].includes(clockStatus),
+        enabled: ["en_jornada", "en_colacion"].includes(clockStatus),
         actionType: "jornada_fin" as ClockingActionType,
       },
     ],

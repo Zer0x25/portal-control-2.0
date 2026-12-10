@@ -2,20 +2,11 @@ import { calendarDateQuery } from "./dataQuery";
 import { isoDateSchema, positiveIntString, z } from "./common";
 import { MAX_BULK_TIME_RECORDS } from "../../modules/records";
 
-export const TimeRecordWriteSchema = z
-  .object({
-    employeeId: z.string().min(1, "ID de empleado es requerido"),
-    date: isoDateSchema(),
-    entrada: z.string().optional().nullable(),
-    inicioColacion: z.string().optional().nullable(),
-    finColacion: z.string().optional().nullable(),
-    salida: z.string().optional().nullable(),
-    status: z.string().optional(),
-    source: z.string().optional(),
-    justification: z.string().optional().nullable(),
-  })
-  .openapi("TimeRecordWrite");
-
+/**
+ * Enum canónico de status de jornada (spec 129, ADR-0038): única fuente del
+ * vocabulario; el frontend lo consume vía SDK generado. Debe coincidir con
+ * `TIME_RECORD_STATUSES` en `domain/dayState.ts`.
+ */
 export const TimeRecordStatusSchema = z
   .enum([
     "Laborando",
@@ -25,22 +16,35 @@ export const TimeRecordStatusSchema = z
     "Ausente",
     "Permiso Especial",
     "Vacaciones",
+    "Licencia Médica",
     "DiaLibre",
     "SinMarcajeTurnoAsignado",
     "Feriado",
   ])
   .openapi("TimeRecordStatus");
 
+export const TimeRecordWriteSchema = z
+  .object({
+    employeeId: z.string().min(1, "ID de empleado es requerido"),
+    date: isoDateSchema(),
+    entrada: z.string().optional().nullable(),
+    inicioColacion: z.string().optional().nullable(),
+    finColacion: z.string().optional().nullable(),
+    salida: z.string().optional().nullable(),
+    status: TimeRecordStatusSchema.optional(),
+    source: z.string().optional(),
+    justification: z.string().optional().nullable(),
+  })
+  .openapi("TimeRecordWrite");
+
 export const ClockingStatusSchema = z
   .enum([
-    "fuera",
+    "sin_turno",
     "por_iniciar",
     "en_jornada",
     "en_colacion",
-    "en_jornada_post_colacion",
     "terminada",
-    "jornada_terminada_anomalia",
-    "no_programado",
+    "anomalia",
     "ausente",
   ])
   .openapi("ClockingStatus");
@@ -206,7 +210,7 @@ export const CorrectionRequestRecordSchema = z
     originalValue: z.string(),
     requestedValue: z.string(),
     reason: z.string(),
-    status: z.string(),
+    status: z.enum(["pending", "approved", "rejected"]),
     rejectionReason: z.string().nullable(),
     resolvedBy: z.string().nullable(),
     resolvedAt: z.iso.datetime().nullable(),

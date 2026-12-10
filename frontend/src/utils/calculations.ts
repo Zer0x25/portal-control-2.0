@@ -178,22 +178,21 @@ export const getEmployeeClockingStatus = (
   record: DailyTimeRecord | null | undefined,
 ): ClockingStatus => {
   if (!record || !record.status) {
-    return "fuera";
+    return "sin_turno";
   }
 
   switch (record.status) {
     case "AnomaliaManual":
-      return "jornada_terminada_anomalia";
+      return "anomalia";
     case "Completado":
       return "terminada";
     case "Laborando":
     case "Colacion":
-      if (record.finColacionTimestamp) return "en_jornada_post_colacion";
-      if (record.inicioColacionTimestamp) return "en_colacion";
+      if (record.inicioColacionTimestamp && !record.finColacionTimestamp) return "en_colacion";
       if (record.entradaTimestamp) return "en_jornada";
       // This case should not happen if status is active, but as a fallback:
-      return "fuera";
+      return "sin_turno";
     default:
-      return "fuera";
+      return "sin_turno";
   }
 };

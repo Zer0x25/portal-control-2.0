@@ -208,10 +208,10 @@
               "Supervisor",
               "Super_Administrador",
               "Administrador",
-              "Fiscalizador",
-              "Archivado"
+              "Fiscalizador"
             ]
           },
+          "isArchived": { "type": "boolean" },
           "employeeId": { "type": "string", "nullable": true },
           "mustChangePassword": { "type": "boolean" }
         }
@@ -239,10 +239,11 @@
               "Supervisor",
               "Super_Administrador",
               "Administrador",
-              "Fiscalizador",
-              "Archivado"
+              "Fiscalizador"
             ]
           },
+          "isArchived": { "type": "boolean" },
+          "archivedAt": { "type": "string", "nullable": true },
           "employeeId": { "type": "string", "nullable": true },
           "mustChangePassword": { "type": "boolean" },
           "mfaEnabled": { "type": "boolean" },
@@ -306,6 +307,7 @@
           "Ausente",
           "Permiso Especial",
           "Vacaciones",
+          "Licencia Médica",
           "DiaLibre",
           "SinMarcajeTurnoAsignado",
           "Feriado"
@@ -314,14 +316,12 @@
       "ClockingStatus": {
         "type": "string",
         "enum": [
-          "fuera",
+          "sin_turno",
           "por_iniciar",
           "en_jornada",
           "en_colacion",
-          "en_jornada_post_colacion",
           "terminada",
-          "jornada_terminada_anomalia",
-          "no_programado",
+          "anomalia",
           "ausente"
         ]
       },
@@ -352,7 +352,7 @@
           "inicioColacion": { "type": "string", "nullable": true },
           "finColacion": { "type": "string", "nullable": true },
           "salida": { "type": "string", "nullable": true },
-          "status": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/TimeRecordStatus" },
           "source": { "type": "string" },
           "justification": { "type": "string", "nullable": true }
         },
@@ -400,7 +400,7 @@
           "originalValue": { "type": "string" },
           "requestedValue": { "type": "string" },
           "reason": { "type": "string" },
-          "status": { "type": "string" },
+          "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
           "rejectionReason": { "type": "string", "nullable": true },
           "resolvedBy": { "type": "string", "nullable": true },
           "resolvedAt": { "type": "string", "nullable": true, "format": "date-time" },

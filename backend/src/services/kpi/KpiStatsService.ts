@@ -11,28 +11,15 @@ import { KpiEngine } from "./KpiEngine";
 import { readMonthlyBreakdown, serializeMonthlyBreakdown } from "./monthlyBreakdown";
 import { KpiCache } from "./KpiCache";
 import { DailyMetric, PeriodStats } from "./types";
+import {
+  deriveAbsenceKind,
+  derivePhase,
+  normalizeStateFromTimeRecordStatus,
+} from "../../domain/dayState";
 
 const kpiCache = new KpiCache();
 
 export class KpiStatsService {
-  private static readonly STATUS_AS_STATE = new Set([
-    "Vacaciones",
-    "Licencia Médica",
-    "Permiso",
-    "Permiso Especial",
-    "Feriado",
-    "Ausente",
-    "SinMarcajeTurnoAsignado",
-    "AnomaliaManual",
-  ]);
-
-  private static normalizeStateFromTimeRecordStatus(status?: string | null): string | undefined {
-    if (!status) return undefined;
-    if (status === "Ausente") return "Ausencia no justificada";
-    if (status === "AnomaliaManual") return "Anomalía";
-    return KpiStatsService.STATUS_AS_STATE.has(status) ? status : undefined;
-  }
-
   /**
    * Core logic for calculating stats for a single employee over a period.
    * Handles both Locked (Cached) and Open (Real-time) months.
@@ -114,8 +101,10 @@ export class KpiStatsService {
 
             if (day.status === "Atraso") stats.tardinessCount++;
             else if (day.status === "Ausente") stats.absenceCount++;
-            else if (day.status === "Vacaciones") stats.vacationDays++;
-            else if (day.status === "Licencia Médica") stats.medicalLeaveDays++;
+            else if (day.absenceKind === "Vacaciones" || day.status === "Vacaciones")
+              stats.vacationDays++;
+            else if (day.absenceKind === "Licencia Médica" || day.status === "Licencia Médica")
+              stats.medicalLeaveDays++;
 
             stats.details.push(day);
           }
@@ -148,8 +137,10 @@ export class KpiStatsService {
 
           if (day.status === "Atraso") stats.tardinessCount++;
           else if (day.status === "Ausente") stats.absenceCount++;
-          else if (day.status === "Vacaciones") stats.vacationDays++;
-          else if (day.status === "Licencia Médica") stats.medicalLeaveDays++;
+          else if (day.absenceKind === "Vacaciones" || day.status === "Vacaciones")
+            stats.vacationDays++;
+          else if (day.absenceKind === "Licencia Médica" || day.status === "Licencia Médica")
+            stats.medicalLeaveDays++;
 
           stats.details.push(day);
         }
@@ -202,8 +193,12 @@ export class KpiStatsService {
       totalScheduled: calculated.reduce((sum, d) => sum + d.scheduledHours, 0),
       tardinessCount: calculated.filter((d) => d.status === "Atraso").length,
       absenceCount: calculated.filter((d) => d.status === "Ausente").length,
-      vacationDays: calculated.filter((d) => d.status === "Vacaciones").length,
-      medicalLeaveDays: calculated.filter((d) => d.status === "Licencia Médica").length,
+      vacationDays: calculated.filter(
+        (d) => d.absenceKind === "Vacaciones" || d.status === "Vacaciones",
+      ).length,
+      medicalLeaveDays: calculated.filter(
+        (d) => d.absenceKind === "Licencia Médica" || d.status === "Licencia Médica",
+      ).length,
       dailyBreakdown: serializeMonthlyBreakdown(calculated, sourceRevision),
     };
 
@@ -286,16 +281,14 @@ export class KpiStatsService {
             (r) => r.entrada && r.entrada !== "SIN REGISTRO",
           );
           const isHoliday = scheduleInfo?.isHoliday || false;
-          const stateFromRecord = KpiStatsService.normalizeStateFromTimeRecordStatus(
-            recordForDay?.status,
-          );
+          const stateFromRecord = normalizeStateFromTimeRecordStatus(recordForDay ?? undefined);
+          const recordAbsenceKind = deriveAbsenceKind(recordForDay ?? undefined);
           const isLeave =
             !!stateFromRecord ||
             !!scheduleInfo?.justificationType ||
-            (recordForDay &&
-              ["Vacaciones", "Licencia Médica", "Permiso", "Permiso Especial"].includes(
-                recordForDay.status,
-              ));
+            recordAbsenceKind === "Vacaciones" ||
+            recordAbsenceKind === "Licencia Médica" ||
+            recordAbsenceKind === "Permiso Especial";
           let scheduledShift = "Libre";
           let actualClocks = "Sin Marcaje";
           let justificationType: string | undefined = undefined;
@@ -387,6 +380,9 @@ export class KpiStatsService {
             justificationType: justificationType || (status === "Atraso" ? "Atraso" : undefined),
             isHoliday,
             status,
+            // Spec 131: ejes del día congelados en el snapshot mensual.
+            phase: derivePhase(recordForDay ?? undefined),
+            absenceKind: deriveAbsenceKind(recordForDay ?? undefined),
           };
         }),
       );

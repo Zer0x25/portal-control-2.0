@@ -209,8 +209,8 @@ export const useWorkerPortalData = () => {
   // sincronizarlo con un efecto añadía un commit tras cada cambio del registro.
   const status =
     employee && !isClockingStatusUncertain && latestEmployeeRecord
-      ? getContractClockingStatus(latestEmployeeRecord, () => "fuera")
-      : "fuera";
+      ? getContractClockingStatus(latestEmployeeRecord, () => "sin_turno")
+      : "sin_turno";
 
   const requestsMap = useMemo(() => {
     const map = new Map<string, CorrectionRequest>();

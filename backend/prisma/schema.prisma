@@ -9,31 +9,33 @@ datasource db {
 }
 
 model User {
-  id                        String          @id @default(uuid())
-  username                  String          @unique
-  email                     String?         @unique
+  id                        String               @id @default(uuid())
+  username                  String               @unique
+  email                     String?              @unique
   name                      String?
-  emailVerified             Boolean         @default(false) @map("email_verified")
+  emailVerified             Boolean              @default(false) @map("email_verified")
   image                     String?
-  passwordHash              String          @map("password_hash")
-  role                      UserRole        @default(Usuario)
-  employeeId                String?         @unique @map("employee_id")
-  createdAt                 DateTime        @default(now()) @map("created_at")
-  updatedAt                 DateTime        @default(now()) @updatedAt @map("updated_at")
-  lastLogin                 DateTime?       @map("last_login")
-  isForcePasswordChange     Boolean         @default(false) @map("is_force_password_change")
-  mfaEnabled                Boolean         @default(false) @map("mfa_enabled")
-  mfaSecret                 String?         @map("mfa_secret")
-  mfaFailedAttempts         Int             @default(0) @map("mfa_failed_attempts")
-  mfaFailureWindowStartedAt DateTime?       @map("mfa_failure_window_started_at")
-  mfaBlockedUntil           DateTime?       @map("mfa_blocked_until")
-  twoFactorEnabled          Boolean         @default(false) @map("two_factor_enabled")
+  passwordHash              String               @map("password_hash")
+  role                      UserRole             @default(Usuario)
+  employeeId                String?              @unique @map("employee_id")
+  createdAt                 DateTime             @default(now()) @map("created_at")
+  updatedAt                 DateTime             @default(now()) @updatedAt @map("updated_at")
+  lastLogin                 DateTime?            @map("last_login")
+  isForcePasswordChange     Boolean              @default(false) @map("is_force_password_change")
+  isArchived                Boolean              @default(false) @map("is_archived")
+  archivedAt                DateTime?            @map("archived_at")
+  mfaEnabled                Boolean              @default(false) @map("mfa_enabled")
+  mfaSecret                 String?              @map("mfa_secret")
+  mfaFailedAttempts         Int                  @default(0) @map("mfa_failed_attempts")
+  mfaFailureWindowStartedAt DateTime?            @map("mfa_failure_window_started_at")
+  mfaBlockedUntil           DateTime?            @map("mfa_blocked_until")
+  twoFactorEnabled          Boolean              @default(false) @map("two_factor_enabled")
   sessions                  ActiveSession[]
   betterAuthSessions        Session[]
   accounts                  Account[]
   twoFactor                 TwoFactor?
   roleAssignments           UserRoleAssignment[]
-  employee                  Employee?       @relation(fields: [employeeId], references: [id])
+  employee                  Employee?            @relation(fields: [employeeId], references: [id])
 
   @@index([updatedAt])
   @@map("users")
@@ -150,7 +152,12 @@ model TimeRecord {
   inicioColacion           String?             @map("inicio_colacion")
   finColacion              String?             @map("fin_colacion")
   salida                   String?
-  status                   String              @default("Laborando")
+  phase                    DayPhase?           @map("phase")
+  absenceKind              AbsenceKind?        @map("absence_kind")
+  reviewReason             ReviewReason?       @map("review_reason")
+  resolvedBy               String?             @map("resolved_by")
+  resolvedAt               DateTime?           @map("resolved_at")
+  resolution               String?             @map("resolution")
   source                   String              @default("SELF_SERVICE")
   justification            String?             @map("justification")
   entradaLatitude          Float?              @map("entrada_latitude")
@@ -179,6 +186,7 @@ model TimeRecord {
   @@index([employeeId])
   @@index([employeeId, date])
   @@index([employeeId, updatedAt, id], map: "idx_time_records_integrity_order")
+  @@index([phase, resolvedAt], map: "idx_time_records_phase_resolved")
   @@index([integrityHash])
   @@map("time_records")
 }
@@ -480,12 +488,12 @@ model PermissionRevision {
 /// Uso efectivo de permisos (spec 128, ADR-0037): una fila por clave del
 /// catálogo, alimentada por el tracker amortiguado del guard.
 model PermissionUsage {
-  id           String   @id @default(uuid())
-  permissionKey String  @unique @map("permission_key")
-  lastUsedAt   DateTime @map("last_used_at")
-  useCount     Int      @default(0) @map("use_count")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  id            String   @id @default(uuid())
+  permissionKey String   @unique @map("permission_key")
+  lastUsedAt    DateTime @map("last_used_at")
+  useCount      Int      @default(0) @map("use_count")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
   @@map("permission_usage")
 }
@@ -497,12 +505,35 @@ enum UserRole {
   Reloj_Control
   Fiscalizador
   Usuario
-  Archivado
 }
 
 enum EmployeeStatus {
   Activo
   Archivado
+}
+
+// Spec 130 / ADR-0038: ejes separados del estado del día. `TimeRecord.status`
+// se conserva como columna legacy dual-write hasta la Fase 4 (contract).
+enum DayPhase {
+  Laborando
+  Completado
+  AnomaliaManual
+}
+
+enum AbsenceKind {
+  Vacaciones
+  LicenciaMedica  @map("Licencia Médica")
+  PermisoEspecial @map("Permiso Especial")
+  Feriado
+  DiaLibre
+}
+
+enum ReviewReason {
+  EXCEEDED_14H
+  EXCEEDED_12H
+  BREAK_INCOMPLETE
+  MISSING_EXIT
+  MISSING_ENTRY
 }
 
 model SystemLock {

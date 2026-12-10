@@ -122,14 +122,12 @@ const WorkerPortalView: React.FC<React.PropsWithChildren<WorkerPortalViewProps>>
   } = props;
 
   const statusLabels: Record<ClockingStatus, string> = {
-    fuera: "Fuera de Jornada",
+    sin_turno: "Sin Turno / Fuera de Jornada",
     en_jornada: "En Jornada",
-    en_jornada_post_colacion: "En Jornada (Post-Colación)",
     en_colacion: "En Colación",
     terminada: "Jornada Terminada",
-    jornada_terminada_anomalia: "Jornada Cerrada (Anomalía)",
+    anomalia: "Jornada Cerrada (Anomalía)",
     por_iniciar: "Por Iniciar",
-    no_programado: "No Programado",
     ausente: "Ausente",
   };
 
@@ -152,7 +150,7 @@ const WorkerPortalView: React.FC<React.PropsWithChildren<WorkerPortalViewProps>>
     {
       id: "jornada_inicio",
       label: "Inicio Jornada",
-      statusGroup: ["fuera", "terminada", "jornada_terminada_anomalia"] as ClockingStatus[],
+      statusGroup: ["sin_turno", "terminada", "anomalia"] as ClockingStatus[],
       action: () => handleClockingAction("jornada_inicio"),
     },
     {
@@ -170,7 +168,7 @@ const WorkerPortalView: React.FC<React.PropsWithChildren<WorkerPortalViewProps>>
     {
       id: "jornada_fin",
       label: "Fin Jornada",
-      statusGroup: ["en_jornada", "en_jornada_post_colacion", "en_colacion"] as ClockingStatus[],
+      statusGroup: ["en_jornada", "en_colacion"] as ClockingStatus[],
       action: () => handleClockingAction("jornada_fin"),
     },
   ];
@@ -277,7 +275,7 @@ const WorkerPortalView: React.FC<React.PropsWithChildren<WorkerPortalViewProps>>
               <div className="flex items-center gap-3 mt-3">
                 <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-token-surface-stripe border border-token-border-subtle text-xxs font-black text-token-text-tertiary uppercase tracking-widest">
                   <div
-                    className={`w-2 h-2 rounded-full ${status === "fuera" ? "bg-token-text-tertiary" : "bg-token-status-success animate-pulse"}`}
+                    className={`w-2 h-2 rounded-full ${status === "sin_turno" ? "bg-token-text-tertiary" : "bg-token-status-success animate-pulse"}`}
                   />
                   {isClockingStatusUncertain
                     ? isClockingStatusError

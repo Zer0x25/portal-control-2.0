@@ -6,6 +6,7 @@ import {
   KpiSummaryDetails,
   PeriodStats,
 } from "./types";
+import { deriveClockingStatus, deriveLegacyStatus } from "../../domain/dayState";
 
 export class KpiFormattingService {
   buildSummaryResponse(
@@ -92,26 +93,13 @@ export class KpiFormattingService {
   }
 
   getEmployeeClockingStatus(record: TimeRecord | null | undefined): string {
-    if (!record || !record.status) return "fuera";
-    switch (record.status) {
-      case "AnomaliaManual":
-        return "jornada_terminada_anomalia";
-      case "Completado":
-        return "terminada";
-      case "Laborando":
-      case "Colacion":
-        if (record.finColacion) return "en_jornada_post_colacion";
-        if (record.inicioColacion) return "en_colacion";
-        if (record.entrada) return "en_jornada";
-        return "fuera";
-      default:
-        return "fuera";
-    }
+    return deriveClockingStatus(record);
   }
 
   enrichRecord(rec: TimeRecord): EnrichedRecord {
     return {
       ...rec,
+      status: deriveLegacyStatus(rec),
       entradaTimestamp: rec.entrada ? new Date(rec.entrada).getTime() : null,
       inicioColacionTimestamp: rec.inicioColacion ? new Date(rec.inicioColacion).getTime() : null,
       finColacionTimestamp: rec.finColacion ? new Date(rec.finColacion).getTime() : null,

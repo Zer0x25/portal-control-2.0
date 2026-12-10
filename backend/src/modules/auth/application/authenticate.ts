@@ -6,6 +6,7 @@ export interface AuthUser {
   employeeId?: string | null;
   jti?: string | null;
   isForcePasswordChange?: boolean;
+  isArchived?: boolean;
   /** Permisos efectivos decorados por el resolver de plataforma (spec 124). */
   permissions?: string[];
   mfaEnabled?: boolean;
@@ -113,7 +114,7 @@ export function createAuthenticate(deps: AuthenticationDependencies) {
         if (baSession.expiresAt < deps.now()) throw new AuthError("Sesión expirada");
         const baUser = await deps.users.find(baSession.userId);
         if (!baUser) throw new AuthError("Usuario no encontrado");
-        if (baUser.role === "Archivado") {
+        if (baUser.isArchived) {
           throw new ForbiddenError("Acceso denegado: Su cuenta de usuario está archivada");
         }
         assertAllowedWhileForcePasswordChange(baUser, requestPath, requestMethod);
@@ -167,7 +168,7 @@ export function createAuthenticate(deps: AuthenticationDependencies) {
       await deps.sessions.touch(session.id, now).catch(() => {});
     const dbUser = await deps.users.find(session.userId);
     if (!dbUser) throw new AuthError("Usuario no encontrado");
-    if (dbUser.role === "Archivado") {
+    if (dbUser.isArchived) {
       throw new ForbiddenError("Acceso denegado: Su cuenta de usuario está archivada");
     }
     assertAllowedWhileForcePasswordChange(dbUser, requestPath, requestMethod);

@@ -221,10 +221,7 @@ export class ExportService {
         },
         employeeId: { in: employees.map((e) => e.id) },
         isDeleted: false,
-        OR: [
-          { salida: null, entrada: { not: null } },
-          { status: { in: ["CierreAutomatico", "AnomaliaManual"] } },
-        ],
+        OR: [{ salida: null, entrada: { not: null } }, { phase: "AnomaliaManual" }],
       },
     });
 
@@ -233,12 +230,7 @@ export class ExportService {
       return {
         date: r.date,
         employeeName: emp?.name || r.employeeName,
-        anomalyType:
-          r.status === "CierreAutomatico"
-            ? "Cierre Automático"
-            : r.status === "AnomaliaManual"
-              ? "Anomalía Manual"
-              : "Sin Salida",
+        anomalyType: r.phase === "AnomaliaManual" ? "Anomalía Manual" : "Sin Salida",
         details: `Entrada: ${r.entrada}${r.salida ? ` | Salida Auto: ${r.salida}` : ""}`,
       };
     });
