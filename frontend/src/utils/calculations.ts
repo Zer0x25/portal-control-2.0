@@ -1,5 +1,6 @@
 import {
   DailyTimeRecord,
+  DayPhase,
   EmployeeDailyScheduleInfo,
   Employee,
   LeaveRecord,
@@ -81,6 +82,26 @@ export type DailyHours = {
     | "Sin Marcación de Salida";
 };
 
+/**
+ * Fase del día con precedencia de ejes (spec 137): espeja el `derivePhase`
+ * del backend — la fase persistida gana; sin fase, se mapea desde `status`
+ * (fallback para registros sintéticos/KPI/cache local que no traen ejes).
+ */
+const deriveRecordPhase = (record: DailyTimeRecord): DayPhase | null => {
+  if (record.phase) return record.phase;
+  switch (record.status) {
+    case "Laborando":
+    case "Colacion":
+      return "Laborando";
+    case "Completado":
+      return "Completado";
+    case "AnomaliaManual":
+      return "AnomaliaManual";
+    default:
+      return null;
+  }
+};
+
 export const calculateDailyHours = (
   record: DailyTimeRecord,
   scheduleInfo: EmployeeDailyScheduleInfo | null,
@@ -123,8 +144,8 @@ export const calculateDailyHours = (
     // If it IS a Sunday holiday, it falls through to the normal calculation below.
   }
 
-  // Special Case: Automatic Closure Anomaly
-  if (record.status === "AnomaliaManual" && !record.salida) {
+  // Special Case: Automatic Closure Anomaly (spec 137: fase persistida gana)
+  if (deriveRecordPhase(record) === "AnomaliaManual" && !record.salida) {
     return {
       scheduledHours: parseFloat(scheduledHours.toFixed(2)),
       workedHours: parseFloat(scheduledHours.toFixed(2)),
@@ -145,11 +166,7 @@ export const calculateDailyHours = (
 
   // Case 4: Any unjustified absence (no clock-in, anomalies, etc.) should result in zero difference hours.
   // We identify this if workedHours is 0 on a scheduled day, for a record that isn't active in-progress.
-  if (
-    scheduleInfo?.isWorkDay &&
-    workedHours === 0 &&
-    !["Laborando", "Colacion"].includes(record.status)
-  ) {
+  if (scheduleInfo?.isWorkDay && workedHours === 0 && deriveRecordPhase(record) !== "Laborando") {
     return {
       scheduledHours: parseFloat(scheduledHours.toFixed(2)),
       workedHours: 0,
@@ -177,20 +194,19 @@ export const calculateDailyHours = (
 export const getEmployeeClockingStatus = (
   record: DailyTimeRecord | null | undefined,
 ): ClockingStatus => {
-  if (!record || !record.status) {
+  if (!record) {
     return "sin_turno";
   }
 
-  switch (record.status) {
+  switch (deriveRecordPhase(record)) {
     case "AnomaliaManual":
       return "anomalia";
     case "Completado":
       return "terminada";
     case "Laborando":
-    case "Colacion":
       if (record.inicioColacionTimestamp && !record.finColacionTimestamp) return "en_colacion";
       if (record.entradaTimestamp) return "en_jornada";
-      // This case should not happen if status is active, but as a fallback:
+      // This case should not happen if the phase is active, but as a fallback:
       return "sin_turno";
     default:
       return "sin_turno";
