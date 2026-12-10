@@ -81,8 +81,15 @@ exports[`API Contract > Swagger specification should match the saved snapshot 1`
           "clockingStatus": {
             "$ref": "#/components/schemas/ClockingStatus",
           },
+          "createdAt": {
+            "type": "string",
+          },
           "date": {
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string",
+          },
+          "deletedAt": {
+            "nullable": true,
             "type": "string",
           },
           "employeeArea": {
@@ -104,6 +111,14 @@ exports[`API Contract > Swagger specification should match the saved snapshot 1`
           "entrada": {
             "nullable": true,
             "type": "string",
+          },
+          "entradaLatitude": {
+            "nullable": true,
+            "type": "number",
+          },
+          "entradaLongitude": {
+            "nullable": true,
+            "type": "number",
           },
           "entradaTimestamp": {
             "nullable": true,
@@ -185,6 +200,14 @@ exports[`API Contract > Swagger specification should match the saved snapshot 1`
             "nullable": true,
             "type": "string",
           },
+          "salidaLatitude": {
+            "nullable": true,
+            "type": "number",
+          },
+          "salidaLongitude": {
+            "nullable": true,
+            "type": "number",
+          },
           "salidaTimestamp": {
             "nullable": true,
             "type": "number",
@@ -220,6 +243,9 @@ exports[`API Contract > Swagger specification should match the saved snapshot 1`
             "$ref": "#/components/schemas/TimeRecordStatus",
           },
           "syncStatus": {
+            "type": "string",
+          },
+          "updatedAt": {
             "type": "string",
           },
           "workedHours": {

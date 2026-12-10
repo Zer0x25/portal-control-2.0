@@ -122,6 +122,25 @@ function whereForLegacyStatus(status: string): Prisma.TimeRecordWhereInput {
   }
 }
 
+const INTEGRITY_FIELDS = [
+  "integrityHash",
+  "integrityPrevHash",
+  "integrityAlgo",
+  "integrityVersion",
+  "integrityCheckedAt",
+] as const;
+
+/**
+ * Copia sin los campos internos de la cadena de integridad (spec 139):
+ * las respuestas de registros no los exponen; la verificación vive en su
+ * endpoint dedicado. Patrón `delete` por el ratchet no-unused-vars.
+ */
+function stripIntegrityFields<T extends object>(row: T): T {
+  const copy = { ...(row as Record<string, unknown>) };
+  for (const field of INTEGRITY_FIELDS) delete copy[field];
+  return copy as T;
+}
+
 export class TimeRecordService {
   private static readonly kpiFormattingService = new KpiFormattingService();
 
@@ -159,7 +178,7 @@ export class TimeRecordService {
 
     // 1. Basic Enrichement (Legacy/Persistence Sync)
     const enriched = {
-      ...rec,
+      ...stripIntegrityFields(rec),
       // Spec 132: status computado desde los ejes (columna eliminada).
       status: deriveLegacyStatus(rec),
       entradaTimestamp: rec.entrada ? new Date(rec.entrada).getTime() : null,
@@ -481,7 +500,7 @@ export class TimeRecordService {
         },
       });
 
-      return saved;
+      return stripIntegrityFields(saved);
     });
   }
 

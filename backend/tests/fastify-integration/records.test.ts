@@ -11,6 +11,23 @@ import { timeRecordIntegrityService } from "../../src/services/timeRecordIntegri
 import { getChileDateISO } from "../../src/utils/timeUtils";
 import { assertConnectedToTestDb, resetIntegrationDb } from "../integration/_support/testDb";
 import { httpClient } from "./_support/http";
+import { readFileSync } from "node:fs";
+
+// Spec 139: conformance runtime↔contrato — las respuestas de registros solo
+// deben emitir claves declaradas en swagger.json (y ninguna integrity*).
+const swaggerSpec = JSON.parse(
+  readFileSync(new URL("../../docs/swagger.json", import.meta.url), "utf8"),
+) as { components: { schemas: Record<string, { properties?: Record<string, unknown> }> } };
+const declaredKeys = (schema: string) =>
+  new Set(Object.keys(swaggerSpec.components.schemas[schema]?.properties ?? {}));
+const recordContractKeys = declaredKeys("AttendanceRecordResponse");
+const listContractKeys = declaredKeys("TimeRecordListResponse");
+const punchContractKeys = declaredKeys("PunchResponse");
+const expectConformsTo = (body: unknown, declared: Set<string>) => {
+  expect(Object.keys(body as Record<string, unknown>).filter((key) => !declared.has(key))).toEqual(
+    [],
+  );
+};
 let fastify: FastifyInstance, token: string, actorId: string;
 const employee = {
   id: "records-emp",
@@ -84,6 +101,9 @@ describe("Spec 014 records on Fastify", () => {
     expect(typeof created.body.id).toBe("string");
     // Spec 134: el save retorna la fila cruda con ejes declarados (Ausente = sin ejes).
     expect(created.body).toMatchObject({ phase: null, absenceKind: null, reviewReason: null });
+    // Spec 139: conformancia con el contrato declarado (sin campos integrity*).
+    expect([...recordContractKeys].some((key) => key.startsWith("integrity"))).toBe(false);
+    expectConformsTo(created.body, recordContractKeys);
     const reused = await http("POST", "/api/records", write({ status: "Vacaciones" }));
     expect(reused.status).toBe(200);
     expect(reused.body.id).toBe(created.body.id);
@@ -99,6 +119,8 @@ describe("Spec 014 records on Fastify", () => {
       absenceKind: "Vacaciones",
       reviewReason: null,
     });
+    expectConformsTo(list.body, listContractKeys);
+    expectConformsTo(list.body.data[0], recordContractKeys);
     const verified = await http(
       "GET",
       `/api/records/integrity/verify?employeeId=${employee.id}&from=${today()}&to=${today()}`,
@@ -391,6 +413,8 @@ describe("Spec 014 records on Fastify", () => {
       absenceKind: null,
       status: "Completado",
     });
+    expectConformsTo(exit.body, punchContractKeys);
+    expectConformsTo(exit.body.record, recordContractKeys);
     expect(
       await prismaDirect.timeRecord.findUniqueOrThrow({ where: { id: created.body.id } }),
     ).toMatchObject({ phase: "Completado", absenceKind: null });
@@ -416,6 +440,7 @@ describe("Spec 014 records on Fastify", () => {
       resolvedBy: "records-admin",
     });
     expect(typeof resolved.body.resolvedAt).toBe("string");
+    expectConformsTo(resolved.body, recordContractKeys);
     const resolvedRow = await prismaDirect.timeRecord.findUniqueOrThrow({
       where: { id: created.body.id },
     });

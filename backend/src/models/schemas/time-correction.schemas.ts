@@ -120,6 +120,14 @@ export const AttendanceRecordResponseSchema = z
     syncStatus: z.string().optional(),
     lastModified: z.number().optional(),
     isDeleted: z.boolean().optional(),
+    // Spec 139: campos públicos que el runtime ya emitía sin declarar.
+    createdAt: z.string().optional(),
+    updatedAt: z.string().optional(),
+    deletedAt: z.string().nullable().optional(),
+    entradaLatitude: z.number().nullable().optional(),
+    entradaLongitude: z.number().nullable().optional(),
+    salidaLatitude: z.number().nullable().optional(),
+    salidaLongitude: z.number().nullable().optional(),
   })
   .openapi("AttendanceRecordResponse");
 
