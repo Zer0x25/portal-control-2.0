@@ -6,6 +6,7 @@ import {
   useControlInternoEnabledQuery,
 } from "../../../hooks/queries/useConfigQuery";
 import { TIME_RECORD_STATUS_CONFIG } from "../../../utils/mappings";
+import { isOpenRecord } from "../../../utils/calculations";
 
 interface UseQuickActionModalControllerParams {
   isOpen: boolean;
@@ -51,7 +52,7 @@ export const useQuickActionModalController = ({
   const isJustified = Boolean(
     record?.justification && record.justification.type !== "SYSTEM_ANOMALY",
   );
-  const isShiftOpen = Boolean(record && ["Laborando", "Colacion"].includes(record.status));
+  const isShiftOpen = Boolean(record && isOpenRecord(record));
 
   const statusConfig = (() => {
     if (!record) {

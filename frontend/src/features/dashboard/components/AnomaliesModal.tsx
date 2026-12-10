@@ -6,6 +6,7 @@ import LoadingSpinner from "../../../components/ui/LoadingSpinner";
 import DashboardRow from "./ui/DashboardRow";
 import { ExclamationTriangleIcon, ShieldIcon } from "../../../components/ui/icons/index";
 import { TIME_RECORD_STATUS_CONFIG } from "../../../utils/mappings";
+import { isOpenRecord } from "../../../utils/calculations";
 import type { TeamAnomalyRecord } from "../../../types";
 import type { TimeRecordStatus } from "../../../types/time";
 
@@ -18,7 +19,7 @@ const describeAnomaly = (anomaly: TeamAnomalyRecord) => {
       config: TIME_RECORD_STATUS_CONFIG.SinMarcajeTurnoAsignado,
     };
   }
-  if (anomaly.status === "Laborando" || anomaly.status === "Colacion") {
+  if (isOpenRecord(anomaly)) {
     return {
       label: "Jornada Excedida",
       detail: "Turno abierto por más de 14 horas sin justificación.",

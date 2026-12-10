@@ -3,6 +3,8 @@ import {
   calculateHoursBetween,
   calculateDailyHours,
   getEmployeeClockingStatus,
+  isAnomalyRecord,
+  isOpenRecord,
 } from "./calculations";
 import { DailyTimeRecord, EmployeeDailyScheduleInfo, Employee } from "../types/index";
 
@@ -247,5 +249,64 @@ describe("getEmployeeClockingStatus", () => {
     );
     expect(result.justificationType).toBe("Sin Marcación de Salida");
     expect(result.workedHours).toBe(8);
+  });
+});
+
+// Spec 138: predicados de componente por ejes, con fallback por status.
+describe("record predicates by axes", () => {
+  it("isOpenRecord prefers the persisted phase and falls back to status", () => {
+    expect(isOpenRecord({ ...mockRecordBase, status: "Ausente", phase: "Laborando" })).toBe(true);
+    expect(isOpenRecord({ ...mockRecordBase, status: "Colacion" })).toBe(true);
+    expect(isOpenRecord({ ...mockRecordBase, status: "Laborando", phase: "Completado" })).toBe(
+      false,
+    );
+    expect(isOpenRecord({ ...mockRecordBase, status: "Completado" })).toBe(false);
+  });
+
+  it("isAnomalyRecord detects the fused SinMarcaje axes case the API no longer labels", () => {
+    expect(
+      isAnomalyRecord({
+        ...mockRecordBase,
+        status: "Ausente",
+        phase: null,
+        absenceKind: null,
+        entrada: "2026-01-10T08:00:00Z",
+        resolvedAt: null,
+      }),
+    ).toBe(true);
+    expect(isAnomalyRecord({ ...mockRecordBase, status: "Ausente", phase: "AnomaliaManual" })).toBe(
+      true,
+    );
+  });
+
+  it("isAnomalyRecord excludes resolved and justified-absence records", () => {
+    expect(
+      isAnomalyRecord({
+        ...mockRecordBase,
+        status: "Ausente",
+        phase: null,
+        absenceKind: null,
+        entrada: "2026-01-10T08:00:00Z",
+        resolvedAt: "2026-01-11T00:00:00Z",
+      }),
+    ).toBe(false);
+    expect(
+      isAnomalyRecord({
+        ...mockRecordBase,
+        status: "Vacaciones",
+        phase: null,
+        absenceKind: "Vacaciones",
+        entrada: "2026-01-10T08:00:00Z",
+      }),
+    ).toBe(false);
+    expect(
+      isAnomalyRecord({ ...mockRecordBase, status: "Ausente", phase: null, absenceKind: null }),
+    ).toBe(false);
+  });
+
+  it("isAnomalyRecord falls back to legacy status when axes are absent", () => {
+    expect(isAnomalyRecord({ ...mockRecordBase, status: "SinMarcajeTurnoAsignado" })).toBe(true);
+    expect(isAnomalyRecord({ ...mockRecordBase, status: "AnomaliaManual" })).toBe(true);
+    expect(isAnomalyRecord({ ...mockRecordBase, status: "Ausente" })).toBe(false);
   });
 });

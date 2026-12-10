@@ -12,6 +12,7 @@ import {
 import CinematicModal from "../../../components/ui/CinematicModal";
 import IconBox from "../../../components/ui/IconBox";
 import { IndustrialIndicator } from "../../../components/ui/IndustrialIndicator";
+import { isAnomalyRecord } from "../../../utils/calculations";
 
 interface QuickActionModalViewProps {
   isOpen: boolean;
@@ -150,27 +151,26 @@ const QuickActionModalView: React.FC<QuickActionModalViewProps> = ({
         </Button>
       </div>
 
-      {(record.status === "AnomaliaManual" || record.status === "SinMarcajeTurnoAsignado") &&
-        onResolveAnomaly && (
-          <div className="mt-4 pt-4 border-t border-token-border-subtle">
-            <Button
-              variant="none"
-              onClick={() => onResolveAnomaly(record)}
-              disabled={!isArmed || isLocked}
-              title={isLocked ? "Bloqueado por cierre" : ""}
-              className={`w-full flex items-center justify-center gap-3 h-14 shadow-md transition-all group hover:scale-[1.02] active:scale-[0.98] ${
-                !isArmed || isLocked
-                  ? "bg-token-status-warning/10 text-token-status-warning-text/40 border border-token-status-warning/20 shadow-none"
-                  : "bg-token-accent-brand text-token-text-onAccent border border-token-accent-brand shadow-md hover:bg-token-accent-brand"
-              }`}
-            >
-              <WrenchScrewdriverIcon className="w-5 h-5 opacity-70 group-hover:opacity-100 transition-opacity" />
-              <span className="text-[10px] font-black uppercase tracking-widest">
-                Resolver Anomalía
-              </span>
-            </Button>
-          </div>
-        )}
+      {isAnomalyRecord(record) && onResolveAnomaly && (
+        <div className="mt-4 pt-4 border-t border-token-border-subtle">
+          <Button
+            variant="none"
+            onClick={() => onResolveAnomaly(record)}
+            disabled={!isArmed || isLocked}
+            title={isLocked ? "Bloqueado por cierre" : ""}
+            className={`w-full flex items-center justify-center gap-3 h-14 shadow-md transition-all group hover:scale-[1.02] active:scale-[0.98] ${
+              !isArmed || isLocked
+                ? "bg-token-status-warning/10 text-token-status-warning-text/40 border border-token-status-warning/20 shadow-none"
+                : "bg-token-accent-brand text-token-text-onAccent border border-token-accent-brand shadow-md hover:bg-token-accent-brand"
+            }`}
+          >
+            <WrenchScrewdriverIcon className="w-5 h-5 opacity-70 group-hover:opacity-100 transition-opacity" />
+            <span className="text-[10px] font-black uppercase tracking-widest">
+              Resolver Anomalía
+            </span>
+          </Button>
+        </div>
+      )}
     </div>
   );
 
