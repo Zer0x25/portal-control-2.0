@@ -5412,6 +5412,8 @@ export interface components {
       syncStatus?: string;
       lastModified?: number;
     };
+    /** @enum {string} */
+    AbsenceKind: "Vacaciones" | "LicenciaMedica" | "PermisoEspecial" | "Feriado" | "DiaLibre";
     AttendanceRecordResponse: {
       id?: string;
       employeeId: string;
@@ -5421,6 +5423,12 @@ export interface components {
       employeeWorkdayType?: string;
       date: string;
       status?: components["schemas"]["TimeRecordStatus"];
+      phase?: components["schemas"]["DayPhase"];
+      absenceKind?: components["schemas"]["AbsenceKind"] & unknown;
+      reviewReason?: components["schemas"]["ReviewReason"];
+      resolvedBy?: string | null;
+      resolvedAt?: string | null;
+      resolution?: string | null;
       entrada?: string | null;
       inicioColacion?: string | null;
       finColacion?: string | null;
@@ -5461,6 +5469,16 @@ export interface components {
       | "DiaLibre"
       | "SinMarcajeTurnoAsignado"
       | "Feriado";
+    /** @enum {string|null} */
+    DayPhase: "Laborando" | "Completado" | "AnomaliaManual" | null;
+    /** @enum {string|null} */
+    ReviewReason:
+      | "EXCEEDED_14H"
+      | "EXCEEDED_12H"
+      | "BREAK_INCOMPLETE"
+      | "MISSING_EXIT"
+      | "MISSING_ENTRY"
+      | null;
     /** @enum {string} */
     ClockingStatus:
       | "sin_turno"

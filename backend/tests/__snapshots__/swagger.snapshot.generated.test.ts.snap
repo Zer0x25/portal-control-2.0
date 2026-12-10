@@ -5,6 +5,16 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
   "components": {
     "parameters": {},
     "schemas": {
+      "AbsenceKind": {
+        "enum": [
+          "Vacaciones",
+          "LicenciaMedica",
+          "PermisoEspecial",
+          "Feriado",
+          "DiaLibre",
+        ],
+        "type": "string",
+      },
       "ApiResponse": {
         "properties": {
           "message": {
@@ -55,6 +65,16 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
       },
       "AttendanceRecordResponse": {
         "properties": {
+          "absenceKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AbsenceKind",
+              },
+              {
+                "nullable": true,
+              },
+            ],
+          },
           "attendanceStatus": {
             "$ref": "#/components/schemas/AttendanceStatus",
           },
@@ -128,6 +148,24 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
           },
           "overtimeHours": {
             "type": "number",
+          },
+          "phase": {
+            "$ref": "#/components/schemas/DayPhase",
+          },
+          "resolution": {
+            "nullable": true,
+            "type": "string",
+          },
+          "resolvedAt": {
+            "nullable": true,
+            "type": "string",
+          },
+          "resolvedBy": {
+            "nullable": true,
+            "type": "string",
+          },
+          "reviewReason": {
+            "$ref": "#/components/schemas/ReviewReason",
           },
           "salida": {
             "nullable": true,
@@ -782,6 +820,16 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
           "alerts",
         ],
         "type": "object",
+      },
+      "DayPhase": {
+        "enum": [
+          "Laborando",
+          "Completado",
+          "AnomaliaManual",
+          null,
+        ],
+        "nullable": true,
+        "type": "string",
       },
       "Department": {
         "properties": {
@@ -2383,6 +2431,18 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
           "filename",
         ],
         "type": "object",
+      },
+      "ReviewReason": {
+        "enum": [
+          "EXCEEDED_14H",
+          "EXCEEDED_12H",
+          "BREAK_INCOMPLETE",
+          "MISSING_EXIT",
+          "MISSING_ENTRY",
+          null,
+        ],
+        "nullable": true,
+        "type": "string",
       },
       "ScheduleInfo": {
         "properties": {

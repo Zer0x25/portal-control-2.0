@@ -257,6 +257,10 @@
         "required": ["id", "username", "role"],
         "additionalProperties": false
       },
+      "AbsenceKind": {
+        "type": "string",
+        "enum": ["Vacaciones", "LicenciaMedica", "PermisoEspecial", "Feriado", "DiaLibre"]
+      },
       "AttendanceRecordResponse": {
         "type": "object",
         "properties": {
@@ -268,6 +272,14 @@
           "employeeWorkdayType": { "type": "string" },
           "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
           "status": { "$ref": "#/components/schemas/TimeRecordStatus" },
+          "phase": { "$ref": "#/components/schemas/DayPhase" },
+          "absenceKind": {
+            "allOf": [{ "$ref": "#/components/schemas/AbsenceKind" }, { "nullable": true }]
+          },
+          "reviewReason": { "$ref": "#/components/schemas/ReviewReason" },
+          "resolvedBy": { "type": "string", "nullable": true },
+          "resolvedAt": { "type": "string", "nullable": true },
+          "resolution": { "type": "string", "nullable": true },
           "entrada": { "type": "string", "nullable": true },
           "inicioColacion": { "type": "string", "nullable": true },
           "finColacion": { "type": "string", "nullable": true },
@@ -311,6 +323,23 @@
           "DiaLibre",
           "SinMarcajeTurnoAsignado",
           "Feriado"
+        ]
+      },
+      "DayPhase": {
+        "type": "string",
+        "nullable": true,
+        "enum": ["Laborando", "Completado", "AnomaliaManual", null]
+      },
+      "ReviewReason": {
+        "type": "string",
+        "nullable": true,
+        "enum": [
+          "EXCEEDED_14H",
+          "EXCEEDED_12H",
+          "BREAK_INCOMPLETE",
+          "MISSING_EXIT",
+          "MISSING_ENTRY",
+          null
         ]
       },
       "ClockingStatus": {

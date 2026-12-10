@@ -26,6 +26,12 @@ export interface DailyTimeRecord extends Syncable {
   employeeWorkdayType: string;
   date: string; // YYYY-MM-DD
   status: TimeRecordStatus;
+  phase?: DayPhase | null;
+  absenceKind?: AbsenceKind | null;
+  reviewReason?: ReviewReason | null;
+  resolvedBy?: string | null;
+  resolvedAt?: string | null;
+  resolution?: string | null;
   entrada?: string; // ISO-like datetime string
   inicioColacion?: string;
   finColacion?: string;
@@ -53,6 +59,19 @@ export type AttendanceStatus =
   | "Permiso Especial"
   | "Feriado"
   | "DiaLibre";
+
+/**
+ * Ejes persistidos del estado del día (spec 134): declarados en
+ * `AttendanceRecordResponse` del SDK. `absenceKind` viaja en DbValue
+ * (sin espacios), tal como persiste en BD.
+ */
+export type DayPhase = "Laborando" | "Completado" | "AnomaliaManual";
+
+export type AbsenceKind =
+  "Vacaciones" | "LicenciaMedica" | "PermisoEspecial" | "Feriado" | "DiaLibre";
+
+export type ReviewReason =
+  "EXCEEDED_14H" | "EXCEEDED_12H" | "BREAK_INCOMPLETE" | "MISSING_EXIT" | "MISSING_ENTRY";
 
 export interface AttendanceRecord extends DailyTimeRecord {
   workedHours?: number;

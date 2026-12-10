@@ -72,6 +72,9 @@ Negativas / costos aceptados:
 - Fase 4c (spec 133): adaptador puente de `db.ts` retirado tras migrar todos
   los writes de tests/scripts a los ejes; sin deuda de vocabulario legacy en
   la capa Prisma.
+- Contrato API (spec 134): los ejes se declaran en `AttendanceRecordResponse`
+  (OpenAPI + SDK frontend); la adopción por la UI queda como incremento
+  posterior.
 
 ## Referencias
 
