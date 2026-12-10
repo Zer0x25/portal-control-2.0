@@ -53,7 +53,7 @@ async function seedRecord(patch = {}) {
       employeeWorkdayType: "Normal",
       date: today(),
       entrada: correctionEntrada(),
-      status: "AnomaliaManual",
+      phase: "AnomaliaManual",
       ...patch,
     },
   });
@@ -121,7 +121,7 @@ describe("Spec 016 leaves/corrections on Fastify", () => {
     () => token,
   );
   it("materializes Chile dates, preserves punched records and seals generated rows", async () => {
-    const punched = await seedRecord({ date: date(1), status: "En Curso" });
+    const punched = await seedRecord({ date: date(1), phase: null, absenceKind: null });
     const response = await http(
       "POST",
       "/api/leaves",
@@ -164,7 +164,7 @@ describe("Spec 016 leaves/corrections on Fastify", () => {
     expect(saved.status).toBe(201);
     await prismaDirect.timeRecord.updateMany({
       where: { date: date(2) },
-      data: { entrada: `${date(2)}T12:00:00.000Z`, status: "En Curso" },
+      data: { entrada: `${date(2)}T12:00:00.000Z`, phase: null, absenceKind: null },
     });
     expect(
       (await http("POST", "/api/leaves", leave({ id: "leave-edit", endDate: date(3) }))).status,
@@ -280,7 +280,7 @@ describe("Spec 016 leaves/corrections on Fastify", () => {
       isDeleted: true,
       deletedAt: new Date(),
       justification: "manual",
-      status: "Laborando",
+      phase: "Laborando",
     });
     await http(
       "POST",
@@ -315,7 +315,8 @@ describe("Spec 016 leaves/corrections on Fastify", () => {
         date: date(1),
         entrada: null,
         [field]: `${date(1)}T12:00:00.000Z`,
-        status: "En Curso",
+        phase: null,
+        absenceKind: null,
       });
       await http("POST", "/api/leaves", leave({ id: "punched", endDate: date(1) }));
       await http("DELETE", "/api/leaves/punched");

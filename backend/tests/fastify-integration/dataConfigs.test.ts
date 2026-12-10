@@ -505,7 +505,7 @@ describe("Spec020 data/configs on Fastify", () => {
         employeeId: "closure-emp",
         employeeName: "Employee",
         date: "2020-01-01",
-        status: "AnomaliaManual",
+        phase: "AnomaliaManual",
       },
     });
     const validation = await http("GET", "/api/configs/validate-closure?date=2020-01-01");

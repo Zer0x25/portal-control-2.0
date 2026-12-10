@@ -54,7 +54,7 @@ beforeEach(async () => {
         employeeWorkdayType: "Normal",
         employeePosition: "Operador",
         date: "2026-10-01",
-        status: "Completado",
+        phase: "Completado",
       })),
       {
         id: "excluded",
@@ -63,7 +63,6 @@ beforeEach(async () => {
         employeeArea: "Sur",
         employeeWorkdayType: "Normal",
         date: "2026-10-01",
-        status: "Ausente",
       },
     ],
   });

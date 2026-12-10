@@ -46,7 +46,7 @@ describe("Correction approve race", () => {
         date: day,
         entrada: `${day}T12:00:00.000Z`,
         salida: `${day}T20:00:00.000Z`,
-        status: "Completado",
+        phase: "Completado",
       },
     });
     await prisma.correctionRequest.create({
@@ -112,7 +112,7 @@ describe("Correction approve race", () => {
         inicioColacion: `${day}T13:30:00.000Z`,
         finColacion: `${day}T14:25:00.000Z`,
         salida: `${day}T20:00:00.000Z`,
-        status: "Completado",
+        phase: "Completado",
       },
     });
 
@@ -161,7 +161,7 @@ describe("Correction approve race", () => {
         inicioColacion: stamp("09:00"),
         finColacion: stamp("10:00"),
         salida: stamp("12:00"),
-        status: "Completado",
+        phase: "Completado",
       },
     });
     await prisma.correctionRequest.createMany({
@@ -218,7 +218,7 @@ describe("Correction approve race", () => {
         employeeName: "Race",
         date: day,
         entrada: original,
-        status: "Laborando",
+        phase: "Laborando",
       },
     });
     const input = {
@@ -306,7 +306,7 @@ describe("Correction approve race", () => {
           employeeName: "Mixed",
           date: day,
           entrada: original,
-          status: "Laborando",
+          phase: "Laborando",
         },
       });
       await prisma.timeRecord.create({
@@ -317,7 +317,7 @@ describe("Correction approve race", () => {
           employeeName: "Mixed",
           date: day,
           entrada: original,
-          status: "Laborando",
+          phase: "Laborando",
         },
       });
       await withDirectTransaction(async (tx) => {
@@ -411,7 +411,7 @@ describe("Correction approve race", () => {
         employeeName: "Race",
         date: day,
         entrada: actual,
-        status: "Laborando",
+        phase: "Laborando",
       },
     });
     await prisma.correctionRequest.create({

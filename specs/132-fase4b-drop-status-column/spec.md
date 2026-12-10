@@ -1,6 +1,6 @@
 # Spec 132: Fase4b Drop Status Column
 
-- Estado: Implementado (Fase 4b; adaptador legacy se retira en 4c)
+- Estado: Implementado (Fase 4b; adaptador legacy retirado en spec 133, Fase 4c)
 - Autor: zer0x
 - Fecha: 2026-12-10
 - ADR relacionado: `docs/adr/0038-simplificacion-estados-registros.md`; specs 129–131
@@ -85,4 +85,4 @@ dev local no existe ninguna.
 
 - Tests: `dayState.test.ts` (deriveLegacyStatus), suites de integración existentes
   (records, kioskHardening, kpis, integrity) contra DB migrada.
-- Docs: esta spec; fila de estado en ADR-0038 queda para 4c.
+- Docs: esta spec; fila de estado en ADR-0038 cerrada en spec 133 (Fase 4c).

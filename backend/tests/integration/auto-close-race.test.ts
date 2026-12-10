@@ -58,7 +58,7 @@ async function createRecord() {
       employeeName: "AC3 QA",
       date: "2026-01-01",
       entrada: new Date(Date.now() - 15 * 3600000).toISOString(),
-      status: "Laborando",
+      phase: "Laborando",
       source: "TEST_SUITE",
     },
   });
@@ -89,13 +89,13 @@ it("commits each employee independently and retries the remaining one after a fa
   const afterFailure = await prisma.timeRecord.findMany({
     where: { id: { in: [first.id, second.id] } },
   });
-  expect(afterFailure.filter((record) => record.status === "AnomaliaManual")).toHaveLength(1);
+  expect(afterFailure.filter((record) => record.phase === "AnomaliaManual")).toHaveLength(1);
   hooks.beforeTransaction = async () => {};
   expect(await processAutoClosures()).toBe(1);
   const afterRetry = await prisma.timeRecord.findMany({
     where: { id: { in: [first.id, second.id] } },
   });
-  expect(afterRetry.every((record) => record.status === "AnomaliaManual")).toBe(true);
+  expect(afterRetry.every((record) => record.phase === "AnomaliaManual")).toBe(true);
   for (const record of [first, second]) {
     expect(
       await prisma.auditLog.count({
@@ -113,7 +113,7 @@ it("rolls back hash audit and emits no invalidation when closure audit fails", a
   try {
     await expect(processAutoClosures()).rejects.toThrow();
     const unchanged = await prisma.timeRecord.findUniqueOrThrow({ where: { id: record.id } });
-    expect(unchanged.status).toBe("Laborando");
+    expect(unchanged.phase).toBe("Laborando");
     expect(unchanged.integrityHash).toBeNull();
     expect(
       await prisma.auditLog.count({
@@ -153,14 +153,14 @@ describe.each(entries)("auto-close %s concurrency", (_label, close) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"punch:" + record.employeeId}))`;
       await tx.timeRecord.update({
         where: { id: record.id },
-        data: { salida, status: "Completado" },
+        data: { salida, phase: "Completado" },
       });
     });
     proceed.resolve();
     expect(await closing).toBe(0);
     const result = await prisma.timeRecord.findUniqueOrThrow({ where: { id: record.id } });
     expect(result.salida).toBe(salida);
-    expect(result.status).toBe("Completado");
+    expect(result.phase).toBe("Completado");
     expect(
       await prisma.auditLog.count({
         where: { action: "Cierre Automático de Turno", details: { string_contains: record.id } },
@@ -183,7 +183,7 @@ describe.each(entries)("auto-close %s concurrency", (_label, close) => {
     proceed.resolve();
     expect((await Promise.all([first, second])).sort()).toEqual([0, 1]);
     const result = await prisma.timeRecord.findUniqueOrThrow({ where: { id: record.id } });
-    expect(result.status).toBe("AnomaliaManual");
+    expect(result.phase).toBe("AnomaliaManual");
     expect(result.salida).toBeNull();
     expect(
       await prisma.auditLog.count({

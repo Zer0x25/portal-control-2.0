@@ -13,7 +13,7 @@ async function createTestRecord() {
       employeeName: "Empleado de Prueba",
       date: dateStr,
       entrada: fifteenHoursAgoStr,
-      status: "Laborando", // This status was failing before the fix!
+      phase: "Laborando",
       source: "TEST",
     },
   });

@@ -1,6 +1,6 @@
 # ADR-0038: Simplificacion Estados Registros
 
-- Estado: Aceptado (Fases 0+1 implementadas en spec 129; Fases 2–4 propuestas)
+- Estado: Aceptado (implementado completo en specs 129–133)
 - Fecha: 2026-12-10
 - Autores: zer0x
 
@@ -54,13 +54,30 @@ Positivas:
 
 Negativas / costos aceptados:
 
-- `TimeRecord.status` sigue siendo `String` libre en DB hasta la Fase 2; la
-  disciplina la impone el dominio, no la BD.
+- `TimeRecord.status` fue `String` libre en DB hasta la Fase 4b, cuando la
+  columna se eliminó (spec 132); hasta entonces la disciplina la imponía el
+  dominio, no la BD.
 - `ClockingStatus` conserva valores redundantes (`fuera`,
   `en_jornada_post_colacion`) hasta la Fase 3/4.
+
+## Cierre (specs 130–133)
+
+- Fase 2 (spec 130): ejes persistidos `phase`/`absence_kind`/`review_reason` +
+  resolución en `time_records`, con dual-write y backfill desde `status`.
+- Fase 4a (spec 131): `ClockingStatus` 9→7, `Archivado` como flag de cuenta
+  (`isArchived`) separado del rol, snapshot KPI mensual v4 con ejes por día.
+- Fase 4b (spec 132): columna `time_records.status` eliminada; la API conserva
+  el campo `status` computado vía `deriveLegacyStatus`, y el payload de
+  integridad deriva el mismo string para preservar la cadena sellada.
+- Fase 4c (spec 133): adaptador puente de `db.ts` retirado tras migrar todos
+  los writes de tests/scripts a los ejes; sin deuda de vocabulario legacy en
+  la capa Prisma.
 
 ## Referencias
 
 - `specs/129-simplificacion-estados-registros/spec.md` — alcance y ACs.
+- `specs/130-estados-dia-fase2-columnas/spec.md`, `specs/131-fase4-estados-clocking-archivado/spec.md`,
+  `specs/132-fase4b-drop-status-column/spec.md`, `specs/133-fase4c-retirar-adaptador-legacy/spec.md`
+  — ejecución por fases.
 - `backend/src/domain/dayState.ts` — implementación de la derivación única.
 - `backend/src/models/schemas/time-correction.schemas.ts:19` — enum canónico.

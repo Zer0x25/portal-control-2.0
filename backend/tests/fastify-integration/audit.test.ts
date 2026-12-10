@@ -400,7 +400,6 @@ describe("Spec022 audit on Fastify", () => {
         employeeId: employee.id,
         employeeName: employee.name,
         date: "2020-01-01",
-        status: "Presente",
       },
     });
     expect((await http("GET", "/api/audit-logs/verify-integrity")).status).toBe(200);

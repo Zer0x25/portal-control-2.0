@@ -84,7 +84,7 @@ describe("Automated Integrity Processes Integration", () => {
           employeeName: "Integrity Tester",
           date: "2026-01-01",
           entrada: fifteenHoursAgo.toISOString(),
-          status: "Laborando",
+          phase: "Laborando",
           source: "TEST_SUITE",
         },
       });
@@ -93,7 +93,7 @@ describe("Automated Integrity Processes Integration", () => {
       expect(closedCount).toBeGreaterThanOrEqual(1);
 
       const updatedRecord = await prisma.timeRecord.findUnique({ where: { id: record.id } });
-      expect(updatedRecord?.status).toBe("AnomaliaManual");
+      expect(updatedRecord?.phase).toBe("AnomaliaManual");
       expect(updatedRecord?.salida).toBeNull();
     });
   });
@@ -147,7 +147,7 @@ describe("Automated Integrity Processes Integration", () => {
         const record = await prisma.timeRecord.findFirst({
           where: { employeeId: testEmployeeId, date: yesterdayStr },
         });
-        expect(record?.status).toBe("Ausente");
+        expect(record).toMatchObject({ phase: null, absenceKind: null });
         expect(record?.source).toBe("SYSTEM_AUTO");
       } else {
         console.log(

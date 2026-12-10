@@ -114,7 +114,7 @@ describe("Spec 014 records on Fastify", () => {
           ...row,
           employeeId: employee.id,
           employeeName: employee.name,
-          status: "Completado",
+          phase: "Completado",
         },
       });
       await timeRecordIntegrityService.sealAfterMutation(prismaDirect, employee.id, row.id, {
@@ -127,7 +127,7 @@ describe("Spec 014 records on Fastify", () => {
     expect(verified.body.summary).toMatchObject({ checkedCount: 2, brokenCount: 0 });
     await prismaDirect.timeRecord.update({
       where: { id: "chain-d" },
-      data: { status: "Alterado" },
+      data: { phase: null, absenceKind: null },
     });
     const altered = await http("GET", url);
     expect(altered.status).toBe(200);

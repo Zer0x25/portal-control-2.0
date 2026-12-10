@@ -28,7 +28,7 @@ describe("Export Streaming Service", () => {
         date: `2026-01-${String((i % 28) + 1).padStart(2, "0")}`,
         entrada: "2026-01-01T08:00:00Z",
         salida: "2026-01-01T17:00:00Z",
-        status: "Completado",
+        phase: "Completado",
         source: "TEST_SUITE",
       })),
     });
