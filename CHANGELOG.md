@@ -1,5 +1,23 @@
 # Changelog
 
+## [8.49.0](https://github.com/Zer0x25/portal-control-2.0/compare/v8.48.0...v8.49.0) (2026-12-10)
+
+
+### Features
+
+* **records:** declarar ejes del estado del dia en la API de registros (spec 134) ([cdf1697](https://github.com/Zer0x25/portal-control-2.0/commit/cdf1697768a004be61aa201239e9301cc4a2f11f))
+* **records:** declarar ejes del estado del dia en la API de registros (spec 134) ([a0b8d74](https://github.com/Zer0x25/portal-control-2.0/commit/a0b8d745a5e34c24f9b4329277eed52f321888b8))
+
+
+### Bug Fixes
+
+* **ci:** preflight default con chequeos deterministas y gate de integracion DB (spec 136) ([99909e7](https://github.com/Zer0x25/portal-control-2.0/commit/99909e7beae3b0f63435d496f10eaa06aa3bbf41))
+* **ci:** preflight default con chequeos deterministas y gate de integracion DB (spec 136) ([27b39d6](https://github.com/Zer0x25/portal-control-2.0/commit/27b39d6d6383faa355e0945b9689c85210730462))
+* **records:** conformancia runtime-contrato y strip de campos de integridad (spec 139) ([afa5ef7](https://github.com/Zer0x25/portal-control-2.0/commit/afa5ef7990ba02400f8f5c940b786d24ca2f4caa))
+* **records:** conformancia runtime-contrato y strip de campos de integridad (spec 139) ([8d2f2e9](https://github.com/Zer0x25/portal-control-2.0/commit/8d2f2e9792bbf82df2532e08cd79bcbdd4873de9))
+* **tests:** corregir expectativas obsoletas en tests de integracion (spec 135) ([2e36c4b](https://github.com/Zer0x25/portal-control-2.0/commit/2e36c4b1e39130911200a1ae1d3b4e121696ff08))
+* **tests:** corregir expectativas obsoletas en tests de integracion (spec 135) ([f1afd89](https://github.com/Zer0x25/portal-control-2.0/commit/f1afd89fa03f2280af28ef40ac735a268fc714d3))
+
 ## [8.48.0](https://github.com/Zer0x25/portal-control-2.0/compare/v8.47.0...v8.48.0) (2026-12-09)
 
 
