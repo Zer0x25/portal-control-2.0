@@ -6,7 +6,7 @@ import {
   useControlInternoEnabledQuery,
 } from "../../../hooks/queries/useConfigQuery";
 import { TIME_RECORD_STATUS_CONFIG } from "../../../utils/mappings";
-import { isOpenRecord } from "../../../utils/calculations";
+import { isOpenRecord } from "../../../utils/recordState";
 
 interface UseQuickActionModalControllerParams {
   isOpen: boolean;

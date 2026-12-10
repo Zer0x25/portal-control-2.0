@@ -12,7 +12,7 @@ import {
 import CinematicModal from "../../../components/ui/CinematicModal";
 import IconBox from "../../../components/ui/IconBox";
 import { IndustrialIndicator } from "../../../components/ui/IndustrialIndicator";
-import { isAnomalyRecord } from "../../../utils/calculations";
+import { isAnomalyRecord } from "../../../utils/recordState";
 
 interface QuickActionModalViewProps {
   isOpen: boolean;

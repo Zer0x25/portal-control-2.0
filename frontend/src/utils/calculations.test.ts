@@ -3,9 +3,8 @@ import {
   calculateHoursBetween,
   calculateDailyHours,
   getEmployeeClockingStatus,
-  isAnomalyRecord,
-  isOpenRecord,
 } from "./calculations";
+import { isAnomalyRecord, isOpenRecord } from "./recordState";
 import { DailyTimeRecord, EmployeeDailyScheduleInfo, Employee } from "../types/index";
 
 // Mock data
