@@ -19,7 +19,7 @@ import {
 } from "../../../utils/formatters";
 import Button from "../../../components/ui/Button";
 import { useTimeRecordRowController } from "../hooks/useTimeRecordRowController";
-import { isOpenRecord } from "../../../utils/calculations";
+import { isOpenRecord } from "../../../utils/recordState";
 
 interface TimeRecordRowProps {
   record: AugmentedTimeRecord;

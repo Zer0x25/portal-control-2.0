@@ -6,7 +6,7 @@ import LoadingSpinner from "../../../components/ui/LoadingSpinner";
 import DashboardRow from "./ui/DashboardRow";
 import { ExclamationTriangleIcon, ShieldIcon } from "../../../components/ui/icons/index";
 import { TIME_RECORD_STATUS_CONFIG } from "../../../utils/mappings";
-import { isOpenRecord } from "../../../utils/calculations";
+import { isOpenRecord } from "../../../utils/recordState";
 import type { TeamAnomalyRecord } from "../../../types";
 import type { TimeRecordStatus } from "../../../types/time";
 

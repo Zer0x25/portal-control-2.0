@@ -8,9 +8,7 @@ test("rechazo conserva el motivo ante error y persiste el reintento en staging",
   const api = process.env.E2E_API_URL;
   test.skip(
     api !== "http://127.0.0.1:8080/api" ||
-      !["http://127.0.0.1:5199", "http://127.0.0.1:8080"].includes(
-        process.env.E2E_BASE_URL || "",
-      ),
+      !["http://127.0.0.1:5199", "http://127.0.0.1:8080"].includes(process.env.E2E_BASE_URL || ""),
     "Requiere staging local aislado",
   );
   const admin = await loginFast(page, request, "admin");
@@ -34,7 +32,7 @@ test("rechazo conserva el motivo ante error y persiste el reintento en staging",
       employeeWorkdayType: "Ordinaria",
       date: day,
       entrada: `${day}T12:00:00.000Z`,
-      status: "Trabajando",
+      status: "Laborando",
       source: "MANUAL",
     },
   });

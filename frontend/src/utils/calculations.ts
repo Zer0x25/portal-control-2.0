@@ -1,11 +1,11 @@
 import {
   DailyTimeRecord,
-  DayPhase,
   EmployeeDailyScheduleInfo,
   Employee,
   LeaveRecord,
   ClockingStatus,
 } from "../types/index";
+import { deriveRecordPhase } from "./recordState";
 import { parseDateOnlyUTC } from "./dateUtils";
 
 /**
@@ -82,52 +82,8 @@ export type DailyHours = {
     | "Sin Marcación de Salida";
 };
 
-/**
- * Fase del día con precedencia de ejes (spec 137): espeja el `derivePhase`
- * del backend — la fase persistida gana; sin fase, se mapea desde `status`
- * (fallback para registros sintéticos/KPI/cache local que no traen ejes).
- */
-const deriveRecordPhase = (record: {
-  phase?: DayPhase | null;
-  status?: string;
-}): DayPhase | null => {
-  if (record.phase) return record.phase;
-  switch (record.status) {
-    case "Laborando":
-    case "Colacion":
-      return "Laborando";
-    case "Completado":
-      return "Completado";
-    case "AnomaliaManual":
-      return "AnomaliaManual";
-    default:
-      return null;
-  }
-};
-
-/** Jornada abierta: fase persistida `Laborando` (fallback `status` si no hay ejes). */
-export const isOpenRecord = (record: { phase?: DayPhase | null; status?: string }): boolean =>
-  deriveRecordPhase(record) === "Laborando";
-
-/**
- * Anomalía accionable (spec 138): espeja la definición backend vigente —
- * fase `AnomaliaManual`, o día con ejes presentes sin fase/kind, sin
- * resolver y con entrada (el ex `SinMarcajeTurnoAsignado`, que la API ya no
- * emite como status desde la spec 132). Sin ejes, fallback por `status`.
- */
-export const isAnomalyRecord = (record: DailyTimeRecord): boolean => {
-  if (record.phase !== undefined) {
-    if (record.phase === "AnomaliaManual") return true;
-    return (
-      record.phase === null &&
-      record.absenceKind == null &&
-      !record.resolvedAt &&
-      Boolean(record.entrada)
-    );
-  }
-  return record.status === "AnomaliaManual" || record.status === "SinMarcajeTurnoAsignado";
-};
-
+// Spec 140: la derivación por ejes vive en recordState (módulo liviano sin
+// imports runtime) para no arrastrar este módulo al grafo eager del dashboard.
 export const calculateDailyHours = (
   record: DailyTimeRecord,
   scheduleInfo: EmployeeDailyScheduleInfo | null,
