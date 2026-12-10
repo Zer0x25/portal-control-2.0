@@ -19,6 +19,7 @@ import {
 } from "../../../utils/formatters";
 import Button from "../../../components/ui/Button";
 import { useTimeRecordRowController } from "../hooks/useTimeRecordRowController";
+import { isOpenRecord } from "../../../utils/calculations";
 
 interface TimeRecordRowProps {
   record: AugmentedTimeRecord;
@@ -254,7 +255,7 @@ const TimeRecordRow: React.FC<TimeRecordRowProps> = React.memo(
             >
               {record.employeeArea}
             </span>
-            {["Laborando", "Colacion"].includes(record.status) && progressPercent > 0 && (
+            {isOpenRecord(record) && progressPercent > 0 && (
               <div
                 className="w-16 h-1 bg-token-surface-hover rounded-full overflow-hidden border border-white/10"
                 title={`${progressPercent}% de jornada completada`}
