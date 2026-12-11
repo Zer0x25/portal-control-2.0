@@ -12,12 +12,15 @@ import { recordPermissionUsage } from "../../../services/permissions/permissionU
  * Los permisos declarados `requiresMfa` en el catálogo exigen además MFA
  * habilitado en la cuenta. Rollback operativo: `PERMISSIONS_REQUIRE_MFA=false`
  * desactiva solo la exigencia MFA (los permisos se siguen exigiendo).
+ * En `NODE_ENV=development` la exigencia MFA no bloquea (modo dev local);
+ * en cualquier otro entorno (incluido sin NODE_ENV) se aplica fail-closed.
  */
 function assertMfaIfRequired(
   user: { mfaEnabled?: boolean } | undefined,
   satisfied: readonly PermissionKey[],
 ): void {
   if (process.env.PERMISSIONS_REQUIRE_MFA === "false") return;
+  if (process.env.NODE_ENV === "development") return;
   const sensitive = satisfied.filter((permission) => getPermission(permission)?.requiresMfa);
   if (sensitive.length > 0 && user?.mfaEnabled !== true) {
     throw new ForbiddenError(
