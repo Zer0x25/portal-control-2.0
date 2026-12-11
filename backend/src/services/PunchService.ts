@@ -12,17 +12,13 @@ import {
   determineNextPunchAction,
   shouldAutoClose,
   canExitWithIncompleteBreak,
+  excessAnomalyThresholdHours,
+  autoCloseThresholdHours,
   PunchAction,
   PunchState,
   PunchStatus,
 } from "../domain/attendanceRules";
-import {
-  dayFieldsForStatus,
-  deriveAbsenceKind,
-  deriveLegacyStatus,
-  derivePhase,
-  isLeaveMaterializedStatus,
-} from "../domain/dayState";
+import { dayFieldsForStatus, deriveLegacyStatus } from "../domain/dayState";
 import { getChileDateISO, getMinutesFromMidnightChile } from "../utils/timeUtils";
 import { TimeRecord, Prisma } from "../generated/prisma/client";
 
@@ -51,13 +47,6 @@ const parseJustification = (value: string | null | undefined): Record<string, un
 };
 
 const emailService = new EmailService();
-
-const hasAnyPunch = (record: {
-  entrada?: string | null;
-  inicioColacion?: string | null;
-  finColacion?: string | null;
-  salida?: string | null;
-}) => Boolean(record.entrada || record.inicioColacion || record.finColacion || record.salida);
 
 /** Schedule snapshot persisted alongside a punch so KPIs do not need a live lookup. */
 type ScheduleSnapshot = Partial<
@@ -164,63 +153,60 @@ export class PunchService {
           });
           if (activeLeave) throw new Error("ON_LEAVE");
 
+          // Spec 141: selección de la fila objetivo. La anomalía no bloquea:
+          // solo una jornada Laborando abierta es objetivo de continuación;
+          // una fila cerrada (Completado) o en anomalía nunca secuestra el
+          // punch — la entrada siguiente abre registro nuevo.
           let record = await tx.timeRecord.findFirst({
             where: {
               employeeId,
               isDeleted: false,
-              OR: [
-                {
-                  // Hoy: cualquier fila vigente salvo completada o feriado.
-                  date: serverDate,
-                  AND: [
-                    {
-                      OR: [{ phase: "Laborando" }, { phase: "AnomaliaManual" }, { phase: null }],
-                    },
-                    { OR: [{ absenceKind: { not: "Feriado" } }, { absenceKind: null }] },
-                  ],
-                },
-                {
-                  // Pasadas: solo jornadas abiertas huérfanas (auto-cierre).
-                  date: { lt: serverDate },
-                  phase: "Laborando",
-                },
-              ],
+              date: { lt: serverDate },
+              phase: "Laborando",
+              entrada: { not: null },
+              salida: null,
             },
-            orderBy: { updatedAt: "desc" },
+            orderBy: [{ date: "desc" }, { updatedAt: "desc" }],
           });
 
-          // Las filas de otros días no son la jornada de hoy (spec 030): una
-          // fila futura nunca debe secuestrar el punch actual, y una fila de
-          // licencia pasada sin marcajes no es una jornada abierta. Las
-          // huérfanas con marcajes conservan el flujo actual (autocierre).
-          if (record && record.date !== serverDate) {
-            if (record.date > serverDate) {
-              record = null;
-            } else if (
-              derivePhase(record) === "AnomaliaManual" ||
-              (isLeaveMaterializedStatus(deriveAbsenceKind(record)) && !hasAnyPunch(record))
-            ) {
-              record = null;
+          const resolveScheduledHours = async (row: {
+            scheduledHours?: number | null;
+            date: string;
+          }): Promise<number | null> => {
+            if (row.scheduledHours != null) return row.scheduledHours;
+            try {
+              const schedule = await kpiService.getEmployeeScheduleForDate(
+                employee.id,
+                new Date(`${row.date}T15:00:00.000Z`),
+              );
+              return schedule?.hours ?? null;
+            } catch (error) {
+              logger.error("Schedule lookup for punch thresholds error:", error);
+              return null;
             }
-          }
+          };
 
-          // Handle orphaned sessions
-          if (
-            record &&
-            deriveLegacyStatus(record) !== "Ausente" &&
-            shouldAutoClose({ ...record, status: deriveLegacyStatus(record) })
-          ) {
+          const autoCloseIfDue = async (target: typeof record): Promise<boolean> => {
+            if (!target || deriveLegacyStatus(target) === "Ausente") return false;
+            const scheduled = await resolveScheduledHours(target);
+            if (
+              !shouldAutoClose(
+                { ...target, status: deriveLegacyStatus(target) },
+                autoCloseThresholdHours(scheduled),
+              )
+            )
+              return false;
             const autoCloseJustification = JSON.stringify({
               type: "SYSTEM_ANOMALY",
               reason: "AUTO_CLOSE_EXCEEDED_14H",
-              comment: "Cerrado automáticamente por exceder el límite de 14 horas de jornada.",
+              comment: "Cerrado automáticamente por exceder el límite de jornada vigente.",
               metadata: {
                 autoClosedAt: now.toISOString(),
-                threshold: 14,
+                threshold: autoCloseThresholdHours(scheduled),
               },
             });
             const autoClosed = await tx.timeRecord.update({
-              where: { id: record.id },
+              where: { id: target.id },
               data: {
                 salida: null,
                 justification: autoCloseJustification,
@@ -233,7 +219,46 @@ export class PunchService {
               autoClosed.employeeId,
               autoClosed.id,
             );
+            return true;
+          };
+
+          if (record && forcedType === "entrada") {
+            // Intent explícito de jornada nueva: la huérfana no es objetivo;
+            // se auto-cierra solo si venció su umbral y el punch sigue a hoy.
+            await autoCloseIfDue(record);
             record = null;
+          } else if (record && forcedType !== "salida") {
+            // Secuencia automática o colación sobre turno nocturno: la
+            // huérfana manda, salvo que haya vencido (auto-cierre a hoy).
+            if (await autoCloseIfDue(record)) record = null;
+          }
+          // forcedType === "salida": nunca auto-cerrar (spec 141 AC6); el
+          // exceso se marca en anomalía al registrar la salida.
+
+          if (!record) {
+            const todayRows = await tx.timeRecord.findMany({
+              where: {
+                employeeId,
+                isDeleted: false,
+                date: serverDate,
+                OR: [{ absenceKind: { not: "Feriado" } }, { absenceKind: null }],
+              },
+              orderBy: { updatedAt: "desc" },
+              take: 5,
+            });
+            record =
+              todayRows.find((row) => row.phase === "Laborando" && row.entrada && !row.salida) ??
+              todayRows.find((row) => row.phase === "Laborando") ??
+              (forcedType === "salida"
+                ? todayRows.find(
+                    (row) => row.phase === "AnomaliaManual" && row.entrada && !row.salida,
+                  )
+                : undefined) ??
+              todayRows.find((row) => row.phase === null) ??
+              null;
+            if (record && forcedType !== "salida" && record.phase === "Laborando") {
+              if (await autoCloseIfDue(record)) record = null;
+            }
           }
 
           let exceptionApplied = false;
@@ -294,19 +319,23 @@ export class PunchService {
             updateField = transition.updateField;
           }
 
-          // --- SAFETY RULE: Flag Excess Shifts (>12h) as Anomaly ---
-          // If closing a shift (SALIDA) and duration > 12h, force AnomaliaManual to ensure review.
+          // --- SAFETY RULE: Flag Excess Shifts as Anomaly (spec 141) ---
+          // Si al cerrar (SALIDA) la duración supera el umbral contra la
+          // pauta (max(12, scheduled+2)), se fuerza AnomaliaManual para
+          // revisión — pero la salida siempre se registra, nunca se bloquea.
           let autoJustification: PunchJustification | null = null;
           if ((action === "SALIDA" || updateField === "salida") && record && record.entrada) {
             const entryTime = new Date(record.entrada).getTime();
             const exitTime = now.getTime();
             const durationHours = (exitTime - entryTime) / (1000 * 60 * 60);
+            const scheduled = await resolveScheduledHours(record);
+            const excessLimit = excessAnomalyThresholdHours(scheduled);
 
-            if (durationHours > 12) {
+            if (durationHours > excessLimit) {
               nextStatus = "AnomaliaManual";
               autoJustification = {
                 type: "ExcesoJornada",
-                reason: `Exceso de Jornada Legal (+12h). Duración: ${durationHours.toFixed(1)}h`,
+                reason: `Exceso de Jornada Legal (+${excessLimit}h). Duración: ${durationHours.toFixed(1)}h`,
               };
             }
           }
@@ -316,14 +345,22 @@ export class PunchService {
 
           if (!record) {
             if (updateField === "entrada") {
-              const existingRecord = await tx.timeRecord.findFirst({
-                where: { employeeId, date: serverDate, entrada: { not: null }, isDeleted: false },
-                select: { id: true, phase: true },
+              // Spec 141: solo una jornada Laborando abierta impide la
+              // entrada. Las filas cerradas (Completado) o en anomalía ya no
+              // bloquean: la entrada nueva abre un segundo registro del día.
+              const openRecord = await tx.timeRecord.findFirst({
+                where: {
+                  employeeId,
+                  date: serverDate,
+                  entrada: { not: null },
+                  salida: null,
+                  phase: "Laborando",
+                  isDeleted: false,
+                },
+                select: { id: true },
               });
-              if (existingRecord) {
-                throw new Error(
-                  existingRecord.phase === "Completado" ? "WORKDAY_FINISHED" : "ALREADY_PUNCHED_IN",
-                );
+              if (openRecord) {
+                throw new Error("ALREADY_PUNCHED_IN");
               }
             }
 

@@ -76,3 +76,4 @@ Reglas:
   | [0036](0036-permisos-rbac.md) | Propuesto | Permisos Rbac |
   | [0037](0037-matriz-rbac-uso.md) | Propuesto | Matriz Rbac Uso |
   | [0038](0038-simplificacion-estados-registros.md) | Propuesto | Simplificacion Estados Registros |
+  | [0039](0039-marcacion-sin-friccion.md) | Propuesto | Marcacion Sin Friccion |
