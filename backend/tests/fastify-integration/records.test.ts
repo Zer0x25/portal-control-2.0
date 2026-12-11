@@ -394,12 +394,19 @@ describe("Spec 014 records on Fastify", () => {
       forcedType: "entrada",
     });
     expect(entry.status).toBe(200);
+    // Spec 141: la anomalía no bloquea ni es reutilizada — la entrada abre un
+    // registro nuevo y la fila anómala queda intacta para su resolución.
+    const punchedId = entry.body.record.id as string;
+    expect(punchedId).not.toBe(created.body.id);
+    expect(
+      await prismaDirect.timeRecord.findUniqueOrThrow({ where: { id: punchedId } }),
+    ).toMatchObject({ phase: "Laborando", reviewReason: null });
     expect(
       await prismaDirect.timeRecord.findUniqueOrThrow({ where: { id: created.body.id } }),
-    ).toMatchObject({ phase: "Laborando", reviewReason: null });
+    ).toMatchObject({ phase: "AnomaliaManual", reviewReason: "EXCEEDED_14H" });
 
     await prismaDirect.timeRecord.update({
-      where: { id: created.body.id },
+      where: { id: punchedId },
       data: { entrada: new Date(Date.now() - 20_000).toISOString() },
     });
     const exit = await http("POST", "/api/records/punch", {
@@ -416,16 +423,16 @@ describe("Spec 014 records on Fastify", () => {
     expectConformsTo(exit.body, punchContractKeys);
     expectConformsTo(exit.body.record, recordContractKeys);
     expect(
-      await prismaDirect.timeRecord.findUniqueOrThrow({ where: { id: created.body.id } }),
+      await prismaDirect.timeRecord.findUniqueOrThrow({ where: { id: punchedId } }),
     ).toMatchObject({ phase: "Completado", absenceKind: null });
 
-    // Misma fila del día reutilizada por upsert (employee/day), como en la suite.
+    // El upsert reutiliza la fila del día más reciente (updatedAt desc).
     const vacation = await http("POST", "/api/records", write({ status: "Vacaciones" }));
     expect(vacation.status).toBe(200);
-    expect(vacation.body.id).toBe(created.body.id);
+    expect(vacation.body.id).toBe(punchedId);
     expect(vacation.body).toMatchObject({ phase: null, absenceKind: "Vacaciones" });
     expect(
-      await prismaDirect.timeRecord.findUniqueOrThrow({ where: { id: created.body.id } }),
+      await prismaDirect.timeRecord.findUniqueOrThrow({ where: { id: punchedId } }),
     ).toMatchObject({ phase: null, absenceKind: "Vacaciones" });
 
     const resolved = await http("POST", `/api/records/${created.body.id}/resolve-anomaly`, {
