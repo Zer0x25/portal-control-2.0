@@ -1,5 +1,23 @@
 # Changelog
 
+## [8.50.0](https://github.com/Zer0x25/portal-control-2.0/compare/v8.49.1...v8.50.0) (2026-12-11)
+
+
+### Features
+
+* **kpi:** agregación por día para jornadas multi-tramo (spec 143) ([bb77c27](https://github.com/Zer0x25/portal-control-2.0/commit/bb77c27e82bedd061496a2d086d86551dc32d3c1))
+* **kpi:** agregación por día para jornadas multi-tramo (spec 143) ([0dce2f8](https://github.com/Zer0x25/portal-control-2.0/commit/0dce2f8a7bf667f0ae7b420515730f9696aac083))
+* **marcacion:** colación sin bloqueo de 60 min, permiso parcial no bloquea e intent explícito en UI (spec 142) ([d9bceb9](https://github.com/Zer0x25/portal-control-2.0/commit/d9bceb9e1791df7793995467684457abc91914eb))
+* **marcacion:** colación sin bloqueo de 60 min, permiso parcial no bloquea e intent explícito en UI (spec 142) ([322c352](https://github.com/Zer0x25/portal-control-2.0/commit/322c352334c547bf7d09959f54199e4b96984bd8))
+* **marcacion:** la anomalía no bloquea y el nocturno se mide contra pauta (spec 141) ([b537a0a](https://github.com/Zer0x25/portal-control-2.0/commit/b537a0ab9ff3d72a6848624279b11e27b3a22c39))
+* **marcacion:** la anomalía no bloquea y el nocturno se mide contra pauta (spec 141) ([a6e9eb7](https://github.com/Zer0x25/portal-control-2.0/commit/a6e9eb7a9bd5eba3cf5f445f4d82766a8048d374))
+
+
+### Bug Fixes
+
+* **permisos:** no exigir MFA en NODE_ENV=development ([745fe82](https://github.com/Zer0x25/portal-control-2.0/commit/745fe8208eeed84924fc5808709f58e323a64d99))
+* **permisos:** no exigir MFA en NODE_ENV=development ([d232041](https://github.com/Zer0x25/portal-control-2.0/commit/d2320414aff078b7ff44859d9a80e25523413192))
+
 ## [8.49.1](https://github.com/Zer0x25/portal-control-2.0/compare/v8.49.0...v8.49.1) (2026-12-10)
 
 
