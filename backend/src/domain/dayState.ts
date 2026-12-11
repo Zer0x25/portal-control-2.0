@@ -187,6 +187,31 @@ export function absenceKindFromPlanningStatus(planningStatus?: string | null): A
 }
 
 /**
+ * Spec 143: ejes agregados de un día con múltiples registros (multi-tramo).
+ * Con punches manda la fase prioritaria (Laborando > AnomaliaManual >
+ * Completado) y el kind es null; sin punches el kind se deriva de la primera
+ * fila de ausencia.
+ */
+export function aggregateDayAxes(rows: readonly DayRecordLike[]): {
+  phase: DayPhase | null;
+  absenceKind: AbsenceKind | null;
+} {
+  const hasPunch = rows.some((r) => r.entrada && r.entrada !== "SIN REGISTRO");
+  if (!hasPunch) {
+    const kindRow = rows.find((r) => deriveAbsenceKind(r) !== null);
+    return { phase: null, absenceKind: kindRow ? deriveAbsenceKind(kindRow) : null };
+  }
+  if (rows.some((r) => derivePhase(r) === "Laborando"))
+    return { phase: "Laborando", absenceKind: null };
+  if (rows.some((r) => derivePhase(r) === "AnomaliaManual"))
+    return { phase: "AnomaliaManual", absenceKind: null };
+  if (rows.some((r) => derivePhase(r) === "Completado"))
+    return { phase: "Completado", absenceKind: null };
+  const firstPunched = rows.find((r) => r.entrada && r.entrada !== "SIN REGISTRO");
+  return { phase: derivePhase(firstPunched), absenceKind: null };
+}
+
+/**
  * Día no presentado: ausencia injustificada, justificada o sin marcaje con turno.
  * Incluye `Licencia Médica` (omitido por la antigua `ABSENT_LIKE_STATUSES`).
  */

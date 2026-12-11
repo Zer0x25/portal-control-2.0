@@ -6,6 +6,7 @@ import {
   absenceKindFromPlanningStatus,
   dayFieldsForStatus,
   deriveAbsenceKind,
+  aggregateDayAxes,
   deriveAttendanceStatus,
   deriveClockingStatus,
   deriveLegacyStatus,
@@ -377,5 +378,56 @@ describe("dayState writer helpers (spec 130, AC3)", () => {
     expect(reviewReasonFromJustification("no-json")).toBeNull();
     expect(reviewReasonFromJustification(null)).toBeNull();
     expect(reviewReasonFromJustification(undefined)).toBeNull();
+  });
+});
+
+describe("aggregateDayAxes (spec 143, AC8)", () => {
+  const punched = (phase: string) => ({
+    phase,
+    absenceKind: null,
+    entrada: "2026-12-11T11:00:00.000Z",
+    salida: phase === "Laborando" ? null : "2026-12-11T20:00:00.000Z",
+  });
+
+  it("prioriza Laborando sobre anomalía y completado cuando hay punches", () => {
+    expect(
+      aggregateDayAxes([punched("Completado"), punched("AnomaliaManual"), punched("Laborando")]),
+    ).toEqual({ phase: "Laborando", absenceKind: null });
+  });
+
+  it("prioriza anomalía sobre completado cuando no hay jornada abierta", () => {
+    expect(aggregateDayAxes([punched("Completado"), punched("AnomaliaManual")])).toEqual({
+      phase: "AnomaliaManual",
+      absenceKind: null,
+    });
+  });
+
+  it("dos tramos completados agregan Completado sin kind", () => {
+    expect(aggregateDayAxes([punched("Completado"), punched("Completado")])).toEqual({
+      phase: "Completado",
+      absenceKind: null,
+    });
+  });
+
+  it("con punches ignora la fila de permiso (kind null) aunque exista", () => {
+    expect(
+      aggregateDayAxes([
+        { phase: null, absenceKind: "PermisoEspecial", entrada: null, salida: null },
+        punched("Completado"),
+      ]),
+    ).toEqual({ phase: "Completado", absenceKind: null });
+  });
+
+  it("sin punches deriva el kind de la fila de ausencia", () => {
+    expect(
+      aggregateDayAxes([{ phase: null, absenceKind: "Vacaciones", entrada: null, salida: null }]),
+    ).toEqual({ phase: null, absenceKind: "Vacaciones" });
+  });
+
+  it("sin filas ni punches no inventa estado", () => {
+    expect(aggregateDayAxes([])).toEqual({ phase: null, absenceKind: null });
+    expect(
+      aggregateDayAxes([{ phase: null, absenceKind: null, entrada: null, salida: null }]),
+    ).toEqual({ phase: null, absenceKind: null });
   });
 });

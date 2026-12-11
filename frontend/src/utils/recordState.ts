@@ -50,3 +50,20 @@ export const isAnomalyRecord = (record: DailyTimeRecord): boolean => {
   }
   return record.status === "AnomaliaManual" || record.status === "SinMarcajeTurnoAsignado";
 };
+
+/**
+ * Spec 143: primera fila abierta (jornada abierta o anomalía abierta sin
+ * salida) entre varias — espeja la selección del backend para multi-tramo:
+ * la más reciente por entrada gana, sin importar el día.
+ */
+export const findOpenRecord = (records: readonly DailyTimeRecord[]): DailyTimeRecord | null => {
+  const open = records.filter(
+    (r) => Boolean(r.entrada && !r.salida) && (isOpenRecord(r) || isAnomalyRecord(r)),
+  );
+  if (open.length === 0) return null;
+  return [...open].sort((a, b) => {
+    const bt = b.entradaTimestamp ?? Date.parse(b.entrada ?? "") ?? 0;
+    const at = a.entradaTimestamp ?? Date.parse(a.entrada ?? "") ?? 0;
+    return (Number.isFinite(bt) ? bt : 0) - (Number.isFinite(at) ? at : 0);
+  })[0];
+};

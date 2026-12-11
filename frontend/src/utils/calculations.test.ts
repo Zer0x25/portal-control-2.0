@@ -4,7 +4,7 @@ import {
   calculateDailyHours,
   getEmployeeClockingStatus,
 } from "./calculations";
-import { isAnomalyRecord, isOpenRecord } from "./recordState";
+import { findOpenRecord, isAnomalyRecord, isOpenRecord } from "./recordState";
 import { DailyTimeRecord, EmployeeDailyScheduleInfo, Employee } from "../types/index";
 
 // Mock data
@@ -307,5 +307,49 @@ describe("record predicates by axes", () => {
     expect(isAnomalyRecord({ ...mockRecordBase, status: "SinMarcajeTurnoAsignado" })).toBe(true);
     expect(isAnomalyRecord({ ...mockRecordBase, status: "AnomaliaManual" })).toBe(true);
     expect(isAnomalyRecord({ ...mockRecordBase, status: "Ausente" })).toBe(false);
+  });
+});
+
+describe("findOpenRecord (spec 143)", () => {
+  const rec = (over: Record<string, unknown>) => ({ ...mockRecordBase, ...over }) as never;
+
+  it("encuentra la jornada abierta de ayer aunque hoy figure ausente", () => {
+    const rows = [
+      rec({ id: "today-ausente", date: "2026-12-11", entrada: null, phase: null }),
+      rec({
+        id: "past-open",
+        date: "2026-12-10",
+        entrada: "2026-12-10T23:00:00.000Z",
+        entradaTimestamp: Date.now() - 12 * 3_600_000,
+        salida: null,
+        phase: "Laborando",
+      }),
+    ];
+    expect(findOpenRecord(rows)?.id).toBe("past-open");
+  });
+
+  it("encuentra una anomalía abierta sin salida", () => {
+    const rows = [
+      rec({
+        id: "anomaly-open",
+        entrada: "2026-12-11T14:00:00.000Z",
+        entradaTimestamp: Date.now() - 2 * 3_600_000,
+        salida: null,
+        phase: "AnomaliaManual",
+      }),
+    ];
+    expect(findOpenRecord(rows)?.id).toBe("anomaly-open");
+  });
+
+  it("retorna null cuando no hay filas abiertas", () => {
+    const rows = [
+      rec({
+        id: "done",
+        entrada: "2026-12-11T12:00:00.000Z",
+        salida: "2026-12-11T20:00:00.000Z",
+        phase: "Completado",
+      }),
+    ];
+    expect(findOpenRecord(rows)).toBeNull();
   });
 });

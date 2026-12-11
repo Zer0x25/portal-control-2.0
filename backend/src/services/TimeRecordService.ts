@@ -1159,6 +1159,12 @@ export class TimeRecordService {
       string,
       { total: Set<string>; present: Set<string>; late: Set<string> }
     >();
+    // Spec 143: el atraso se evalúa solo contra la primera entrada del día
+    // por empleado (un segundo tramo nunca genera un atraso falso).
+    const firstEntryByEmployee = new Map<
+      string,
+      { date: string; employeeId: string; ms: number; scheduledStartTime: string }
+    >();
     for (const row of rows) {
       let bucket = buckets.get(row.date);
       if (!bucket) {
@@ -1173,14 +1179,28 @@ export class TimeRecordService {
       bucket.present.add(row.employeeId);
 
       if (!row.scheduledStartTime) continue;
-      const enteredMinutes = getMinutesFromMidnightChile(row.entrada as string);
-      const scheduledMinutes = parseTimeToMinutes(row.scheduledStartTime);
+      const ms = Date.parse(row.entrada as string);
+      if (!Number.isFinite(ms)) continue;
+      const key = `${row.date}|${row.employeeId}`;
+      const current = firstEntryByEmployee.get(key);
+      if (!current || ms < current.ms) {
+        firstEntryByEmployee.set(key, {
+          date: row.date,
+          employeeId: row.employeeId,
+          ms,
+          scheduledStartTime: row.scheduledStartTime,
+        });
+      }
+    }
+    for (const first of firstEntryByEmployee.values()) {
+      const enteredMinutes = getMinutesFromMidnightChile(new Date(first.ms).toISOString());
+      const scheduledMinutes = parseTimeToMinutes(first.scheduledStartTime);
       if (
         Number.isFinite(enteredMinutes) &&
         Number.isFinite(scheduledMinutes) &&
         enteredMinutes - scheduledMinutes > TimeRecordService.LATE_TOLERANCE_MINUTES
       ) {
-        bucket.late.add(row.employeeId);
+        buckets.get(first.date)?.late.add(first.employeeId);
       }
     }
 
