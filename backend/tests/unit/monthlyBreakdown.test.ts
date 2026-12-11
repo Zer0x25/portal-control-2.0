@@ -39,7 +39,7 @@ describe("Monthly KPI cache contract", () => {
   it("rejects an obsolete source generation and previous cache versions", () => {
     const rows = days(2026, 9);
     expect(readMonthlyBreakdown(serializeMonthlyBreakdown(rows, "41"), 2026, 9, "42")).toBeNull();
-    for (const version of [1, 2, 3]) {
+    for (const version of [1, 2, 3, 4]) {
       expect(
         readMonthlyBreakdown(
           JSON.stringify({ version, sourceRevision: "42", days: rows }),

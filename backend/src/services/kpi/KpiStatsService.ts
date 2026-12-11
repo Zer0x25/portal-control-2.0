@@ -12,8 +12,8 @@ import { readMonthlyBreakdown, serializeMonthlyBreakdown } from "./monthlyBreakd
 import { KpiCache } from "./KpiCache";
 import { DailyMetric, PeriodStats } from "./types";
 import {
+  aggregateDayAxes,
   deriveAbsenceKind,
-  derivePhase,
   normalizeStateFromTimeRecordStatus,
 } from "../../domain/dayState";
 
@@ -248,6 +248,15 @@ export class KpiStatsService {
           const dStr = formatDateUTCISO(currDate);
           const recordsForDay = recordsMap.get(dStr) || [];
           const recordForDay = recordsForDay[0];
+          // Spec 143: tramos reales del día y fila dueña del snapshot de pauta.
+          const workedRows = recordsForDay.filter((r) => r.entrada && r.entrada !== "SIN REGISTRO");
+          const hasWorkRecord = workedRows.length > 0;
+          const snapshotRow =
+            workedRows.find((r) => r.scheduledHours !== null && r.scheduledHours !== undefined) ??
+            recordsForDay.find(
+              (r) => r.scheduledHours !== null && r.scheduledHours !== undefined,
+            ) ??
+            recordForDay;
 
           const chileDate = getChileMidnight(dStr);
 
@@ -259,30 +268,35 @@ export class KpiStatsService {
           );
 
           if (
-            recordForDay &&
-            recordForDay.scheduledHours !== undefined &&
-            recordForDay.scheduledHours !== null
+            snapshotRow &&
+            snapshotRow.scheduledHours !== undefined &&
+            snapshotRow.scheduledHours !== null
           ) {
             scheduleInfo = {
-              scheduleText: recordForDay.scheduledStartTime
-                ? `${recordForDay.scheduledStartTime} - ${recordForDay.scheduledEndTime}`
+              scheduleText: snapshotRow.scheduledStartTime
+                ? `${snapshotRow.scheduledStartTime} - ${snapshotRow.scheduledEndTime}`
                 : "Día Libre",
-              isWorkDay: recordForDay.scheduledHours > 0,
-              startTime: recordForDay.scheduledStartTime || undefined,
-              endTime: recordForDay.scheduledEndTime || undefined,
-              hours: recordForDay.scheduledHours,
-              colacionMinutes: recordForDay.scheduledColacionMinutes || 0,
+              isWorkDay: snapshotRow.scheduledHours > 0,
+              startTime: snapshotRow.scheduledStartTime || undefined,
+              endTime: snapshotRow.scheduledEndTime || undefined,
+              hours: snapshotRow.scheduledHours,
+              colacionMinutes: snapshotRow.scheduledColacionMinutes || 0,
               justificationType: scheduleInfo?.justificationType,
               isHoliday: false,
             };
           }
 
-          const hasWorkRecord = recordsForDay.some(
-            (r) => r.entrada && r.entrada !== "SIN REGISTRO",
-          );
           const isHoliday = scheduleInfo?.isHoliday || false;
-          const stateFromRecord = normalizeStateFromTimeRecordStatus(recordForDay ?? undefined);
-          const recordAbsenceKind = deriveAbsenceKind(recordForDay ?? undefined);
+          // Spec 143: sin punches manda la fila de ausencia; con punches el
+          // día trabajado nunca se clasifica como leave.
+          const absentRow =
+            recordsForDay.find((r) => deriveAbsenceKind(r) !== null) ?? recordForDay;
+          const stateFromRecord = hasWorkRecord
+            ? undefined
+            : normalizeStateFromTimeRecordStatus(absentRow ?? undefined);
+          const recordAbsenceKind = hasWorkRecord
+            ? null
+            : deriveAbsenceKind(absentRow ?? undefined);
           const isLeave =
             !!stateFromRecord ||
             !!scheduleInfo?.justificationType ||
@@ -298,21 +312,50 @@ export class KpiStatsService {
           let dailyOvertime = 0;
           let colacionMinutes = 0;
 
-          if (isLeave && emp.workdayType !== "Artículo 22") {
+          if (!hasWorkRecord && isLeave && emp.workdayType !== "Artículo 22") {
             justificationType =
               stateFromRecord || scheduleInfo?.justificationType || justificationType;
             status = justificationType;
             scheduledShift = justificationType;
             actualClocks = "N/A";
           } else {
-            const metrics = KpiEngine.calculateDailyMetrics(
-              recordForDay || {},
-              scheduleInfo,
-              emp.workdayType,
-            );
-            dailyScheduled = metrics.scheduledHours;
-            dailyWorked = metrics.workedHours;
-            dailyOvertime = metrics.overtimeHours;
+            if (emp.workdayType === "Artículo 22" || !hasWorkRecord) {
+              const metrics = KpiEngine.calculateDailyMetrics(
+                recordForDay || {},
+                scheduleInfo,
+                emp.workdayType,
+              );
+              dailyScheduled = metrics.scheduledHours;
+              dailyWorked = metrics.workedHours;
+              dailyOvertime = metrics.overtimeHours;
+            } else {
+              // Spec 143: suma de tramos reales; la pauta se cuenta una vez y
+              // el presunto de pauta (anomalía sin salida / ADM_ACK) solo
+              // vale si ese tramo es el único trabajado del día.
+              const perRow = workedRows.map((r) =>
+                KpiEngine.calculateDailyMetrics(r, scheduleInfo, emp.workdayType),
+              );
+              dailyScheduled = KpiEngine.calculateDailyMetrics(
+                snapshotRow || {},
+                scheduleInfo,
+                emp.workdayType,
+              ).scheduledHours;
+              dailyWorked = perRow.reduce((sum, m) => sum + m.workedHours, 0);
+              if (workedRows.length > 1) {
+                for (const m of perRow) {
+                  if (
+                    m.justificationType === "Sin Marcación de Salida" ||
+                    m.justificationType === "Sin Marcación - Reconocida"
+                  ) {
+                    dailyWorked -= m.workedHours;
+                  }
+                }
+              }
+              dailyWorked = parseFloat(dailyWorked.toFixed(2));
+              dailyOvertime = dailyWorked - dailyScheduled;
+              if (dailyScheduled >= 11 && dailyOvertime > 0) dailyOvertime = 0;
+              dailyOvertime = parseFloat(dailyOvertime.toFixed(2));
+            }
 
             if (hasWorkRecord) {
               if (recordsForDay.length > 0) {
@@ -330,14 +373,25 @@ export class KpiStatsService {
                   );
                   if (isFinite(firstIn) && lastOut > 0)
                     actualClocks = `${new Date(firstIn).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Santiago" })} - ${new Date(lastOut).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Santiago" })}`;
-                } else if (recordForDay?.entrada)
-                  actualClocks = `${new Date(recordForDay.entrada).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Santiago" })} - ???`;
+                } else if (workedRows[0]?.entrada) {
+                  const earliestEntrada = workedRows.reduce(
+                    (min, r) => Math.min(min, new Date(r.entrada!).getTime()),
+                    Infinity,
+                  );
+                  actualClocks = `${new Date(earliestEntrada).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Santiago" })} - ???`;
+                }
               }
               if (emp.workdayType !== "Artículo 22") {
                 if (scheduleInfo?.isWorkDay) {
                   scheduledShift = `${scheduleInfo.startTime} - ${scheduleInfo.endTime}`;
-                  if (scheduleInfo.startTime && recordForDay?.entrada) {
-                    const entMinutes = getMinutesFromMidnightChile(recordForDay.entrada);
+                  const earliestMs = workedRows.reduce(
+                    (min, r) => Math.min(min, new Date(r.entrada!).getTime()),
+                    Infinity,
+                  );
+                  if (scheduleInfo.startTime && Number.isFinite(earliestMs)) {
+                    const entMinutes = getMinutesFromMidnightChile(
+                      new Date(earliestMs).toISOString(),
+                    );
                     const schMinutes = parseTimeToMinutes(scheduleInfo.startTime);
                     if (entMinutes > schMinutes + 15) status = "Atraso";
                   }
@@ -358,10 +412,13 @@ export class KpiStatsService {
                 justificationType = "Ausencia no justificada";
               }
             }
-            if (recordForDay?.inicioColacion && recordForDay?.finColacion) {
-              const startCol = new Date(recordForDay.inicioColacion).getTime();
-              const endCol = new Date(recordForDay.finColacion).getTime();
-              colacionMinutes = Math.round((endCol - startCol) / (1000 * 60));
+            const completeBreakMinutes = workedRows.reduce((sum, r) => {
+              if (!r.inicioColacion || !r.finColacion) return sum;
+              const diff = new Date(r.finColacion).getTime() - new Date(r.inicioColacion).getTime();
+              return diff > 0 ? sum + Math.round(diff / 60000) : sum;
+            }, 0);
+            if (completeBreakMinutes > 0) {
+              colacionMinutes = completeBreakMinutes;
             } else if (scheduleInfo?.hasColacion)
               colacionMinutes = scheduleInfo.colacionMinutes || 0;
           }
@@ -380,9 +437,10 @@ export class KpiStatsService {
             justificationType: justificationType || (status === "Atraso" ? "Atraso" : undefined),
             isHoliday,
             status,
-            // Spec 131: ejes del día congelados en el snapshot mensual.
-            phase: derivePhase(recordForDay ?? undefined),
-            absenceKind: deriveAbsenceKind(recordForDay ?? undefined),
+            // Spec 131/143: ejes del día agregados (multi-tramo) congelados
+            // en el snapshot mensual.
+            phase: aggregateDayAxes(recordsForDay).phase,
+            absenceKind: hasWorkRecord ? null : aggregateDayAxes(recordsForDay).absenceKind,
           };
         }),
       );

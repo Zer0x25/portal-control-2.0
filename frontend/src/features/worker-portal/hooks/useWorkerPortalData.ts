@@ -25,7 +25,7 @@ import { useBusinessNow } from "../../../hooks/useBusinessNow";
 import { logger } from "../../../utils/logger";
 import { triggerBrowserDownload } from "../../../utils/triggerBrowserDownload";
 import type { ClockingActionType } from "../../../utils/clockingActionButtonStyles";
-import { isAnomalyRecord, isOpenRecord } from "../../../utils/recordState";
+import { findOpenRecord } from "../../../utils/recordState";
 
 const getCurrentMonthYYYYMM = (now: Date) => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -213,14 +213,7 @@ export const useWorkerPortalData = () => {
       ? getContractClockingStatus(latestEmployeeRecord, () => "sin_turno")
       : "sin_turno";
 
-  // Spec 142: fila abierta real (incluida anomalía abierta sin salida) para
-  // habilitar "Fin Jornada" aunque el estado derivado sea anomalía.
-  const hasOpenRecord = Boolean(
-    latestEmployeeRecord &&
-    latestEmployeeRecord.entrada &&
-    !latestEmployeeRecord.salida &&
-    (isOpenRecord(latestEmployeeRecord) || isAnomalyRecord(latestEmployeeRecord)),
-  );
+  // Spec 142/143: hasOpenRecord se calcula tras enrichedRecords (abajo).
 
   const requestsMap = useMemo(() => {
     const map = new Map<string, CorrectionRequest>();
@@ -284,6 +277,15 @@ export const useWorkerPortalData = () => {
         return (b.entradaTimestamp || 0) - (a.entradaTimestamp || 0);
       });
   }, [recordsData, employee, getEmployeeDailyScheduleInfo, selectedMonth]);
+
+  // Spec 142/143: fila abierta real entre el último registro y el detalle
+  // del mes (ayer o anomalía abierta incluidas) para habilitar "Fin Jornada".
+  const hasOpenRecord = Boolean(
+    findOpenRecord([
+      ...(latestEmployeeRecord ? [latestEmployeeRecord as unknown as DailyTimeRecord] : []),
+      ...enrichedRecords,
+    ]),
+  );
 
   const getPeriodDates = useCallback(() => {
     const [year, month] = selectedMonth.split("-").map(Number);

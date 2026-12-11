@@ -2,7 +2,8 @@ import type { DailyMetric } from "./types";
 
 // Version 3 invalidates clocks previously formatted in the server timezone.
 // Version 4 (spec 131) adds per-day phase/absenceKind snapshot fields.
-const CACHE_VERSION = 4;
+// Version 5 (spec 143) aggregates multi-tramo days (rows summed per day).
+const CACHE_VERSION = 5;
 export const serializeMonthlyBreakdown = (days: DailyMetric[], sourceRevision: string): string =>
   JSON.stringify({ version: CACHE_VERSION, sourceRevision, days });
 
