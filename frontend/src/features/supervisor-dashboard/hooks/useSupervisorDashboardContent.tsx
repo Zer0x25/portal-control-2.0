@@ -12,6 +12,7 @@ const AccountingClosureTab = withSupervisorDashboardLazy(
   () => import("../components/AccountingClosureTab"),
 );
 const AnalyticsTab = withSupervisorDashboardLazy(() => import("../components/AnalyticsTab"));
+const ReviewInboxTab = withSupervisorDashboardLazy(() => import("../components/ReviewInboxTab"));
 
 /**
  * Hook para manejar el rendering condicional del contenido del supervisor dashboard
@@ -27,6 +28,8 @@ export const useSupervisorDashboardContent = (activeTab: SupervisorActiveTab) =>
         return <ReportsTab />;
       case "employees":
         return <RequestsTab />;
+      case "reviews":
+        return <ReviewInboxTab />;
       case "shifts":
         return <AccountingClosureTab />;
       case "analytics":

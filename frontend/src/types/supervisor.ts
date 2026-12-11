@@ -172,6 +172,7 @@ export const SUPERVISOR_TABS = {
   reports: "reports",
   employees: "employees",
   shifts: "shifts",
+  reviews: "reviews",
 } as const;
 
 export type SupervisorTab = (typeof SUPERVISOR_TABS)[keyof typeof SUPERVISOR_TABS];
