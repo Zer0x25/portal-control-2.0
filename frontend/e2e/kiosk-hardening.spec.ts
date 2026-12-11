@@ -525,7 +525,7 @@ test.describe("Kiosco Hardening E2E (Fase 4)", () => {
     }
   });
 
-  test("ON_LEAVE, BREAK_INCOMPLETE_TOO_EARLY, 401 expirado y kiosk-exit-button con logout real", async ({
+  test("ON_LEAVE, salida con colación incompleta permitida (spec 142), 401 expirado y kiosk-exit-button con logout real", async ({
     page,
     request,
   }) => {
@@ -562,7 +562,8 @@ test.describe("Kiosco Hardening E2E (Fase 4)", () => {
     await btnEntradaLeave.click();
     await expect(page.getByText(/licencia, vacaciones o permiso/i)).toBeVisible({ timeout: 5000 });
 
-    // 2. BREAK_INCOMPLETE_TOO_EARLY (<60m colación)
+    // 2. Salida con colación incompleta (<60m): spec 142 ya no la bloquea;
+    // se registra con revisión BREAK_INCOMPLETE y el kiosco muestra éxito.
     const loginBreakRes = await request.post(`${API_BASE}/auth/kiosk-login`, {
       data: { employeeId: workerBreak.employeeId, pin: workerBreak.pin },
     });
@@ -595,11 +596,16 @@ test.describe("Kiosco Hardening E2E (Fase 4)", () => {
     const btnSalidaBreak = page.getByRole("button", { name: "Fin Jornada" });
     await expect(btnSalidaBreak).toBeEnabled({ timeout: 5000 });
     await btnSalidaBreak.click();
-    await expect(page.getByText(/colaci[oó]n incompleta debe superar 60 minutos/i)).toBeVisible({
+    await expect(page.locator('[data-testid="kiosk-step"][data-step="success"]')).toBeVisible({
+      timeout: 10000,
+    });
+    await expect(page.locator('[data-testid="kiosk-step"][data-step="rut_input"]')).toBeVisible({
       timeout: 5000,
     });
 
-    // 3. 401 expirado redirige a rut_input
+    // 3. 401 expirado redirige a rut_input. Tras el paso 2 la jornada quedó
+    // cerrada, así que se reabre el flujo y el punch 401 se dispara con
+    // "Inicio Jornada" (habilitado en estado terminada).
     await page.route("**/api/records/punch", async (route) => {
       await route.fulfill({
         status: 401,
@@ -607,7 +613,14 @@ test.describe("Kiosco Hardening E2E (Fase 4)", () => {
         body: JSON.stringify({ success: false, message: "Token expirado" }),
       });
     });
-    await btnSalidaBreak.click();
+    await openKioskToEmployeePin(page, workerBreak);
+    await enterPinDigits(page, workerBreak.pin);
+    await expect(page.locator('[data-testid="kiosk-step"][data-step="actions"]')).toBeVisible({
+      timeout: 15000,
+    });
+    const btnEntradaExpired = page.getByRole("button", { name: "Inicio Jornada" });
+    await expect(btnEntradaExpired).toBeEnabled({ timeout: 5000 });
+    await btnEntradaExpired.click();
     await expect(page.locator('[data-testid="kiosk-step"][data-step="rut_input"]')).toBeVisible({
       timeout: 5000,
     });
