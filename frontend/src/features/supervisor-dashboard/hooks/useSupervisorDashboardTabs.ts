@@ -11,6 +11,7 @@ const VALID_SUPERVISOR_TABS = [
   "reports",
   "employees",
   "shifts",
+  "reviews",
 ] as SupervisorActiveTab[];
 
 export interface SupervisorTabConfig {
