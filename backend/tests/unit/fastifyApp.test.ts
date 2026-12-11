@@ -773,6 +773,7 @@ it.each([
   "/api/corrections",
   "/api/kpis/summary",
   "/api/kpis/detailed-report",
+  "/api/kpis/operational",
   "/api/email/verify",
   "/api/email/config",
   "/api/email/rules",

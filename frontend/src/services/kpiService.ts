@@ -5,6 +5,7 @@ import {
   DetailedReportResponse,
   KpiWorkerPayload,
   KpiWorkerResult,
+  OperationalKpisResponse,
   TeamAnomaliesResponse,
 } from "../types";
 import { apiClient, request as apiRequest, type BinaryResponse } from "./apiClient";
@@ -95,6 +96,31 @@ export const getDetailedReport = async (
     };
   } catch (error) {
     logger.error("Error fetching detailed report from backend:", error);
+    throw error;
+  }
+};
+
+export const getOperationalKpis = async (filters: {
+  startDate: string;
+  endDate: string;
+}): Promise<OperationalKpisResponse> => {
+  try {
+    const result = await apiRequest<Partial<OperationalKpisResponse>>({
+      method: "POST",
+      url: "/api/kpis/operational",
+      body: filters,
+    });
+
+    return {
+      period: result.period ?? { startDate: filters.startDate, endDate: filters.endDate },
+      punchRejections: result.punchRejections ?? { total: 0, byReason: [] },
+      longOpenShifts: result.longOpenShifts ?? { thresholdHours: 14, count: 0, examples: [] },
+      multiTramoDays: result.multiTramoDays ?? { count: 0, examples: [] },
+      absencesByKind: result.absencesByKind ?? [],
+      reviewReasons: result.reviewReasons ?? [],
+    };
+  } catch (error) {
+    logger.error("Error calling operational KPIs API:", error);
     throw error;
   }
 };

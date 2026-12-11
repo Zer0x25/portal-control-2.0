@@ -6,7 +6,7 @@ import { KpiCache } from "../../src/services/kpi/KpiCache";
 import { serializeMonthlyBreakdown } from "../../src/services/kpi/monthlyBreakdown";
 import { withDirectTransaction, prismaDirect } from "../../src/services/db";
 import { AuthService } from "../../src/services/AuthService";
-import { getChileDateISO } from "../../src/utils/timeUtils";
+import { addBusinessDaysChile, getChileDateISO } from "../../src/utils/timeUtils";
 import { assertConnectedToTestDb, resetIntegrationDb } from "../integration/_support/testDb";
 import { httpClient } from "./_support/http";
 let fastify: FastifyInstance, token: string, actorId: string;
@@ -24,6 +24,7 @@ const range = (date = today()) => ({ startDate: date, endDate: date });
 const routes = [
   ["POST", "/api/kpis/summary"],
   ["POST", "/api/kpis/detailed-report"],
+  ["POST", "/api/kpis/operational"],
   ["GET", "/api/kpis/overview"],
   ["GET", "/api/kpis/anomalies"],
   ["GET", "/api/kpis/daily-planning"],
@@ -211,6 +212,87 @@ describe("Spec 018 KPI on Fastify", () => {
       expect(Object.keys(anomaly).filter((key) => key.startsWith("integrity"))).toEqual([]);
     }
     expect(JSON.stringify(detail.body)).not.toContain("secret-pin");
+  });
+  it("aggregates operational KPIs from records and punch-rejection audits (spec 147)", async () => {
+    const day = today();
+    const prev = addBusinessDaysChile(day, -1);
+    const prev2 = addBusinessDaysChile(day, -2);
+    await prismaDirect.employee.create({ data: employee });
+    const base = { employeeId: employee.id, employeeName: employee.name };
+    await prismaDirect.timeRecord.createMany({
+      data: [
+        {
+          ...base,
+          date: day,
+          entrada: `${day}T12:00:00.000Z`,
+          salida: `${day}T16:00:00.000Z`,
+          phase: "Completado",
+        },
+        {
+          ...base,
+          date: day,
+          entrada: `${day}T17:00:00.000Z`,
+          salida: `${day}T20:00:00.000Z`,
+          phase: "Completado",
+        },
+        {
+          ...base,
+          date: day,
+          entrada: `${day}T08:00:00.000Z`,
+          phase: "AnomaliaManual",
+          reviewReason: "BREAK_INCOMPLETE",
+        },
+        { ...base, date: prev, phase: null, absenceKind: "Vacaciones" },
+        {
+          ...base,
+          date: prev2,
+          entrada: `${prev2}T08:00:00.000Z`,
+          phase: "Laborando",
+        },
+      ],
+    });
+    await prismaDirect.auditLog.createMany({
+      data: [
+        {
+          action: "PUNCH_REJECTED",
+          category: "CTRL_HOURS",
+          severity: "WARNING",
+          outcome: "REJECTED",
+          details: { reason: "ON_LEAVE", employeeId: employee.id },
+        },
+        {
+          action: "PUNCH_REJECTED",
+          category: "CTRL_HOURS",
+          severity: "WARNING",
+          outcome: "REJECTED",
+          details: { reason: "ON_LEAVE", employeeId: employee.id },
+        },
+        {
+          action: "PUNCH_REJECTED",
+          category: "CTRL_HOURS",
+          severity: "WARNING",
+          outcome: "REJECTED",
+          details: { reason: "PUNCH_COOLDOWN", employeeId: employee.id },
+        },
+      ],
+    });
+
+    const res = await http("POST", "/api/kpis/operational", { startDate: prev2, endDate: day });
+    expect(res.status).toBe(200);
+    expect(res.body.period).toEqual({ startDate: prev2, endDate: day });
+    expect(res.body.punchRejections).toMatchObject({ total: 3 });
+    expect(res.body.punchRejections.byReason).toEqual(
+      expect.arrayContaining([
+        { key: "ON_LEAVE", count: 2 },
+        { key: "PUNCH_COOLDOWN", count: 1 },
+      ]),
+    );
+    expect(res.body.longOpenShifts.count).toBeGreaterThanOrEqual(1);
+    expect(res.body.longOpenShifts.examples[0]).toMatchObject({ employeeId: employee.id });
+    expect(res.body.multiTramoDays).toMatchObject({ count: 1 });
+    expect(res.body.multiTramoDays.examples[0]).toMatchObject({ date: day, records: 3 });
+    expect(res.body.absencesByKind).toEqual([{ key: "Vacaciones", count: 1 }]);
+    expect(res.body.reviewReasons).toEqual([{ key: "BREAK_INCOMPLETE", count: 1 }]);
   });
   it("calculates snapshot hours, filters area/IDs and honors exclusive precedence", async () => {
     await seedRecord(today());

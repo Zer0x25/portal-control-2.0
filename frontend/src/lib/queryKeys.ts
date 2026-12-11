@@ -179,6 +179,11 @@ export const queryKeys = {
     (params: { startDate: string; endDate: string; employeeIds: string[] }) =>
       ["kpis", params] as const,
   ),
+  /** KPIs operativos (spec 147): agregados del período, misma raíz sensible. */
+  operationalKpis: resource(
+    "kpis",
+    (startDate: string, endDate: string) => ["kpis", "operational", startDate, endDate] as const,
+  ),
 
   /* --- Auditoria y diagnostico (raices sensibles) --- */
   /** Auditoria. */

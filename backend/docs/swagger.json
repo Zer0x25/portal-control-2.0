@@ -1323,6 +1323,90 @@
           "overtimePercentage": { "type": "number" }
         }
       },
+      "OperationalCount": {
+        "type": "object",
+        "properties": { "key": { "type": "string" }, "count": { "type": "number" } },
+        "required": ["key", "count"]
+      },
+      "OperationalKpisResponse": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "object",
+            "properties": { "startDate": { "type": "string" }, "endDate": { "type": "string" } },
+            "required": ["startDate", "endDate"]
+          },
+          "punchRejections": {
+            "type": "object",
+            "properties": {
+              "total": { "type": "number" },
+              "byReason": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/OperationalCount" }
+              }
+            },
+            "required": ["total", "byReason"]
+          },
+          "longOpenShifts": {
+            "type": "object",
+            "properties": {
+              "thresholdHours": { "type": "number" },
+              "count": { "type": "number" },
+              "examples": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "employeeId": { "type": "string" },
+                    "employeeName": { "type": "string" },
+                    "date": { "type": "string" },
+                    "entrada": { "type": "string" },
+                    "openHours": { "type": "number" }
+                  },
+                  "required": ["employeeId", "employeeName", "date", "entrada", "openHours"]
+                }
+              }
+            },
+            "required": ["thresholdHours", "count", "examples"]
+          },
+          "multiTramoDays": {
+            "type": "object",
+            "properties": {
+              "count": { "type": "number" },
+              "examples": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "employeeId": { "type": "string" },
+                    "employeeName": { "type": "string" },
+                    "date": { "type": "string" },
+                    "records": { "type": "number" }
+                  },
+                  "required": ["employeeId", "employeeName", "date", "records"]
+                }
+              }
+            },
+            "required": ["count", "examples"]
+          },
+          "absencesByKind": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/OperationalCount" }
+          },
+          "reviewReasons": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/OperationalCount" }
+          }
+        },
+        "required": [
+          "period",
+          "punchRejections",
+          "longOpenShifts",
+          "multiTramoDays",
+          "absencesByKind",
+          "reviewReasons"
+        ]
+      },
       "RestoreBackup": {
         "type": "object",
         "properties": { "filename": { "type": "string", "minLength": 1 } },
@@ -3323,6 +3407,29 @@
             "description": "Reporte detallado",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/KpiDetailedReport" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/kpis/operational": {
+      "post": {
+        "summary": "KPIs operativos del período (rechazos, abiertas largas, multi-tramo, ausencias)",
+        "tags": ["KPIs"],
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/KpiSummaryRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Agregados operativos",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OperationalKpisResponse" }
+              }
             }
           }
         }

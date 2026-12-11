@@ -69,6 +69,39 @@ export interface DetailedReportResponse {
   details: Record<string, DailyReportItem[]>;
 }
 
+export interface OperationalCount {
+  key: string;
+  count: number;
+}
+
+/** Respuesta de POST /api/kpis/operational (spec 147). */
+export interface OperationalKpisResponse {
+  period: { startDate: string; endDate: string };
+  punchRejections: { total: number; byReason: OperationalCount[] };
+  longOpenShifts: {
+    thresholdHours: number;
+    count: number;
+    examples: Array<{
+      employeeId: string;
+      employeeName: string;
+      date: string;
+      entrada: string;
+      openHours: number;
+    }>;
+  };
+  multiTramoDays: {
+    count: number;
+    examples: Array<{
+      employeeId: string;
+      employeeName: string;
+      date: string;
+      records: number;
+    }>;
+  };
+  absencesByKind: OperationalCount[];
+  reviewReasons: OperationalCount[];
+}
+
 export interface DailyPlanningSummaryResponse {
   date: string;
   stats: Record<string, unknown>;

@@ -163,6 +163,7 @@ routes.push(
     ["DELETE", "/api/scheduled-reports/:id"],
     ["POST", "/api/kpis/summary"],
     ["POST", "/api/kpis/detailed-report"],
+    ["POST", "/api/kpis/operational"],
     ["GET", "/api/kpis/overview"],
     ["GET", "/api/kpis/anomalies"],
     ["GET", "/api/kpis/daily-planning"],

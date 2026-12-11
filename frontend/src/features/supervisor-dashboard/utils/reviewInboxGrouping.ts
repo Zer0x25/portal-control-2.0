@@ -11,7 +11,7 @@ export interface ReviewGroup<T> {
   records: T[];
 }
 
-const GROUP_LABELS: Record<ReviewGroupKey, string> = {
+export const REVIEW_GROUP_LABELS: Record<ReviewGroupKey, string> = {
   SIN_MARCAJE: "Sin marcaje",
   EXCEEDED_14H: "Exceso sobre 14 h",
   EXCEEDED_12H: "Exceso sobre 12 h",
@@ -53,6 +53,10 @@ export const groupRecordsByReviewReason = <T extends ClassifiableRecord>(
     else byKey.set(key, [record]);
   }
   return [...byKey.entries()]
-    .map(([key, groupRecords]) => ({ key, label: GROUP_LABELS[key], records: groupRecords }))
+    .map(([key, groupRecords]) => ({
+      key,
+      label: REVIEW_GROUP_LABELS[key],
+      records: groupRecords,
+    }))
     .sort((a, b) => b.records.length - a.records.length || a.label.localeCompare(b.label));
 };

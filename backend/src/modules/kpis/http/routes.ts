@@ -24,6 +24,11 @@ export const kpisPlugin: FastifyPluginAsync<{
     { ...protectedRoute, preHandler: validateRequest("body", KpiSummaryRequestSchema) },
     (req) => options.service.detailed(req.body),
   );
+  app.post<{ Body: KpiInput }>(
+    "/api/kpis/operational",
+    { ...protectedRoute, preHandler: validateRequest("body", KpiSummaryRequestSchema) },
+    (req) => options.service.operational(req.body),
+  );
   // No functional query parameters; marker records the intentionally empty contract.
   app.get(
     "/api/kpis/overview",

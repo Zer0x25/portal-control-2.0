@@ -9,13 +9,14 @@ export interface KpiInput {
   cargo?: string;
   workdayType?: string;
 }
-export interface KpiDependencies<Summary, Detailed, Overview, Daily, Anomalies> {
+export interface KpiDependencies<Summary, Detailed, Overview, Daily, Anomalies, Operational> {
   service: {
     summary(input: KpiInput): Promise<Summary>;
     detailed(input: KpiInput): Promise<Detailed>;
     overview(): Promise<Overview>;
     daily(): Promise<Daily>;
     anomalies(): Promise<Anomalies>;
+    operational(input: KpiInput): Promise<Operational>;
   };
   dates: {
     exclusive(start: string, end: string): string;

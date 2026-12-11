@@ -2,6 +2,7 @@ import React from "react";
 import { AttendanceAnalyticsWidget } from "./analytics/AttendanceAnalyticsWidget";
 import { AttendanceHeatmap } from "./analytics/AttendanceHeatmap";
 import { TrendAnalysis } from "./analytics/TrendAnalysis";
+import OperationalKpisPanel from "./analytics/OperationalKpisPanel";
 import { WidgetContainer } from "../../dashboard/components/ui/WidgetContainer";
 import { useAnalyticsTabController } from "../hooks/useAnalyticsTabController";
 
@@ -43,6 +44,11 @@ const AnalyticsTab: React.FC = () => {
           <WidgetContainer title="Tendencias y Predicciones">
             <TrendAnalysis data={trendData} showAnimation={true} />
           </WidgetContainer>
+        </div>
+
+        {/* KPIs operativos (spec 147) */}
+        <div className="xl:col-span-2 animate-in fade-in slide-in-from-bottom-4 [animation-delay:400ms]">
+          <OperationalKpisPanel />
         </div>
       </div>
     </div>

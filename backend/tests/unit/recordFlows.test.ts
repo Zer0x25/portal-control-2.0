@@ -81,6 +81,19 @@ describe("Record application TDD", () => {
     await expect(
       f.flows.punch({ employeeId: "e" }, { ...user, role: "Supervisor" }),
     ).rejects.toThrow("licencia");
+    // Spec 147: el rechazo queda auditado con motivo y empleado resuelto.
+    expect(f.audit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "PUNCH_REJECTED",
+        outcome: "REJECTED",
+        details: expect.objectContaining({ reason: "ON_LEAVE", employeeId: "e" }),
+      }),
+    );
+  });
+  it("does not audit successful punches as rejections (spec 147)", async () => {
+    const f = fixture();
+    await f.flows.punch({ employeeId: "e" }, { ...user, role: "Supervisor" });
+    expect(f.audit).not.toHaveBeenCalledWith(expect.objectContaining({ action: "PUNCH_REJECTED" }));
   });
   it("rejects single save with a future business date", async () => {
     const f = fixture();

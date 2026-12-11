@@ -128,7 +128,8 @@ export interface RecordFlowDependencies<
     actorUsername: string;
     action: string;
     category: string;
-    severity: "INFO";
+    severity: "INFO" | "WARNING";
+    outcome?: string;
     details: Record<string, unknown>;
   }): Promise<void>;
   emit(event: string, payload: unknown): void;
