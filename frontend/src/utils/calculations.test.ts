@@ -4,7 +4,12 @@ import {
   calculateDailyHours,
   getEmployeeClockingStatus,
 } from "./calculations";
-import { findOpenRecord, isAnomalyRecord, isOpenRecord } from "./recordState";
+import {
+  deriveRecordAbsenceKind,
+  findOpenRecord,
+  isAnomalyRecord,
+  isOpenRecord,
+} from "./recordState";
 import { DailyTimeRecord, EmployeeDailyScheduleInfo, Employee } from "../types/index";
 
 // Mock data
@@ -307,6 +312,15 @@ describe("record predicates by axes", () => {
     expect(isAnomalyRecord({ ...mockRecordBase, status: "SinMarcajeTurnoAsignado" })).toBe(true);
     expect(isAnomalyRecord({ ...mockRecordBase, status: "AnomaliaManual" })).toBe(true);
     expect(isAnomalyRecord({ ...mockRecordBase, status: "Ausente" })).toBe(false);
+  });
+
+  it("deriveRecordAbsenceKind prefers the persisted axis and maps legacy status to DbValue", () => {
+    expect(deriveRecordAbsenceKind({ absenceKind: "Feriado", status: "Vacaciones" })).toBe(
+      "Feriado",
+    );
+    expect(deriveRecordAbsenceKind({ status: "Licencia Médica" })).toBe("LicenciaMedica");
+    expect(deriveRecordAbsenceKind({ status: "Permiso Especial" })).toBe("PermisoEspecial");
+    expect(deriveRecordAbsenceKind({ status: "Completado" })).toBeNull();
   });
 });
 

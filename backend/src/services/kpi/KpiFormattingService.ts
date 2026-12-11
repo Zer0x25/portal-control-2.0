@@ -97,8 +97,20 @@ export class KpiFormattingService {
   }
 
   enrichRecord(rec: TimeRecord): EnrichedRecord {
+    // Spec 145: el detalle de anomalías no expone la cadena de integridad
+    // (mismo criterio que las respuestas de records, spec 139).
+    const copy = { ...rec } as Record<string, unknown>;
+    for (const field of [
+      "integrityHash",
+      "integrityPrevHash",
+      "integrityAlgo",
+      "integrityVersion",
+      "integrityCheckedAt",
+    ]) {
+      delete copy[field];
+    }
     return {
-      ...rec,
+      ...(copy as TimeRecord),
       status: deriveLegacyStatus(rec),
       entradaTimestamp: rec.entrada ? new Date(rec.entrada).getTime() : null,
       inicioColacionTimestamp: rec.inicioColacion ? new Date(rec.inicioColacion).getTime() : null,

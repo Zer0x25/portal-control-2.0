@@ -132,6 +132,43 @@ describe("Spec 014 records on Fastify", () => {
         .integrityHash,
     ).toBeTruthy();
   });
+  it("filters by canonical axes phase/absenceKind/reviewReason (spec 145)", async () => {
+    const base = {
+      employeeId: employee.id,
+      employeeName: employee.name,
+      employeeArea: employee.area,
+      employeeWorkdayType: employee.workdayType,
+      employeePosition: employee.position,
+      date: "2026-10-01",
+    };
+    await prismaDirect.timeRecord.createMany({
+      data: [
+        { ...base, id: "axis-completed", phase: "Completado" },
+        {
+          ...base,
+          id: "axis-break",
+          phase: "AnomaliaManual",
+          reviewReason: "BREAK_INCOMPLETE",
+        },
+        { ...base, id: "axis-vacation", phase: null, absenceKind: "Vacaciones" },
+        { ...base, id: "axis-null" },
+      ],
+    });
+    const idsOf = async (query: string) => {
+      const res = await http("GET", `/api/records?employeeId=${employee.id}&${query}`);
+      expect(res.status).toBe(200);
+      return res.body.data.map((row: { id: string }) => row.id).sort();
+    };
+    expect(await idsOf("phase=Completado")).toEqual(["axis-completed"]);
+    expect(await idsOf("absenceKind=Vacaciones")).toEqual(["axis-vacation"]);
+    expect(await idsOf("reviewReason=BREAK_INCOMPLETE")).toEqual(["axis-break"]);
+    expect(await idsOf("phase=AnomaliaManual&reviewReason=BREAK_INCOMPLETE")).toEqual([
+      "axis-break",
+    ]);
+    // Valor fuera de vocabulario: el schema de query lo rechaza.
+    expect((await http("GET", "/api/records?phase=Nope")).status).toBe(400);
+    expect((await http("GET", "/api/records?absenceKind=Licencia%20Medica")).status).toBe(400);
+  });
   it("verifies real predecessors when dates are interleaved and detects a changed record", async () => {
     const rows = [
       { id: "chain-a", date: "2026-01-01", createdAt: new Date("2026-01-01T00:00:00Z") },

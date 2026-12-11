@@ -211,7 +211,11 @@ export interface paths {
           name?: string;
           area?: string;
           workdayType?: string;
+          /** @description Alias legacy; preferir los ejes phase/absenceKind/reviewReason. */
           status?: string;
+          phase?: components["schemas"]["DayPhase"];
+          absenceKind?: components["schemas"]["AbsenceKind"];
+          reviewReason?: components["schemas"]["ReviewReason"];
           showAnomalies?: "true" | "false";
           cargo?: string;
         };
@@ -221,12 +225,14 @@ export interface paths {
       };
       requestBody?: never;
       responses: {
-        /** @description Archivo exportado o JSON */
+        /** @description Archivo exportado o JSON de AttendanceRecordResponse con employeeRut */
         200: {
           headers: {
             [name: string]: unknown;
           };
-          content?: never;
+          content: {
+            "application/json": components["schemas"]["AttendanceRecordResponse"][];
+          };
         };
       };
     };
@@ -258,6 +264,12 @@ export interface paths {
           area?: string;
           workdayType?: string;
           employeeId?: string;
+          /** @description Alias legacy; preferir los ejes phase/absenceKind/reviewReason. */
+          status?: string;
+          phase?: components["schemas"]["DayPhase"];
+          absenceKind?: components["schemas"]["AbsenceKind"];
+          reviewReason?: components["schemas"]["ReviewReason"];
+          showAnomalies?: string;
         };
         header?: never;
         path?: never;
@@ -2334,10 +2346,7 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            "application/json": {
-              success?: boolean;
-              data?: Record<string, never>;
-            };
+            "application/json": components["schemas"]["KpiSummaryResponse"];
           };
         };
       };
@@ -2377,10 +2386,7 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            "application/json": {
-              success?: boolean;
-              report?: Record<string, never>[];
-            };
+            "application/json": components["schemas"]["KpiDetailedReport"];
           };
         };
       };
@@ -2486,11 +2492,7 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            "application/json": {
-              /** Format: date */
-              date?: string;
-              stats?: Record<string, never>;
-            };
+            "application/json": components["schemas"]["DailyPlanningSummary"];
           };
         };
       };
@@ -5421,6 +5423,7 @@ export interface components {
       employeePosition?: string;
       employeeArea?: string;
       employeeWorkdayType?: string;
+      employeeRut?: string | null;
       date: string;
       status?: components["schemas"]["TimeRecordStatus"];
       phase?: components["schemas"]["DayPhase"];
@@ -5626,6 +5629,9 @@ export interface components {
       name?: string;
       workdayType?: string;
       status?: string;
+      phase?: components["schemas"]["DayPhase"];
+      absenceKind?: components["schemas"]["AbsenceKind"];
+      reviewReason?: components["schemas"]["ReviewReason"];
       /** @enum {string} */
       showAnomalies?: "true" | "false";
       /** @enum {string} */
@@ -5652,6 +5658,9 @@ export interface components {
       area?: string;
       workdayType?: string;
       status?: string;
+      phase?: components["schemas"]["DayPhase"];
+      absenceKind?: components["schemas"]["AbsenceKind"];
+      reviewReason?: components["schemas"]["ReviewReason"];
       employeeId?: string;
       showAnomalies?: boolean | ("true" | "false");
     };
@@ -5896,11 +5905,30 @@ export interface components {
       group?: string;
       updatedAt?: string;
     };
+    DailyPlanningSummary: {
+      onVacation: number;
+      onMedicalLeave: number;
+      onSpecialPermit: number;
+      onDayOff: number;
+      scheduled: number;
+      activeCount: number;
+    };
+    DashboardEmployeeStatus: {
+      employee: {
+        id: string;
+        name: string;
+        position: string;
+      };
+      status: string;
+    };
     DashboardOverview: {
-      dailyAttendanceRatio: number;
-      activeShifts: number;
-      pendingLeaves: number;
-      alerts: string[];
+      teamStatus: {
+        present: number;
+        total: number;
+        anomaliesCount: number;
+      };
+      employeeStatuses: components["schemas"]["DashboardEmployeeStatus"][];
+      timestamp: string;
     };
     HealthReadiness: {
       /** @enum {string} */
@@ -5947,6 +5975,62 @@ export interface components {
         [key: string]: unknown;
       };
     };
+    KpiDailyMetric: {
+      date: string;
+      isoDate: string;
+      dayOfWeek: string;
+      scheduledShift: string;
+      actualClocks: string;
+      scheduledHours: number;
+      workedHours: number;
+      overtime: number;
+      colacionMinutes: number;
+      differenceHours: number;
+      justificationType?: string;
+      isHoliday: boolean;
+      status: string;
+      phase?: string | null;
+      absenceKind?: string | null;
+    };
+    KpiDetailedReport: {
+      summary: components["schemas"]["KpiDetailedSummaryRow"][];
+      details: {
+        [key: string]: components["schemas"]["KpiDailyMetric"][];
+      };
+    };
+    KpiDetailedSummaryRow: {
+      employeeId: string;
+      name: string;
+      totalHoursWorked: number;
+      totalHoursScheduled: number;
+      differenceHours: number;
+      absenceDays: number;
+      tardinessIncidents: number;
+      scheduledDays: number;
+      workedDays: number;
+    };
+    KpiSummaryDetails: {
+      tardyRecords?: {
+        employeeName: string;
+        date: string;
+        entrada: string;
+      }[];
+      absentEmployees?: {
+        [key: string]: unknown;
+      }[];
+      vacationRecords?: {
+        employeeName: string;
+        date: string;
+      }[];
+      medicalLeaveRecords?: {
+        employeeName: string;
+        date: string;
+      }[];
+      specialPermitRecords?: {
+        employeeName: string;
+        date: string;
+      }[];
+    };
     KpiSummaryRequest: {
       startDate: string;
       endDate?: string;
@@ -5957,6 +6041,30 @@ export interface components {
       departmentId?: string;
       cargo?: string;
       workdayType?: string;
+    };
+    KpiSummaryResponse: {
+      kpis: components["schemas"]["KpiSummaryValues"];
+      kpiDetails: components["schemas"]["KpiSummaryDetails"];
+    };
+    KpiSummaryValues: {
+      totalWorkedHours?: number;
+      totalOvertimeHours?: number;
+      totalScheduledWorkdays?: number;
+      tardinessCount?: number;
+      absenceCount?: number;
+      vacationCount?: number;
+      medicalLeaveCount?: number;
+      specialPermitCount?: number;
+      avgWeeklyHours?: number;
+      tardinessRate?: number;
+      unjustifiedAbsenceRate?: number;
+      justifiedAbsenceRate?: number;
+      vacationRate?: number;
+      medicalLeaveRate?: number;
+      specialPermitRate?: number;
+      totalAbsenteeismRate?: number;
+      absenceRate?: number;
+      overtimePercentage?: number;
     };
     RestoreBackup: {
       filename: string;
@@ -6029,7 +6137,9 @@ export interface components {
     };
     TeamAnomalies: {
       count: number;
-      anomalies: unknown[];
+      anomalies: {
+        [key: string]: unknown;
+      }[];
       timestamp: string;
     };
     AuditLogCleanup: {

@@ -15,6 +15,18 @@ import { EmployeeStatus } from "../../generated/prisma/client";
 const toEmployeeStatus = (value: string): EmployeeStatus | undefined =>
   Object.values(EmployeeStatus).find((status) => status === value);
 
+/** Filtros del export masivo de records (spec 145: incluye ejes del día). */
+export interface RecordStreamFilters {
+  startDate: string;
+  endDate: string;
+  employeeId?: string;
+  area?: string;
+  cargo?: string;
+  phase?: string;
+  absenceKind?: string;
+  reviewReason?: string;
+}
+
 /**
  * StreamExportService
  *
@@ -213,16 +225,7 @@ export class StreamExportService {
   /**
    * Stream time records as CSV with native PostgreSQL cursor
    */
-  async streamToCSV(
-    res: ExcelHttpStream,
-    filters: {
-      startDate: string;
-      endDate: string;
-      employeeId?: string;
-      area?: string;
-      cargo?: string;
-    },
-  ): Promise<void> {
+  async streamToCSV(res: ExcelHttpStream, filters: RecordStreamFilters): Promise<void> {
     let client: PoolClient | null = null;
     let cursor: Cursor | null = null;
 
@@ -305,16 +308,7 @@ export class StreamExportService {
   /**
    * Stream time records as Excel (.xlsx) with native PostgreSQL cursor and exceljs
    */
-  async streamToExcel(
-    res: ExcelHttpStream,
-    filters: {
-      startDate: string;
-      endDate: string;
-      employeeId?: string;
-      area?: string;
-      cargo?: string;
-    },
-  ): Promise<void> {
+  async streamToExcel(res: ExcelHttpStream, filters: RecordStreamFilters): Promise<void> {
     let client: PoolClient | null = null;
     let cursor: Cursor | null = null;
 
@@ -740,16 +734,7 @@ export class StreamExportService {
   /**
    * Stream time records as XML with native PostgreSQL cursor
    */
-  async streamToXML(
-    res: ExcelHttpStream,
-    filters: {
-      startDate: string;
-      endDate: string;
-      employeeId?: string;
-      area?: string;
-      cargo?: string;
-    },
-  ): Promise<void> {
+  async streamToXML(res: ExcelHttpStream, filters: RecordStreamFilters): Promise<void> {
     let client: PoolClient | null = null;
     let cursor: Cursor | null = null;
 
@@ -818,13 +803,10 @@ export class StreamExportService {
   /**
    * Build parameterized SQL query with filters
    */
-  private buildFilteredQuery(filters: {
-    startDate: string;
-    endDate: string;
-    employeeId?: string;
-    area?: string;
-    cargo?: string;
-  }): { query: string; params: (string | number | boolean | Date | null | string[])[] } {
+  private buildFilteredQuery(filters: RecordStreamFilters): {
+    query: string;
+    params: (string | number | boolean | Date | null | string[])[];
+  } {
     const params: (string | number | boolean | Date | null | string[])[] = [
       filters.startDate,
       filters.endDate,
@@ -848,6 +830,23 @@ export class StreamExportService {
     if (filters.cargo) {
       whereClause += ` AND tr.employee_position = $${paramIndex}`;
       params.push(filters.cargo);
+      paramIndex++;
+    }
+
+    // Spec 145: ejes del día (valores ya validados por el schema de query).
+    if (filters.phase) {
+      whereClause += ` AND tr.phase = $${paramIndex}`;
+      params.push(filters.phase);
+      paramIndex++;
+    }
+    if (filters.absenceKind) {
+      whereClause += ` AND tr.absence_kind = $${paramIndex}`;
+      params.push(filters.absenceKind);
+      paramIndex++;
+    }
+    if (filters.reviewReason) {
+      whereClause += ` AND tr.review_reason = $${paramIndex}`;
+      params.push(filters.reviewReason);
       paramIndex++;
     }
 

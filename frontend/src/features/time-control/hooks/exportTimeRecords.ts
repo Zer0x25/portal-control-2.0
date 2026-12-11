@@ -9,7 +9,9 @@ interface ViewFilters {
   name: string;
   area: string;
   workdayType: string;
-  status: string;
+  phase: string;
+  absenceKind: string;
+  reviewReason: string;
   showAnomalies: boolean;
 }
 export async function exportTimeRecords(format: "csv" | "excel" | "pdf", filters: ViewFilters) {

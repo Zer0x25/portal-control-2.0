@@ -105,6 +105,10 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
           "employeePosition": {
             "type": "string",
           },
+          "employeeRut": {
+            "nullable": true,
+            "type": "string",
+          },
           "employeeWorkdayType": {
             "type": "string",
           },
@@ -821,29 +825,103 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
         ],
         "type": "object",
       },
-      "DashboardOverview": {
+      "DailyPlanningSummary": {
         "properties": {
-          "activeShifts": {
+          "activeCount": {
             "type": "number",
           },
-          "alerts": {
-            "items": {
-              "type": "string",
-            },
-            "type": "array",
-          },
-          "dailyAttendanceRatio": {
+          "onDayOff": {
             "type": "number",
           },
-          "pendingLeaves": {
+          "onMedicalLeave": {
+            "type": "number",
+          },
+          "onSpecialPermit": {
+            "type": "number",
+          },
+          "onVacation": {
+            "type": "number",
+          },
+          "scheduled": {
             "type": "number",
           },
         },
         "required": [
-          "dailyAttendanceRatio",
-          "activeShifts",
-          "pendingLeaves",
-          "alerts",
+          "onVacation",
+          "onMedicalLeave",
+          "onSpecialPermit",
+          "onDayOff",
+          "scheduled",
+          "activeCount",
+        ],
+        "type": "object",
+      },
+      "DashboardEmployeeStatus": {
+        "properties": {
+          "employee": {
+            "properties": {
+              "id": {
+                "type": "string",
+              },
+              "name": {
+                "type": "string",
+              },
+              "position": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "id",
+              "name",
+              "position",
+            ],
+            "type": "object",
+          },
+          "status": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "employee",
+          "status",
+        ],
+        "type": "object",
+      },
+      "DashboardOverview": {
+        "properties": {
+          "employeeStatuses": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardEmployeeStatus",
+            },
+            "type": "array",
+          },
+          "teamStatus": {
+            "properties": {
+              "anomaliesCount": {
+                "type": "number",
+              },
+              "present": {
+                "type": "number",
+              },
+              "total": {
+                "type": "number",
+              },
+            },
+            "required": [
+              "present",
+              "total",
+              "anomaliesCount",
+            ],
+            "type": "object",
+          },
+          "timestamp": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "teamStatus",
+          "employeeStatuses",
+          "timestamp",
         ],
         "type": "object",
       },
@@ -1579,6 +1657,229 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
         ],
         "type": "object",
       },
+      "KpiDailyMetric": {
+        "properties": {
+          "absenceKind": {
+            "nullable": true,
+            "type": "string",
+          },
+          "actualClocks": {
+            "type": "string",
+          },
+          "colacionMinutes": {
+            "type": "number",
+          },
+          "date": {
+            "type": "string",
+          },
+          "dayOfWeek": {
+            "type": "string",
+          },
+          "differenceHours": {
+            "type": "number",
+          },
+          "isHoliday": {
+            "type": "boolean",
+          },
+          "isoDate": {
+            "type": "string",
+          },
+          "justificationType": {
+            "type": "string",
+          },
+          "overtime": {
+            "type": "number",
+          },
+          "phase": {
+            "nullable": true,
+            "type": "string",
+          },
+          "scheduledHours": {
+            "type": "number",
+          },
+          "scheduledShift": {
+            "type": "string",
+          },
+          "status": {
+            "type": "string",
+          },
+          "workedHours": {
+            "type": "number",
+          },
+        },
+        "required": [
+          "date",
+          "isoDate",
+          "dayOfWeek",
+          "scheduledShift",
+          "actualClocks",
+          "scheduledHours",
+          "workedHours",
+          "overtime",
+          "colacionMinutes",
+          "differenceHours",
+          "isHoliday",
+          "status",
+        ],
+        "type": "object",
+      },
+      "KpiDetailedReport": {
+        "properties": {
+          "details": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/KpiDailyMetric",
+              },
+              "type": "array",
+            },
+            "type": "object",
+          },
+          "summary": {
+            "items": {
+              "$ref": "#/components/schemas/KpiDetailedSummaryRow",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "summary",
+          "details",
+        ],
+        "type": "object",
+      },
+      "KpiDetailedSummaryRow": {
+        "properties": {
+          "absenceDays": {
+            "type": "number",
+          },
+          "differenceHours": {
+            "type": "number",
+          },
+          "employeeId": {
+            "type": "string",
+          },
+          "name": {
+            "type": "string",
+          },
+          "scheduledDays": {
+            "type": "number",
+          },
+          "tardinessIncidents": {
+            "type": "number",
+          },
+          "totalHoursScheduled": {
+            "type": "number",
+          },
+          "totalHoursWorked": {
+            "type": "number",
+          },
+          "workedDays": {
+            "type": "number",
+          },
+        },
+        "required": [
+          "employeeId",
+          "name",
+          "totalHoursWorked",
+          "totalHoursScheduled",
+          "differenceHours",
+          "absenceDays",
+          "tardinessIncidents",
+          "scheduledDays",
+          "workedDays",
+        ],
+        "type": "object",
+      },
+      "KpiSummaryDetails": {
+        "properties": {
+          "absentEmployees": {
+            "items": {
+              "additionalProperties": {
+                "nullable": true,
+              },
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "medicalLeaveRecords": {
+            "items": {
+              "properties": {
+                "date": {
+                  "type": "string",
+                },
+                "employeeName": {
+                  "type": "string",
+                },
+              },
+              "required": [
+                "employeeName",
+                "date",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "specialPermitRecords": {
+            "items": {
+              "properties": {
+                "date": {
+                  "type": "string",
+                },
+                "employeeName": {
+                  "type": "string",
+                },
+              },
+              "required": [
+                "employeeName",
+                "date",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "tardyRecords": {
+            "items": {
+              "properties": {
+                "date": {
+                  "type": "string",
+                },
+                "employeeName": {
+                  "type": "string",
+                },
+                "entrada": {
+                  "type": "string",
+                },
+              },
+              "required": [
+                "employeeName",
+                "date",
+                "entrada",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "vacationRecords": {
+            "items": {
+              "properties": {
+                "date": {
+                  "type": "string",
+                },
+                "employeeName": {
+                  "type": "string",
+                },
+              },
+              "required": [
+                "employeeName",
+                "date",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+        },
+        "type": "object",
+      },
       "KpiSummaryRequest": {
         "properties": {
           "area": {
@@ -1618,6 +1919,80 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
         "required": [
           "startDate",
         ],
+        "type": "object",
+      },
+      "KpiSummaryResponse": {
+        "properties": {
+          "kpiDetails": {
+            "$ref": "#/components/schemas/KpiSummaryDetails",
+          },
+          "kpis": {
+            "$ref": "#/components/schemas/KpiSummaryValues",
+          },
+        },
+        "required": [
+          "kpis",
+          "kpiDetails",
+        ],
+        "type": "object",
+      },
+      "KpiSummaryValues": {
+        "properties": {
+          "absenceCount": {
+            "type": "number",
+          },
+          "absenceRate": {
+            "type": "number",
+          },
+          "avgWeeklyHours": {
+            "type": "number",
+          },
+          "justifiedAbsenceRate": {
+            "type": "number",
+          },
+          "medicalLeaveCount": {
+            "type": "number",
+          },
+          "medicalLeaveRate": {
+            "type": "number",
+          },
+          "overtimePercentage": {
+            "type": "number",
+          },
+          "specialPermitCount": {
+            "type": "number",
+          },
+          "specialPermitRate": {
+            "type": "number",
+          },
+          "tardinessCount": {
+            "type": "number",
+          },
+          "tardinessRate": {
+            "type": "number",
+          },
+          "totalAbsenteeismRate": {
+            "type": "number",
+          },
+          "totalOvertimeHours": {
+            "type": "number",
+          },
+          "totalScheduledWorkdays": {
+            "type": "number",
+          },
+          "totalWorkedHours": {
+            "type": "number",
+          },
+          "unjustifiedAbsenceRate": {
+            "type": "number",
+          },
+          "vacationCount": {
+            "type": "number",
+          },
+          "vacationRate": {
+            "type": "number",
+          },
+        },
         "type": "object",
       },
       "LeaveListResponse": {
@@ -2355,6 +2730,9 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
       },
       "RecordExportQuery": {
         "properties": {
+          "absenceKind": {
+            "$ref": "#/components/schemas/AbsenceKind",
+          },
           "area": {
             "type": "string",
           },
@@ -2386,6 +2764,12 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
           },
           "name": {
             "type": "string",
+          },
+          "phase": {
+            "$ref": "#/components/schemas/DayPhase",
+          },
+          "reviewReason": {
+            "$ref": "#/components/schemas/ReviewReason",
           },
           "showAnomalies": {
             "enum": [
@@ -3500,7 +3884,10 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
         "properties": {
           "anomalies": {
             "items": {
-              "nullable": true,
+              "additionalProperties": {
+                "nullable": true,
+              },
+              "type": "object",
             },
             "type": "array",
           },
@@ -3546,6 +3933,9 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
       },
       "TimeRecordQuery": {
         "properties": {
+          "absenceKind": {
+            "$ref": "#/components/schemas/AbsenceKind",
+          },
           "area": {
             "type": "string",
           },
@@ -3567,6 +3957,12 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
           },
           "pageSize": {
             "type": "string",
+          },
+          "phase": {
+            "$ref": "#/components/schemas/DayPhase",
+          },
+          "reviewReason": {
+            "$ref": "#/components/schemas/ReviewReason",
           },
           "showAnomalies": {
             "anyOf": [
@@ -6443,16 +6839,7 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "date": {
-                      "format": "date",
-                      "type": "string",
-                    },
-                    "stats": {
-                      "type": "object",
-                    },
-                  },
-                  "type": "object",
+                  "$ref": "#/components/schemas/DailyPlanningSummary",
                 },
               },
             },
@@ -6487,18 +6874,7 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "report": {
-                      "items": {
-                        "type": "object",
-                      },
-                      "type": "array",
-                    },
-                    "success": {
-                      "type": "boolean",
-                    },
-                  },
-                  "type": "object",
+                  "$ref": "#/components/schemas/KpiDetailedReport",
                 },
               },
             },
@@ -6558,15 +6934,7 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                    },
-                    "success": {
-                      "type": "boolean",
-                    },
-                  },
-                  "type": "object",
+                  "$ref": "#/components/schemas/KpiSummaryResponse",
                 },
               },
             },
@@ -7216,6 +7584,42 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
               "type": "string",
             },
           },
+          {
+            "description": "Alias legacy; preferir los ejes phase/absenceKind/reviewReason.",
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string",
+            },
+          },
+          {
+            "in": "query",
+            "name": "phase",
+            "schema": {
+              "$ref": "#/components/schemas/DayPhase",
+            },
+          },
+          {
+            "in": "query",
+            "name": "absenceKind",
+            "schema": {
+              "$ref": "#/components/schemas/AbsenceKind",
+            },
+          },
+          {
+            "in": "query",
+            "name": "reviewReason",
+            "schema": {
+              "$ref": "#/components/schemas/ReviewReason",
+            },
+          },
+          {
+            "in": "query",
+            "name": "showAnomalies",
+            "schema": {
+              "type": "string",
+            },
+          },
         ],
         "responses": {
           "200": {
@@ -7442,10 +7846,32 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
             },
           },
           {
+            "description": "Alias legacy; preferir los ejes phase/absenceKind/reviewReason.",
             "in": "query",
             "name": "status",
             "schema": {
               "type": "string",
+            },
+          },
+          {
+            "in": "query",
+            "name": "phase",
+            "schema": {
+              "$ref": "#/components/schemas/DayPhase",
+            },
+          },
+          {
+            "in": "query",
+            "name": "absenceKind",
+            "schema": {
+              "$ref": "#/components/schemas/AbsenceKind",
+            },
+          },
+          {
+            "in": "query",
+            "name": "reviewReason",
+            "schema": {
+              "$ref": "#/components/schemas/ReviewReason",
             },
           },
           {
@@ -7469,7 +7895,17 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
         ],
         "responses": {
           "200": {
-            "description": "Archivo exportado o JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttendanceRecordResponse",
+                  },
+                  "type": "array",
+                },
+              },
+            },
+            "description": "Archivo exportado o JSON de AttendanceRecordResponse con employeeRut",
           },
         },
         "security": [

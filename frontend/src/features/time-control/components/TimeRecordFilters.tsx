@@ -10,22 +10,36 @@ import { useBusinessNow } from "../../../hooks/useBusinessNow";
 import { toBusinessDateChile } from "../../../utils/dateUtils";
 import { profileReactSubtree } from "../../../utils/RenderProfiler";
 
-const CANONICAL_TIME_RECORD_STATUSES = [
-  "Laborando",
-  "Colacion",
-  "Completado",
-  "AnomaliaManual",
-  "Ausente",
-  "Permiso Especial",
-  "Vacaciones",
-  "Licencia Médica",
-  "DiaLibre",
-  "SinMarcajeTurnoAsignado",
-  "Feriado",
+// Spec 145: la UI filtra por los ejes canónicos (SDK), no por el `status` derivado.
+const DAY_PHASE_OPTIONS = [
+  { value: "Laborando", label: "Laborando" },
+  { value: "Completado", label: "Completado" },
+  { value: "AnomaliaManual", label: "Anomalía manual" },
+] as const;
+const ABSENCE_KIND_OPTIONS = [
+  { value: "Vacaciones", label: "Vacaciones" },
+  { value: "LicenciaMedica", label: "Licencia médica" },
+  { value: "PermisoEspecial", label: "Permiso especial" },
+  { value: "Feriado", label: "Feriado" },
+  { value: "DiaLibre", label: "Día libre" },
+] as const;
+const REVIEW_REASON_OPTIONS = [
+  { value: "EXCEEDED_14H", label: "Exceso sobre 14 h" },
+  { value: "EXCEEDED_12H", label: "Exceso sobre 12 h" },
+  { value: "BREAK_INCOMPLETE", label: "Colación incompleta" },
+  { value: "MISSING_EXIT", label: "Falta salida" },
+  { value: "MISSING_ENTRY", label: "Falta entrada" },
 ] as const;
 
 interface TimeRecordFiltersProps {
-  clientFilters: { name: string; area: string; workdayType: string; status: string };
+  clientFilters: {
+    name: string;
+    area: string;
+    workdayType: string;
+    phase: string;
+    absenceKind: string;
+    reviewReason: string;
+  };
   dateFilters: { desde: string; hasta: string; is24h: boolean };
   onClientFilterChange: (updates: Partial<TimeRecordFiltersProps["clientFilters"]>) => void;
   onDateFilterChange: (
@@ -109,8 +123,6 @@ const TimeRecordFiltersImpl: React.FC<TimeRecordFiltersProps> = ({
     ),
   ).sort();
 
-  const availableStatuses = [...CANONICAL_TIME_RECORD_STATUSES];
-
   return (
     <div className="space-y-4 md:space-y-6">
       <div className="flex flex-col">
@@ -168,7 +180,7 @@ const TimeRecordFiltersImpl: React.FC<TimeRecordFiltersProps> = ({
                     items-end alinea los controles por su base: la casilla de fechas no lleva
                     encabezado (sus labels "Desde"/"Hasta" ya son autoexplicativos), asi que
                     sin esto quedaria 23px arriba respecto a "Rango Rapido" y "Acciones". */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4 pb-4 items-end">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4 pb-4 items-end">
                 {/* 1. Tipo Jornada */}
                 <FilterSelect
                   id="filtroWorkdayType"
@@ -193,16 +205,31 @@ const TimeRecordFiltersImpl: React.FC<TimeRecordFiltersProps> = ({
                   ]}
                 />
 
-                {/* 3. Estado */}
+                {/* 3. Fase */}
                 <FilterSelect
-                  id="filtroEstadoTC"
-                  label="Estado"
-                  value={clientFilters.status}
-                  onChange={(e) => onClientFilterChange({ status: e.target.value })}
-                  options={[
-                    { value: "", label: "Todos los Estados" },
-                    ...availableStatuses.map((status) => ({ value: status, label: status })),
-                  ]}
+                  id="filtroFaseTC"
+                  label="Fase"
+                  value={clientFilters.phase}
+                  onChange={(e) => onClientFilterChange({ phase: e.target.value })}
+                  options={[{ value: "", label: "Todas las fases" }, ...DAY_PHASE_OPTIONS]}
+                />
+
+                {/* 4. Tipo de ausencia */}
+                <FilterSelect
+                  id="filtroAusenciaTC"
+                  label="Tipo de ausencia"
+                  value={clientFilters.absenceKind}
+                  onChange={(e) => onClientFilterChange({ absenceKind: e.target.value })}
+                  options={[{ value: "", label: "Todos los tipos" }, ...ABSENCE_KIND_OPTIONS]}
+                />
+
+                {/* 5. Motivo de revisión */}
+                <FilterSelect
+                  id="filtroRevisionTC"
+                  label="Motivo de revisión"
+                  value={clientFilters.reviewReason}
+                  onChange={(e) => onClientFilterChange({ reviewReason: e.target.value })}
+                  options={[{ value: "", label: "Todos los motivos" }, ...REVIEW_REASON_OPTIONS]}
                 />
 
                 {/* 4. Rango rapido (24h / 7d / 31d) */}

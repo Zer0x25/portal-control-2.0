@@ -195,6 +195,9 @@ export const timeRecordService = {
     area?: string;
     workdayType?: string;
     status?: string;
+    phase?: string;
+    absenceKind?: string;
+    reviewReason?: string;
     showAnomalies?: boolean;
     matchingView?: boolean;
   }): Promise<{ blob: Blob; filename: string }> {
@@ -208,6 +211,9 @@ export const timeRecordService = {
     if (params.area) queryParams.area = params.area;
     if (params.workdayType) queryParams.workdayType = params.workdayType;
     if (params.status) queryParams.status = params.status;
+    if (params.phase) queryParams.phase = params.phase;
+    if (params.absenceKind) queryParams.absenceKind = params.absenceKind;
+    if (params.reviewReason) queryParams.reviewReason = params.reviewReason;
     if (params.showAnomalies) queryParams.showAnomalies = "true";
     if (params.matchingView) queryParams.matchingView = "true";
 

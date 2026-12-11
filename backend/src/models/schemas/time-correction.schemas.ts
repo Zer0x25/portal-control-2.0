@@ -86,6 +86,8 @@ export const AttendanceRecordResponseSchema = z
     employeePosition: z.string().optional(),
     employeeArea: z.string().optional(),
     employeeWorkdayType: z.string().optional(),
+    // Spec 145: solo la vista de exportación lo emite (no la lista normal).
+    employeeRut: z.string().nullable().optional(),
     date: isoDateSchema(),
     status: TimeRecordStatusSchema.optional(),
     phase: DayPhaseSchema.nullable().optional(),
@@ -281,6 +283,10 @@ export const TimeRecordQuerySchema = z.object({
   area: z.string().optional(),
   workdayType: z.string().optional(),
   status: z.string().optional(),
+  // Spec 145: filtros por ejes canónicos; `status` queda como alias legacy.
+  phase: DayPhaseSchema.optional(),
+  absenceKind: AbsenceKindSchema.optional(),
+  reviewReason: ReviewReasonSchema.optional(),
   employeeId: z.string().optional(),
   showAnomalies: z.union([z.boolean(), z.enum(["true", "false"])]).optional(),
 });
@@ -302,6 +308,10 @@ export const RecordExportQuerySchema = z
     name: z.string().optional(),
     workdayType: z.string().optional(),
     status: z.string().optional(),
+    // Spec 145: mismos ejes que el listado, también para exportar.
+    phase: DayPhaseSchema.optional(),
+    absenceKind: AbsenceKindSchema.optional(),
+    reviewReason: ReviewReasonSchema.optional(),
     showAnomalies: z.enum(["true", "false"]).optional(),
     matchingView: z.enum(["true", "false"]).optional(),
   })
