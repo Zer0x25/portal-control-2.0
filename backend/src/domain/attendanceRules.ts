@@ -113,6 +113,26 @@ export function shouldAutoClose(record: PunchState, thresholdHours: number = 14)
 }
 
 /**
+ * Spec 141: umbral de exceso de jornada contra la pauta del turno.
+ * Sin pauta se conserva el default histórico (12h); con pauta nunca baja de
+ * ese piso y suma 2h de tolerancia sobre las horas programadas, para que un
+ * turno nocturno pauteado (ej. 12h) no caiga en anomalía por diseño.
+ */
+export function excessAnomalyThresholdHours(scheduledHours?: number | null): number {
+  if (scheduledHours == null || !Number.isFinite(scheduledHours)) return 12;
+  return Math.max(12, scheduledHours + 2);
+}
+
+/**
+ * Spec 141: umbral de auto-cierre contra la pauta del turno. Sin pauta se
+ * conserva el default histórico (14h); con pauta suma 4h de tolerancia.
+ */
+export function autoCloseThresholdHours(scheduledHours?: number | null): number {
+  if (scheduledHours == null || !Number.isFinite(scheduledHours)) return 14;
+  return Math.max(14, scheduledHours + 4);
+}
+
+/**
  * Determines whether exit can be allowed when break is incomplete.
  * Rule is strict: elapsed break must be > 60 minutes.
  */
