@@ -61,6 +61,42 @@ describe("WorkerPortalView", () => {
     expect(screen.getByText("Error de Configuración de Cuenta")).toBeInTheDocument();
   });
 
+  it("muestra la explicación del estado actual y de cada registro (spec 148)", () => {
+    render(
+      <WorkerPortalView
+        {...baseProps}
+        status="en_jornada"
+        statusExplanation={{
+          title: "En jornada",
+          detail: "Tu jornada está en curso. Cuando termines, marca «Fin Jornada».",
+        }}
+        enrichedRecords={
+          [
+            {
+              id: "r1",
+              date: "2026-03-03",
+              status: "Completado",
+              phase: "Completado",
+              absenceKind: null,
+              reviewReason: null,
+              entrada: "2026-03-03T08:00:00.000Z",
+              salida: "2026-03-03T17:00:00.000Z",
+              workedHours: 8,
+              scheduledHours: 8,
+              overtimeHours: 0,
+              scheduleInfo: null,
+            },
+          ] as never
+        }
+      />,
+    );
+
+    expect(screen.getByTestId("worker-status-explanation")).toHaveTextContent("En jornada");
+    expect(screen.getByTestId("worker-record-explanation-r1")).toHaveTextContent(
+      "Jornada terminada",
+    );
+  });
+
   it("renders main portal and clocking actions", () => {
     render(<WorkerPortalView {...baseProps} />);
 

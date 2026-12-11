@@ -6,6 +6,7 @@ import {
 } from "./calculations";
 import {
   deriveRecordAbsenceKind,
+  explainDayState,
   findOpenRecord,
   isAnomalyRecord,
   isOpenRecord,
@@ -321,6 +322,72 @@ describe("record predicates by axes", () => {
     expect(deriveRecordAbsenceKind({ status: "Licencia Médica" })).toBe("LicenciaMedica");
     expect(deriveRecordAbsenceKind({ status: "Permiso Especial" })).toBe("PermisoEspecial");
     expect(deriveRecordAbsenceKind({ status: "Completado" })).toBeNull();
+  });
+});
+
+describe("explainDayState (spec 148)", () => {
+  it("prioriza la resolución del supervisor por sobre los ejes", () => {
+    expect(
+      explainDayState({
+        phase: null,
+        absenceKind: "PermisoEspecial",
+        resolvedAt: "2026-01-11T00:00:00Z",
+        resolution: "PERMIT_MARK",
+      }).title,
+    ).toBe("Permiso especial");
+    expect(
+      explainDayState({ resolvedAt: "2026-01-11T00:00:00Z", resolution: "SHIFT_HOURS_ACK" }).title,
+    ).toBe("Horas del turno validadas");
+  });
+
+  it("explica ausencias justificadas desde absenceKind y desde el status legacy", () => {
+    expect(explainDayState({ absenceKind: "LicenciaMedica", phase: null }).title).toBe(
+      "Licencia médica",
+    );
+    expect(explainDayState({ status: "Vacaciones" }).title).toBe("Vacaciones");
+    expect(explainDayState({ absenceKind: "DiaLibre", phase: null }).detail).toContain("día libre");
+  });
+
+  it("explica motivos de revisión antes que la fase", () => {
+    expect(explainDayState({ phase: "Completado", reviewReason: "BREAK_INCOMPLETE" }).title).toBe(
+      "Colación incompleta",
+    );
+    expect(explainDayState({ phase: "AnomaliaManual", reviewReason: "EXCEEDED_14H" }).title).toBe(
+      "Sobre el máximo de 14 h",
+    );
+    expect(explainDayState({ phase: "AnomaliaManual" }).title).toBe("Jornada con anomalía");
+  });
+
+  it("explica el ciclo de marcaje y el multi-tramo", () => {
+    expect(
+      explainDayState({
+        phase: "Laborando",
+        entrada: "2026-01-10T08:00:00Z",
+        inicioColacion: "2026-01-10T13:00:00Z",
+      }).title,
+    ).toBe("En colación");
+    expect(explainDayState({ phase: "Laborando", entrada: "2026-01-10T08:00:00Z" }).title).toBe(
+      "En jornada",
+    );
+    expect(
+      explainDayState({
+        phase: "Completado",
+        entrada: "2026-01-10T08:00:00Z",
+        salida: "2026-01-10T17:00:00Z",
+      }).detail,
+    ).toContain("nuevo tramo");
+  });
+
+  it("cubre virtuales sin marcaje y el fallback ausente sin ejes", () => {
+    expect(explainDayState({ id: "MISSING-e1-2026-01-09", status: "Ausente" }).title).toBe(
+      "Sin marcaje",
+    );
+    expect(explainDayState({ status: "SinMarcajeTurnoAsignado" }).title).toBe("Sin marcaje");
+    expect(explainDayState({ status: "Ausente", phase: null, absenceKind: null }).title).toBe(
+      "Ausente",
+    );
+    // Filas cacheadas que solo traen el clockingStatus derivado en servidor.
+    expect(explainDayState({ clockingStatus: "en_jornada" }).title).toBe("En jornada");
   });
 });
 
