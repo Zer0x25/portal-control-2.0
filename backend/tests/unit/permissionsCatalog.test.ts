@@ -206,6 +206,29 @@ describe("resolver y guard (spec 124 AC2)", () => {
     await expect(read({ user: { role: "Usuario", mfaEnabled: false } })).resolves.toBeUndefined();
   });
 
+  it("en NODE_ENV=development la exigencia MFA no bloquea (modo dev local)", async () => {
+    const guard = requirePermission("admin.restore") as unknown as (req: unknown) => Promise<void>;
+    const previousNodeEnv = process.env.NODE_ENV;
+    const previousRequireMfa = process.env.PERMISSIONS_REQUIRE_MFA;
+    process.env.NODE_ENV = "development";
+    // Ni siquiera con la exigencia activada explícitamente bloquea en dev.
+    process.env.PERMISSIONS_REQUIRE_MFA = "true";
+    try {
+      await expect(
+        guard({ user: { role: "Super_Administrador", mfaEnabled: false } }),
+      ).resolves.toBeUndefined();
+    } finally {
+      if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previousNodeEnv;
+      if (previousRequireMfa === undefined) delete process.env.PERMISSIONS_REQUIRE_MFA;
+      else process.env.PERMISSIONS_REQUIRE_MFA = previousRequireMfa;
+    }
+    // Fuera de development vuelve a exigir MFA (fail-closed).
+    await expect(
+      guard({ user: { role: "Super_Administrador", mfaEnabled: false } }),
+    ).rejects.toThrow(/requiere MFA/);
+  });
+
   it("requireAnyPermission acepta punch de staff o de kiosco", async () => {
     const guard = requireAnyPermission("records.punch", "kiosk.punch") as unknown as (
       req: unknown,
