@@ -1,5 +1,13 @@
 # Changelog
 
+## [8.50.1](https://github.com/Zer0x25/portal-control-2.0/compare/v8.50.0...v8.50.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **frontend:** actualizar e2e de kiosco a la salida con colación incompleta permitida (spec 144) ([ab70019](https://github.com/Zer0x25/portal-control-2.0/commit/ab700197df3f7531986d99b25c69b45ce7839999))
+* **frontend:** actualizar e2e de kiosco a la salida con colación incompleta permitida (spec 144) ([ece1ba1](https://github.com/Zer0x25/portal-control-2.0/commit/ece1ba15d6ef16b75feab2f333c12771cf087daa))
+
 ## [8.50.0](https://github.com/Zer0x25/portal-control-2.0/compare/v8.49.1...v8.50.0) (2026-12-11)
 
 
