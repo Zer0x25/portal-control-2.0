@@ -15,8 +15,6 @@ export interface PunchTransition {
   updateField: keyof PunchState;
 }
 
-const BREAK_EXIT_TIMEOUT_MS = 60 * 60 * 1000;
-
 /**
  * PURE DOMAIN LOGIC: Determines the next logical step in a punch cycle.
  */
@@ -134,7 +132,9 @@ export function autoCloseThresholdHours(scheduledHours?: number | null): number 
 
 /**
  * Determines whether exit can be allowed when break is incomplete.
- * Rule is strict: elapsed break must be > 60 minutes.
+ * Spec 142: sin umbral de tiempo — la salida se permite siempre que exista
+ * inicio de colación sin fin y no sea futuro; el caller la marca para
+ * revisión (BREAK_INCOMPLETE) en vez de bloquearla.
  */
 export function canExitWithIncompleteBreak(
   inicioColacion: string | null | undefined,
@@ -150,7 +150,7 @@ export function canExitWithIncompleteBreak(
   const elapsedBreakMinutes = Math.floor(elapsedBreakMs / (1000 * 60));
 
   return {
-    allowed: elapsedBreakMs > BREAK_EXIT_TIMEOUT_MS,
+    allowed: elapsedBreakMs >= 0,
     elapsedBreakMinutes,
   };
 }

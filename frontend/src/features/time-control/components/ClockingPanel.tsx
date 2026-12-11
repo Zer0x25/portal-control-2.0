@@ -4,6 +4,7 @@ import { useClockingPanel } from "../hooks/useClockingPanel";
 import Button from "../../../components/ui/Button";
 import PremiumSearchInput from "../../../components/ui/PremiumSearchInput";
 import { getClockingActionButtonClassName } from "../../../utils/clockingActionButtonStyles";
+import { isOpenRecord } from "../../../utils/recordState";
 import { Z } from "../../../constants/zScale";
 
 interface ClockingPanelProps {
@@ -29,24 +30,38 @@ const ClockingPanelImpl: React.FC<ClockingPanelProps> = ({
     isLoadingRecords,
     isRecordStatusUnavailable,
     isSubmitting,
+    openRecord,
   } = useClockingPanel();
 
   const containerRef = useRef<HTMLDivElement>(null);
   const isStatusBlocked = isLoadingRecords || isRecordStatusUnavailable || isSubmitting;
+  // Spec 142: habilitación desde la fila abierta real (hoy, ayer o anomalía
+  // abierta), no solo desde el estado derivado del registro de hoy.
+  const hasOpenRecord = Boolean(openRecord?.entrada && !openRecord?.salida);
+  const hasLaborandoOpen = hasOpenRecord && openRecord !== null && isOpenRecord(openRecord);
+  const todayChile = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Santiago",
+  }).format(new Date());
+  const pastOpenRecord =
+    hasOpenRecord && Boolean(openRecord?.date) && (openRecord?.date ?? "") < todayChile;
   const jornadaInicioDisabled =
     !selectedEmployeeId ||
     isStatusBlocked ||
-    !["sin_turno", "terminada"].includes(clockStatus) ||
+    (!["sin_turno", "terminada", "anomalia", "por_iniciar", "ausente"].includes(clockStatus) &&
+      !pastOpenRecord) ||
     isActionDisabled;
   const colacionInicioDisabled =
-    !selectedEmployeeId || isStatusBlocked || clockStatus !== "en_jornada" || isActionDisabled;
-  const colacionFinDisabled =
-    !selectedEmployeeId || isStatusBlocked || clockStatus !== "en_colacion" || isActionDisabled;
-  const jornadaFinDisabled =
     !selectedEmployeeId ||
     isStatusBlocked ||
-    !["en_jornada", "en_colacion"].includes(clockStatus) ||
+    !(hasLaborandoOpen && !openRecord?.inicioColacion) ||
     isActionDisabled;
+  const colacionFinDisabled =
+    !selectedEmployeeId ||
+    isStatusBlocked ||
+    !(hasLaborandoOpen && openRecord?.inicioColacion && !openRecord?.finColacion) ||
+    isActionDisabled;
+  const jornadaFinDisabled =
+    !selectedEmployeeId || isStatusBlocked || !hasOpenRecord || isActionDisabled;
 
   return (
     <div className="space-y-6">

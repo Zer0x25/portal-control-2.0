@@ -25,6 +25,7 @@ import { useBusinessNow } from "../../../hooks/useBusinessNow";
 import { logger } from "../../../utils/logger";
 import { triggerBrowserDownload } from "../../../utils/triggerBrowserDownload";
 import type { ClockingActionType } from "../../../utils/clockingActionButtonStyles";
+import { isAnomalyRecord, isOpenRecord } from "../../../utils/recordState";
 
 const getCurrentMonthYYYYMM = (now: Date) => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -211,6 +212,15 @@ export const useWorkerPortalData = () => {
     employee && !isClockingStatusUncertain && latestEmployeeRecord
       ? getContractClockingStatus(latestEmployeeRecord, () => "sin_turno")
       : "sin_turno";
+
+  // Spec 142: fila abierta real (incluida anomalía abierta sin salida) para
+  // habilitar "Fin Jornada" aunque el estado derivado sea anomalía.
+  const hasOpenRecord = Boolean(
+    latestEmployeeRecord &&
+    latestEmployeeRecord.entrada &&
+    !latestEmployeeRecord.salida &&
+    (isOpenRecord(latestEmployeeRecord) || isAnomalyRecord(latestEmployeeRecord)),
+  );
 
   const requestsMap = useMemo(() => {
     const map = new Map<string, CorrectionRequest>();
@@ -435,6 +445,7 @@ export const useWorkerPortalData = () => {
     monthOptions,
     enrichedRecords,
     status,
+    hasOpenRecord,
     isClockingStatusUncertain,
     isClockingStatusLoading,
     isClockingStatusError: Boolean(employee?.id) && isLatestEmployeeRecordError,

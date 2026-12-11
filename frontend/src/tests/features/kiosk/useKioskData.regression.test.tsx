@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { authTokenStore } from "../../../services/authToken";
 import { ApiHttpError } from "../../../services/apiClient";
 import { useKioskData } from "../../../features/kiosk/hooks/useKioskData";
+import { idbGetAllBy } from "../../../utils/indexedDB";
+import type { DailyTimeRecord } from "../../../types/index";
 import { server } from "../../mocks/server";
 import { http, HttpResponse } from "msw";
 
@@ -120,6 +122,70 @@ describe("useKioskData (spec 029)", () => {
     await waitFor(() => {
       expect(result.current.selectedEmployee?.id).toBe("k1");
     });
+  });
+
+  it("spec 142: habilita Fin Jornada con la jornada abierta de ayer (turno nocturno)", async () => {
+    const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" });
+    vi.mocked(idbGetAllBy).mockResolvedValueOnce([
+      {
+        id: "past-open",
+        employeeId: "k1",
+        employeeName: "Kiosko Uno",
+        date: fmt.format(new Date(Date.now() - 86_400_000)),
+        entrada: new Date(Date.now() - 12 * 3_600_000).toISOString(),
+        entradaTimestamp: Date.now() - 12 * 3_600_000,
+        salida: null,
+        phase: "Laborando",
+        status: "Laborando",
+        isDeleted: false,
+      } as unknown as DailyTimeRecord,
+    ]);
+
+    const { result } = renderHook(() => useKioskData(), { wrapper });
+    act(() => {
+      result.current.setRutInput("123456785");
+    });
+    await act(async () => {
+      await result.current.handleRutConfirm();
+    });
+
+    await waitFor(() => {
+      expect(result.current.latestOpenRecord?.id).toBe("past-open");
+    });
+    expect(result.current.kioskActions.find((a) => a.id === "jornada_fin")?.enabled).toBe(true);
+    expect(result.current.kioskActions.find((a) => a.id === "jornada_inicio")?.enabled).toBe(true);
+  });
+
+  it("spec 142: habilita Fin Jornada para cerrar una anomalía abierta", async () => {
+    const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" });
+    vi.mocked(idbGetAllBy).mockResolvedValueOnce([
+      {
+        id: "anomaly-open",
+        employeeId: "k1",
+        employeeName: "Kiosko Uno",
+        date: fmt.format(new Date()),
+        entrada: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+        entradaTimestamp: Date.now() - 2 * 3_600_000,
+        salida: null,
+        phase: "AnomaliaManual",
+        status: "AnomaliaManual",
+        isDeleted: false,
+      } as unknown as DailyTimeRecord,
+    ]);
+
+    const { result } = renderHook(() => useKioskData(), { wrapper });
+    act(() => {
+      result.current.setRutInput("123456785");
+    });
+    await act(async () => {
+      await result.current.handleRutConfirm();
+    });
+
+    await waitFor(() => {
+      expect(result.current.latestOpenRecord?.id).toBe("anomaly-open");
+    });
+    expect(result.current.kioskActions.find((a) => a.id === "jornada_fin")?.enabled).toBe(true);
+    expect(result.current.kioskActions.find((a) => a.id === "jornada_inicio")?.enabled).toBe(true);
   });
 
   it("AC1: reenvía latitude/longitude y source KIOSK al marcar inicio de jornada", async () => {

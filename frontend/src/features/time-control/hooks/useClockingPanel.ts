@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useMemo } from "react";
-import { ClockingStatus } from "../../../types/index";
+import { ClockingStatus, DailyTimeRecord } from "../../../types/index";
+import { isAnomalyRecord, isOpenRecord } from "../../../utils/recordState";
 import { useClockingEmployeeOptionsQuery } from "../../../hooks/queries/useEmployeesQuery";
 import type { ClockingEmployeeOption } from "../../../services/employeeService";
 import {
@@ -24,6 +25,7 @@ export interface ClockingPanelState {
   statusLabels: Record<ClockingStatus, string>;
   isLoadingRecords: boolean;
   isRecordStatusUnavailable: boolean;
+  openRecord: DailyTimeRecord | null;
 }
 
 export interface ClockingPanelActions {
@@ -87,6 +89,15 @@ export const useClockingPanel = (): ClockingPanelState & ClockingPanelActions =>
   const clockStatus: ClockingStatus = latestRecord
     ? getContractClockingStatus(latestRecord, () => "sin_turno")
     : "sin_turno";
+
+  // Spec 142: fila abierta real entre los últimos registros (hoy, ayer o
+  // anomalía abierta sin salida) para habilitar acciones desde ella y no
+  // solo desde el estado derivado del registro de hoy.
+  const openRecord =
+    ((employeeRecordsQuery?.pages[0]?.data ?? []) as unknown as DailyTimeRecord[]).find(
+      (r) =>
+        !r.isDeleted && Boolean(r.entrada && !r.salida) && (isOpenRecord(r) || isAnomalyRecord(r)),
+    ) ?? null;
 
   const selectedEmployee = activeEmployees.find((e) => e.id === selectedEmployeeId) || null;
 
@@ -222,6 +233,7 @@ export const useClockingPanel = (): ClockingPanelState & ClockingPanelActions =>
     statusLabels,
     isLoadingRecords,
     isRecordStatusUnavailable,
+    openRecord,
 
     // Actions
     setSearchTerm: handleSearchTermChange,

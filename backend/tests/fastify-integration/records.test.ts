@@ -189,6 +189,42 @@ describe("Spec 014 records on Fastify", () => {
     });
     expect((await http("POST", "/api/records/punch", { employeeId: "missing" })).status).toBe(404);
   });
+  it("spec 142: el permiso especial no bloquea el punch pero la licencia de día completo sí", async () => {
+    await prismaDirect.leaveRecord.create({
+      data: {
+        employeeId: employee.id,
+        type: "Permiso Especial",
+        startDate: today(),
+        endDate: today(),
+      },
+    });
+    const allowed = await http("POST", "/api/records/punch", {
+      employeeId: employee.id,
+      forcedType: "entrada",
+    });
+    expect(allowed.status).toBe(200);
+    expect(allowed.body.action).toBe("ENTRADA");
+
+    await prismaDirect.leaveRecord.create({
+      data: {
+        employeeId: employee.id,
+        type: "Licencia Médica",
+        startDate: today(),
+        endDate: today(),
+      },
+    });
+    // Backdate para no disparar el cooldown anti-doble-marcaje (15s).
+    await prismaDirect.timeRecord.update({
+      where: { id: allowed.body.record.id },
+      data: { entrada: new Date(Date.now() - 20_000).toISOString() },
+    });
+    const blocked = await http("POST", "/api/records/punch", {
+      employeeId: employee.id,
+      forcedType: "salida",
+    });
+    expect(blocked.status).toBe(400);
+    expect(JSON.stringify(blocked.body)).toContain("licencia");
+  });
   it("allows Supervisor to read but denies record and punch mutations", async () => {
     const created = await http("POST", "/api/records", write());
     expect(created.status).toBe(200);
