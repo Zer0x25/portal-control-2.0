@@ -25,7 +25,11 @@ import { useBusinessNow } from "../../../hooks/useBusinessNow";
 import { logger } from "../../../utils/logger";
 import { triggerBrowserDownload } from "../../../utils/triggerBrowserDownload";
 import type { ClockingActionType } from "../../../utils/clockingActionButtonStyles";
-import { findOpenRecord } from "../../../utils/recordState";
+import {
+  explainDayState,
+  findOpenRecord,
+  type DayStateExplanation,
+} from "../../../utils/recordState";
 
 const getCurrentMonthYYYYMM = (now: Date) => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -287,6 +291,28 @@ export const useWorkerPortalData = () => {
     ]),
   );
 
+  // Spec 148: explicación en lenguaje simple del estado actual. Sin registro
+  // relevante no se afirma una ausencia: se indica falta de turno asignado.
+  const statusExplanation = useMemo<DayStateExplanation | null>(() => {
+    if (isClockingStatusUncertain) return null;
+    const relevant =
+      findOpenRecord([
+        ...(latestEmployeeRecord ? [latestEmployeeRecord as unknown as DailyTimeRecord] : []),
+        ...enrichedRecords,
+      ]) ??
+      (latestEmployeeRecord as unknown as DailyTimeRecord | undefined) ??
+      enrichedRecords[0] ??
+      null;
+    if (!relevant) {
+      return {
+        title: "Sin turno asignado",
+        detail:
+          "No aparece un turno asignado para hoy. Si esperabas trabajar hoy, contacta a tu supervisor.",
+      };
+    }
+    return explainDayState(relevant);
+  }, [enrichedRecords, isClockingStatusUncertain, latestEmployeeRecord]);
+
   const getPeriodDates = useCallback(() => {
     const [year, month] = selectedMonth.split("-").map(Number);
     const start = parseBusinessDateCL(`${year}-${String(month).padStart(2, "0")}-01`);
@@ -447,6 +473,7 @@ export const useWorkerPortalData = () => {
     monthOptions,
     enrichedRecords,
     status,
+    statusExplanation,
     hasOpenRecord,
     isClockingStatusUncertain,
     isClockingStatusLoading,

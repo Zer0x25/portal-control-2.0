@@ -37,6 +37,7 @@ import {
   type ClockingActionType,
 } from "../../../utils/clockingActionButtonStyles";
 import { Z } from "../../../constants/zScale";
+import { explainDayState, type DayStateExplanation } from "../../../utils/recordState";
 
 const CORRECTION_FIELD_TEXT: Record<TimeRecordField, string> = {
   entrada: "Entrada",
@@ -62,6 +63,7 @@ export interface WorkerPortalViewProps {
   monthOptions: Array<{ value: string; label: string }>;
   enrichedRecords: AugmentedTimeRecord[];
   status: ClockingStatus;
+  statusExplanation?: DayStateExplanation | null;
   hasOpenRecord?: boolean;
   isClockingStatusUncertain?: boolean;
   isClockingStatusLoading?: boolean;
@@ -99,6 +101,7 @@ const WorkerPortalView: React.FC<React.PropsWithChildren<WorkerPortalViewProps>>
     monthOptions,
     enrichedRecords,
     status,
+    statusExplanation = null,
     hasOpenRecord = false,
     isClockingStatusUncertain = false,
     isClockingStatusLoading = false,
@@ -174,6 +177,20 @@ const WorkerPortalView: React.FC<React.PropsWithChildren<WorkerPortalViewProps>>
       action: () => handleClockingAction("jornada_fin"),
     },
   ];
+
+  // Spec 148: una línea en lenguaje simple por registro, derivada de sus ejes.
+  const renderRecordExplanation = (record: AugmentedTimeRecord) => {
+    const explanation = explainDayState(record);
+    return (
+      <p
+        data-testid={`worker-record-explanation-${record.id}`}
+        className="text-xs text-token-text-secondary mt-2"
+      >
+        <span className="font-semibold text-token-text-primary">{explanation.title}:</span>{" "}
+        {explanation.detail}
+      </p>
+    );
+  };
 
   const renderTimestampCell = (
     record: AugmentedTimeRecord,
@@ -292,6 +309,16 @@ const WorkerPortalView: React.FC<React.PropsWithChildren<WorkerPortalViewProps>>
                   # {employee?.id.slice(-8).toUpperCase()}
                 </span>
               </div>
+              {statusExplanation && !isClockingStatusUncertain && (
+                <div data-testid="worker-status-explanation" className="mt-3 max-w-md">
+                  <p className="text-xs font-bold text-token-text-primary">
+                    {statusExplanation.title}
+                  </p>
+                  <p className="text-xs text-token-text-secondary mt-0.5">
+                    {statusExplanation.detail}
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
@@ -450,6 +477,8 @@ const WorkerPortalView: React.FC<React.PropsWithChildren<WorkerPortalViewProps>>
                       </div>
                     </div>
 
+                    {renderRecordExplanation(record)}
+
                     <div className="space-y-4">
                       <div className="grid grid-cols-2 gap-6">
                         <div className="space-y-1">
@@ -539,6 +568,7 @@ const WorkerPortalView: React.FC<React.PropsWithChildren<WorkerPortalViewProps>>
                             weekday: "short",
                           })}
                         </div>
+                        {renderRecordExplanation(record)}
                       </td>
                       <td className="px-3 py-4 align-top">
                         <span

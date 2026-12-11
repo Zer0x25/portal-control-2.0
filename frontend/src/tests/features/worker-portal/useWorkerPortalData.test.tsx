@@ -256,6 +256,8 @@ describe("useWorkerPortalData (spec 028)", () => {
       expect(result.current.status).toBe("en_jornada");
     });
     expect(result.current.status).not.toBe("en_colacion");
+    // Spec 148: la explicación del estado actual sale del registro abierto.
+    expect(result.current.statusExplanation?.title).toBe("En jornada");
   });
 
   it("AC-perf: deriva el estado de marcaje sin un render de sincronización", () => {
@@ -290,6 +292,8 @@ describe("useWorkerPortalData (spec 028)", () => {
 
     expect(result.current.isClockingStatusUncertain).toBe(true);
     expect(result.current.isClockingStatusLoading).toBe(true);
+    // Spec 148: sin estado conocido no se muestra explicación alguna.
+    expect(result.current.statusExplanation).toBeNull();
     await act(async () => {
       await result.current.handleClockingAction("jornada_inicio");
     });
