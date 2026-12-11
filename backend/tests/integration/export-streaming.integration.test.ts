@@ -72,6 +72,29 @@ describe("Export Streaming Service", () => {
     expect(allContent).toContain("id,employeeId,employeeRut,employeeName");
   });
 
+  it("filters streamed CSV by day phase (spec 145)", async () => {
+    const run = async (phase: string) => {
+      const chunks: string[] = [];
+      const mockRes = {
+        setHeader: () => {},
+        write: (data: string) => {
+          chunks.push(data);
+        },
+        end: () => {},
+        headersSent: false,
+      } as any;
+      await streamExportService.streamToCSV(mockRes, {
+        startDate: "2026-01-01",
+        endDate: "2026-01-31",
+        employeeId: testEmployeeId,
+        phase,
+      });
+      return chunks.join("");
+    };
+    expect(await run("Completado")).toContain("Streaming Tester");
+    expect(await run("AnomaliaManual")).not.toContain("Streaming Tester");
+  });
+
   it("should stream time records to XML with correct structure", async () => {
     let chunks: string[] = [];
     const mockRes = {

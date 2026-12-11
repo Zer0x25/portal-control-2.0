@@ -39,6 +39,9 @@ export interface RecordQuery {
   area?: string;
   workdayType?: string;
   status?: string;
+  phase?: string;
+  absenceKind?: string;
+  reviewReason?: string;
   since?: string | number;
   employeeId?: string;
   showAnomalies?: string | boolean;
@@ -65,6 +68,9 @@ export interface ExportFilters {
   name?: string;
   workdayType?: string;
   status?: string;
+  phase?: string;
+  absenceKind?: string;
+  reviewReason?: string;
   showAnomalies?: string;
   matchingView?: boolean;
 }

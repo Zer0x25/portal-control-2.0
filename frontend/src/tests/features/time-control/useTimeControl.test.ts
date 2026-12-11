@@ -22,7 +22,9 @@ const {
     name: "Ana",
     area: "Ops",
     workdayType: "Full",
-    status: "Activo",
+    phase: "",
+    absenceKind: "",
+    reviewReason: "",
     showAnomalies: false,
   },
 }));
@@ -153,7 +155,9 @@ describe("useTimeControl", () => {
     filtersMock.name = "Ana";
     filtersMock.area = "Ops";
     filtersMock.workdayType = "Full";
-    filtersMock.status = "Activo";
+    filtersMock.phase = "";
+    filtersMock.absenceKind = "";
+    filtersMock.reviewReason = "";
     filtersMock.showAnomalies = false;
   });
 
@@ -218,16 +222,18 @@ describe("useTimeControl", () => {
     expect(triggerBrowserDownloadMock).toHaveBeenCalledWith(expect.any(Blob), "marcajes.xlsx");
   });
 
-  it("enables anomaly mode when anomaly status is selected in manual filters", () => {
-    filtersMock.status = "AnomaliaManual";
+  it("passes axis filters to the records query without forcing anomaly mode (spec 145)", () => {
+    filtersMock.phase = "AnomaliaManual";
+    filtersMock.reviewReason = "BREAK_INCOMPLETE";
 
     renderHook(() => useTimeControl());
 
     const lastArgs = queryArgsMock.mock.calls.at(-1)?.[0] as {
-      filters: { status?: string; showAnomalies?: boolean };
+      filters: { phase?: string; reviewReason?: string; showAnomalies?: boolean };
     };
 
-    expect(lastArgs.filters.showAnomalies).toBe(true);
-    expect(lastArgs.filters.status).toBe("");
+    expect(lastArgs.filters.phase).toBe("AnomaliaManual");
+    expect(lastArgs.filters.reviewReason).toBe("BREAK_INCOMPLETE");
+    expect(lastArgs.filters.showAnomalies).toBe(false);
   });
 });

@@ -15,7 +15,15 @@ vi.mock("../../../features/time-control/hooks/useTimeControl", () => ({
   useTimeControl: () => ({
     isActionDisabledForRole: false,
     roleBasedTooltip: "",
-    clientFilters: { name: "", area: "", workdayType: "", status: "", showAnomalies: false },
+    clientFilters: {
+      name: "",
+      area: "",
+      workdayType: "",
+      phase: "",
+      absenceKind: "",
+      reviewReason: "",
+      showAnomalies: false,
+    },
     dateFilters: { desde: "2026-03-01", hasta: "2026-03-03", is24h: true },
     handleClientFilterChange: vi.fn(),
     handleDateFilterChange: vi.fn(),

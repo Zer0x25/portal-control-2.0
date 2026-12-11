@@ -101,14 +101,31 @@ export const getDetailedReport = async (
 
 export const getDailyPlanningSummary = async (): Promise<DailyPlanningSummaryResponse> => {
   try {
-    const result = await apiRequest<Partial<DailyPlanningSummaryResponse>>({
+    // Spec 145: el runtime emite los conteos en el top-level (DailyPlanningSummary).
+    const result = await apiRequest<
+      Partial<DailyPlanningSummaryResponse> & {
+        onVacation?: number;
+        onMedicalLeave?: number;
+        onSpecialPermit?: number;
+        onDayOff?: number;
+        scheduled?: number;
+        activeCount?: number;
+      }
+    >({
       method: "GET",
       url: "/api/kpis/daily-planning",
     });
 
     return {
       date: result.date ?? "",
-      stats: result.stats ?? {},
+      stats: result.stats ?? {
+        onVacation: result.onVacation ?? 0,
+        onMedicalLeave: result.onMedicalLeave ?? 0,
+        onSpecialPermit: result.onSpecialPermit ?? 0,
+        onDayOff: result.onDayOff ?? 0,
+        scheduled: result.scheduled ?? 0,
+        activeCount: result.activeCount ?? 0,
+      },
     };
   } catch (error) {
     logger.error("Error calling daily planning summary API:", error);

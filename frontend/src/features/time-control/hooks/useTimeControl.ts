@@ -45,11 +45,11 @@ export const useTimeControl = () => {
 
   // -- PHASE 4: TanStack Infinite Query (PORTAL GOLD) --
   const { desde, hasta } = filters.appliedDateFilters;
-  const { name, area, workdayType, status, showAnomalies } = filters.clientFilters;
-  const isAnomalyStatusSelected =
-    status === "AnomaliaManual" || status === "SinMarcajeTurnoAsignado";
-  const effectiveShowAnomalies = showAnomalies || isAnomalyStatusSelected;
-  const effectiveStatus = isAnomalyStatusSelected ? "" : status;
+  const { name, area, workdayType, phase, absenceKind, reviewReason, showAnomalies } =
+    filters.clientFilters;
+  // Spec 145: los ejes reemplazan al filtro `status`; showAnomalies solo viene
+  // del deep-link `?show=anomalies`.
+  const effectiveShowAnomalies = showAnomalies;
   // Debounce the search name
   const debouncedSearchName = useDebounce(name, 500);
 
@@ -69,7 +69,9 @@ export const useTimeControl = () => {
       name: debouncedSearchName,
       area,
       workdayType,
-      status: effectiveStatus,
+      phase,
+      absenceKind,
+      reviewReason,
       showAnomalies: effectiveShowAnomalies,
     },
   });
@@ -126,7 +128,9 @@ export const useTimeControl = () => {
           name: debouncedSearchName,
           area,
           workdayType,
-          status: effectiveStatus,
+          phase,
+          absenceKind,
+          reviewReason,
           showAnomalies: effectiveShowAnomalies,
         });
         if (!exported)

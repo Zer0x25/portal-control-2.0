@@ -95,7 +95,14 @@ describe("TimeRecordFilters Component", () => {
   });
 
   const defaultProps = {
-    clientFilters: { name: "", area: "", workdayType: "", status: "" },
+    clientFilters: {
+      name: "",
+      area: "",
+      workdayType: "",
+      phase: "",
+      absenceKind: "",
+      reviewReason: "",
+    },
     dateFilters: { desde: "2026-02-01", hasta: "2026-02-17", is24h: false },
     onClientFilterChange: mockOnClientFilterChange,
     onDateFilterChange: mockOnDateFilterChange,
@@ -118,7 +125,18 @@ describe("TimeRecordFilters Component", () => {
     });
     expect(screen.getByRole("combobox", { name: /Tipo Jornada/i })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: /Área Operativa/i })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: /Estado/i })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: /Fase/i })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: /Tipo de ausencia/i })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: /Motivo de revisión/i })).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: /Estado/i })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: /Fase/i }), {
+      target: { value: "AnomaliaManual" },
+    });
+    expect(mockOnClientFilterChange).toHaveBeenCalledWith({ phase: "AnomaliaManual" });
+    fireEvent.change(screen.getByRole("combobox", { name: /Motivo de revisión/i }), {
+      target: { value: "BREAK_INCOMPLETE" },
+    });
+    expect(mockOnClientFilterChange).toHaveBeenCalledWith({ reviewReason: "BREAK_INCOMPLETE" });
     expect(screen.getByLabelText(/Desde/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Hasta/i)).toBeInTheDocument();
   });

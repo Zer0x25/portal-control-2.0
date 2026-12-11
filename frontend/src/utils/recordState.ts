@@ -1,4 +1,4 @@
-import type { DailyTimeRecord, DayPhase } from "../types/index";
+import type { AbsenceKind, DailyTimeRecord, DayPhase } from "../types/index";
 
 /**
  * Predicados de estado del día por ejes persistidos (specs 137/138/140).
@@ -23,6 +23,32 @@ export const deriveRecordPhase = (record: {
       return "Completado";
     case "AnomaliaManual":
       return "AnomaliaManual";
+    default:
+      return null;
+  }
+};
+
+/**
+ * Tipo de ausencia del día: el persistido gana; sin él, se mapea desde el
+ * `status` histórico (fallback para filas cacheadas/sintéticas). Devuelve el
+ * DbValue del SDK (sin espacios), igual que viaja en la API.
+ */
+export const deriveRecordAbsenceKind = (record: {
+  absenceKind?: AbsenceKind | null;
+  status?: string;
+}): AbsenceKind | null => {
+  if (record.absenceKind) return record.absenceKind;
+  switch (record.status) {
+    case "Vacaciones":
+      return "Vacaciones";
+    case "Licencia Médica":
+      return "LicenciaMedica";
+    case "Permiso Especial":
+      return "PermisoEspecial";
+    case "Feriado":
+      return "Feriado";
+    case "DiaLibre":
+      return "DiaLibre";
     default:
       return null;
   }

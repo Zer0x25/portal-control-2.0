@@ -270,6 +270,7 @@
           "employeePosition": { "type": "string" },
           "employeeArea": { "type": "string" },
           "employeeWorkdayType": { "type": "string" },
+          "employeeRut": { "type": "string", "nullable": true },
           "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
           "status": { "$ref": "#/components/schemas/TimeRecordStatus" },
           "phase": { "$ref": "#/components/schemas/DayPhase" },
@@ -573,6 +574,9 @@
           "name": { "type": "string" },
           "workdayType": { "type": "string" },
           "status": { "type": "string" },
+          "phase": { "$ref": "#/components/schemas/DayPhase" },
+          "absenceKind": { "$ref": "#/components/schemas/AbsenceKind" },
+          "reviewReason": { "$ref": "#/components/schemas/ReviewReason" },
           "showAnomalies": { "type": "string", "enum": ["true", "false"] },
           "matchingView": { "type": "string", "enum": ["true", "false"] }
         },
@@ -619,6 +623,9 @@
           "area": { "type": "string" },
           "workdayType": { "type": "string" },
           "status": { "type": "string" },
+          "phase": { "$ref": "#/components/schemas/DayPhase" },
+          "absenceKind": { "$ref": "#/components/schemas/AbsenceKind" },
+          "reviewReason": { "$ref": "#/components/schemas/ReviewReason" },
           "employeeId": { "type": "string" },
           "showAnomalies": {
             "anyOf": [{ "type": "boolean" }, { "type": "string", "enum": ["true", "false"] }]
@@ -1034,15 +1041,60 @@
         },
         "required": ["key"]
       },
+      "DailyPlanningSummary": {
+        "type": "object",
+        "properties": {
+          "onVacation": { "type": "number" },
+          "onMedicalLeave": { "type": "number" },
+          "onSpecialPermit": { "type": "number" },
+          "onDayOff": { "type": "number" },
+          "scheduled": { "type": "number" },
+          "activeCount": { "type": "number" }
+        },
+        "required": [
+          "onVacation",
+          "onMedicalLeave",
+          "onSpecialPermit",
+          "onDayOff",
+          "scheduled",
+          "activeCount"
+        ]
+      },
+      "DashboardEmployeeStatus": {
+        "type": "object",
+        "properties": {
+          "employee": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "position": { "type": "string" }
+            },
+            "required": ["id", "name", "position"]
+          },
+          "status": { "type": "string" }
+        },
+        "required": ["employee", "status"]
+      },
       "DashboardOverview": {
         "type": "object",
         "properties": {
-          "dailyAttendanceRatio": { "type": "number" },
-          "activeShifts": { "type": "number" },
-          "pendingLeaves": { "type": "number" },
-          "alerts": { "type": "array", "items": { "type": "string" } }
+          "teamStatus": {
+            "type": "object",
+            "properties": {
+              "present": { "type": "number" },
+              "total": { "type": "number" },
+              "anomaliesCount": { "type": "number" }
+            },
+            "required": ["present", "total", "anomaliesCount"]
+          },
+          "employeeStatuses": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/DashboardEmployeeStatus" }
+          },
+          "timestamp": { "type": "string" }
         },
-        "required": ["dailyAttendanceRatio", "activeShifts", "pendingLeaves", "alerts"]
+        "required": ["teamStatus", "employeeStatuses", "timestamp"]
       },
       "HealthReadiness": {
         "type": "object",
@@ -1104,6 +1156,127 @@
         },
         "required": ["status", "instanceId", "timestamp", "database"]
       },
+      "KpiDailyMetric": {
+        "type": "object",
+        "properties": {
+          "date": { "type": "string" },
+          "isoDate": { "type": "string" },
+          "dayOfWeek": { "type": "string" },
+          "scheduledShift": { "type": "string" },
+          "actualClocks": { "type": "string" },
+          "scheduledHours": { "type": "number" },
+          "workedHours": { "type": "number" },
+          "overtime": { "type": "number" },
+          "colacionMinutes": { "type": "number" },
+          "differenceHours": { "type": "number" },
+          "justificationType": { "type": "string" },
+          "isHoliday": { "type": "boolean" },
+          "status": { "type": "string" },
+          "phase": { "type": "string", "nullable": true },
+          "absenceKind": { "type": "string", "nullable": true }
+        },
+        "required": [
+          "date",
+          "isoDate",
+          "dayOfWeek",
+          "scheduledShift",
+          "actualClocks",
+          "scheduledHours",
+          "workedHours",
+          "overtime",
+          "colacionMinutes",
+          "differenceHours",
+          "isHoliday",
+          "status"
+        ]
+      },
+      "KpiDetailedReport": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/KpiDetailedSummaryRow" }
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": { "$ref": "#/components/schemas/KpiDailyMetric" }
+            }
+          }
+        },
+        "required": ["summary", "details"]
+      },
+      "KpiDetailedSummaryRow": {
+        "type": "object",
+        "properties": {
+          "employeeId": { "type": "string" },
+          "name": { "type": "string" },
+          "totalHoursWorked": { "type": "number" },
+          "totalHoursScheduled": { "type": "number" },
+          "differenceHours": { "type": "number" },
+          "absenceDays": { "type": "number" },
+          "tardinessIncidents": { "type": "number" },
+          "scheduledDays": { "type": "number" },
+          "workedDays": { "type": "number" }
+        },
+        "required": [
+          "employeeId",
+          "name",
+          "totalHoursWorked",
+          "totalHoursScheduled",
+          "differenceHours",
+          "absenceDays",
+          "tardinessIncidents",
+          "scheduledDays",
+          "workedDays"
+        ]
+      },
+      "KpiSummaryDetails": {
+        "type": "object",
+        "properties": {
+          "tardyRecords": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "employeeName": { "type": "string" },
+                "date": { "type": "string" },
+                "entrada": { "type": "string" }
+              },
+              "required": ["employeeName", "date", "entrada"]
+            }
+          },
+          "absentEmployees": {
+            "type": "array",
+            "items": { "type": "object", "additionalProperties": { "nullable": true } }
+          },
+          "vacationRecords": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": { "employeeName": { "type": "string" }, "date": { "type": "string" } },
+              "required": ["employeeName", "date"]
+            }
+          },
+          "medicalLeaveRecords": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": { "employeeName": { "type": "string" }, "date": { "type": "string" } },
+              "required": ["employeeName", "date"]
+            }
+          },
+          "specialPermitRecords": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": { "employeeName": { "type": "string" }, "date": { "type": "string" } },
+              "required": ["employeeName", "date"]
+            }
+          }
+        }
+      },
       "KpiSummaryRequest": {
         "type": "object",
         "properties": {
@@ -1118,6 +1291,37 @@
           "workdayType": { "type": "string" }
         },
         "required": ["startDate"]
+      },
+      "KpiSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "kpis": { "$ref": "#/components/schemas/KpiSummaryValues" },
+          "kpiDetails": { "$ref": "#/components/schemas/KpiSummaryDetails" }
+        },
+        "required": ["kpis", "kpiDetails"]
+      },
+      "KpiSummaryValues": {
+        "type": "object",
+        "properties": {
+          "totalWorkedHours": { "type": "number" },
+          "totalOvertimeHours": { "type": "number" },
+          "totalScheduledWorkdays": { "type": "number" },
+          "tardinessCount": { "type": "number" },
+          "absenceCount": { "type": "number" },
+          "vacationCount": { "type": "number" },
+          "medicalLeaveCount": { "type": "number" },
+          "specialPermitCount": { "type": "number" },
+          "avgWeeklyHours": { "type": "number" },
+          "tardinessRate": { "type": "number" },
+          "unjustifiedAbsenceRate": { "type": "number" },
+          "justifiedAbsenceRate": { "type": "number" },
+          "vacationRate": { "type": "number" },
+          "medicalLeaveRate": { "type": "number" },
+          "specialPermitRate": { "type": "number" },
+          "totalAbsenteeismRate": { "type": "number" },
+          "absenceRate": { "type": "number" },
+          "overtimePercentage": { "type": "number" }
+        }
       },
       "RestoreBackup": {
         "type": "object",
@@ -1249,7 +1453,10 @@
         "type": "object",
         "properties": {
           "count": { "type": "integer" },
-          "anomalies": { "type": "array", "items": { "nullable": true } },
+          "anomalies": {
+            "type": "array",
+            "items": { "type": "object", "additionalProperties": { "nullable": true } }
+          },
           "timestamp": { "type": "string" }
         },
         "required": ["count", "anomalies", "timestamp"]
@@ -1838,7 +2045,23 @@
           { "in": "query", "name": "name", "schema": { "type": "string" } },
           { "in": "query", "name": "area", "schema": { "type": "string" } },
           { "in": "query", "name": "workdayType", "schema": { "type": "string" } },
-          { "in": "query", "name": "status", "schema": { "type": "string" } },
+          {
+            "in": "query",
+            "name": "status",
+            "description": "Alias legacy; preferir los ejes phase/absenceKind/reviewReason.",
+            "schema": { "type": "string" }
+          },
+          { "in": "query", "name": "phase", "schema": { "$ref": "#/components/schemas/DayPhase" } },
+          {
+            "in": "query",
+            "name": "absenceKind",
+            "schema": { "$ref": "#/components/schemas/AbsenceKind" }
+          },
+          {
+            "in": "query",
+            "name": "reviewReason",
+            "schema": { "$ref": "#/components/schemas/ReviewReason" }
+          },
           {
             "in": "query",
             "name": "showAnomalies",
@@ -1846,7 +2069,19 @@
           },
           { "in": "query", "name": "cargo", "schema": { "type": "string" } }
         ],
-        "responses": { "200": { "description": "Archivo exportado o JSON" } }
+        "responses": {
+          "200": {
+            "description": "Archivo exportado o JSON de AttendanceRecordResponse con employeeRut",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/AttendanceRecordResponse" }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/records": {
@@ -1863,7 +2098,25 @@
           { "in": "query", "name": "name", "schema": { "type": "string" } },
           { "in": "query", "name": "area", "schema": { "type": "string" } },
           { "in": "query", "name": "workdayType", "schema": { "type": "string" } },
-          { "in": "query", "name": "employeeId", "schema": { "type": "string" } }
+          { "in": "query", "name": "employeeId", "schema": { "type": "string" } },
+          {
+            "in": "query",
+            "name": "status",
+            "description": "Alias legacy; preferir los ejes phase/absenceKind/reviewReason.",
+            "schema": { "type": "string" }
+          },
+          { "in": "query", "name": "phase", "schema": { "$ref": "#/components/schemas/DayPhase" } },
+          {
+            "in": "query",
+            "name": "absenceKind",
+            "schema": { "$ref": "#/components/schemas/AbsenceKind" }
+          },
+          {
+            "in": "query",
+            "name": "reviewReason",
+            "schema": { "$ref": "#/components/schemas/ReviewReason" }
+          },
+          { "in": "query", "name": "showAnomalies", "schema": { "type": "string" } }
         ],
         "responses": {
           "200": {
@@ -3047,10 +3300,7 @@
             "description": "Resumen de KPIs",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": { "success": { "type": "boolean" }, "data": { "type": "object" } }
-                }
+                "schema": { "$ref": "#/components/schemas/KpiSummaryResponse" }
               }
             }
           }
@@ -3072,15 +3322,7 @@
           "200": {
             "description": "Reporte detallado",
             "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": { "type": "boolean" },
-                    "report": { "type": "array", "items": { "type": "object" } }
-                  }
-                }
-              }
+              "application/json": { "schema": { "$ref": "#/components/schemas/KpiDetailedReport" } }
             }
           }
         }
@@ -3126,13 +3368,7 @@
             "description": "Planificación diaria",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "date": { "type": "string", "format": "date" },
-                    "stats": { "type": "object" }
-                  }
-                }
+                "schema": { "$ref": "#/components/schemas/DailyPlanningSummary" }
               }
             }
           }

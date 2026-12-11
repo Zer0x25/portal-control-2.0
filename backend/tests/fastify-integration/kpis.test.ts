@@ -100,6 +100,118 @@ describe("Spec 018 KPI on Fastify", () => {
       activeCount: 0,
     });
   });
+  it("declares the runtime KPI/dashboard shapes (spec 145)", async () => {
+    await seedRecord(today());
+    const summary = await http("POST", "/api/kpis/summary", range());
+    expect(summary.status).toBe(200);
+    expect(Object.keys(summary.body).sort()).toEqual(["kpiDetails", "kpis"]);
+    const declaredKpiKeys = [
+      "absenceCount",
+      "absenceRate",
+      "avgWeeklyHours",
+      "justifiedAbsenceRate",
+      "medicalLeaveCount",
+      "medicalLeaveRate",
+      "overtimePercentage",
+      "specialPermitCount",
+      "specialPermitRate",
+      "tardinessCount",
+      "tardinessRate",
+      "totalAbsenteeismRate",
+      "totalOvertimeHours",
+      "totalScheduledWorkdays",
+      "totalWorkedHours",
+      "unjustifiedAbsenceRate",
+      "vacationCount",
+      "vacationRate",
+    ];
+    expect(Object.keys(summary.body.kpis).filter((key) => !declaredKpiKeys.includes(key))).toEqual(
+      [],
+    );
+    const detailed = await http("POST", "/api/kpis/detailed-report", range());
+    expect(Object.keys(detailed.body).sort()).toEqual(["details", "summary"]);
+    expect(Object.keys(detailed.body.summary[0]).sort()).toEqual([
+      "absenceDays",
+      "differenceHours",
+      "employeeId",
+      "name",
+      "scheduledDays",
+      "tardinessIncidents",
+      "totalHoursScheduled",
+      "totalHoursWorked",
+      "workedDays",
+    ]);
+    const metricKeys = Object.keys(detailed.body.details[employee.id][0]);
+    expect(
+      metricKeys.filter(
+        (key) =>
+          ![
+            "actualClocks",
+            "absenceKind",
+            "colacionMinutes",
+            "date",
+            "dayOfWeek",
+            "differenceHours",
+            "isHoliday",
+            "isoDate",
+            "justificationType",
+            "overtime",
+            "phase",
+            "scheduledHours",
+            "scheduledShift",
+            "status",
+            "workedHours",
+          ].includes(key),
+      ),
+    ).toEqual([]);
+    const overview = await http("GET", "/api/kpis/overview");
+    expect(Object.keys(overview.body).sort()).toEqual([
+      "employeeStatuses",
+      "teamStatus",
+      "timestamp",
+    ]);
+    expect(Object.keys(overview.body.teamStatus).sort()).toEqual([
+      "anomaliesCount",
+      "present",
+      "total",
+    ]);
+    expect(Object.keys(overview.body.employeeStatuses[0]).sort()).toEqual(["employee", "status"]);
+    expect(Object.keys(overview.body.employeeStatuses[0].employee).sort()).toEqual([
+      "id",
+      "name",
+      "position",
+    ]);
+    const planning = await http("GET", "/api/kpis/daily-planning");
+    expect(Object.keys(planning.body).sort()).toEqual([
+      "activeCount",
+      "onDayOff",
+      "onMedicalLeave",
+      "onSpecialPermit",
+      "onVacation",
+      "scheduled",
+    ]);
+  });
+  it("keeps integrity internals out of KPI anomaly detail (spec 145)", async () => {
+    await prismaDirect.employee.create({ data: employee });
+    await prismaDirect.timeRecord.create({
+      data: {
+        employeeId: employee.id,
+        employeeName: employee.name,
+        date: today(),
+        entrada: `${today()}T08:00:00.000Z`,
+        phase: "AnomaliaManual",
+        reviewReason: "EXCEEDED_14H",
+        scheduledHours: 8,
+      },
+    });
+    const detail = await http("GET", "/api/kpis/anomalies");
+    expect(detail.status).toBe(200);
+    expect(detail.body.anomalies.length).toBeGreaterThan(0);
+    for (const anomaly of detail.body.anomalies) {
+      expect(Object.keys(anomaly).filter((key) => key.startsWith("integrity"))).toEqual([]);
+    }
+    expect(JSON.stringify(detail.body)).not.toContain("secret-pin");
+  });
   it("calculates snapshot hours, filters area/IDs and honors exclusive precedence", async () => {
     await seedRecord(today());
     const details = await http("POST", "/api/kpis/detailed-report", range());

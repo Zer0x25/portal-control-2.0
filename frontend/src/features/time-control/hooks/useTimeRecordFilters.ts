@@ -66,7 +66,10 @@ export const useTimeRecordFilters = () => {
     name: "",
     area: "",
     workdayType: "",
-    status: "",
+    // Spec 145: filtros por ejes; el `status` legacy ya no se ofrece en UI.
+    phase: "",
+    absenceKind: "",
+    reviewReason: "",
     showAnomalies: false,
   });
   const [dateFilters, setDateFilters] = useState(() => getInitialDateFilters(businessNow));
@@ -120,7 +123,15 @@ export const useTimeRecordFilters = () => {
   };
 
   const clearFilters = () => {
-    setClientFilters({ name: "", area: "", workdayType: "", status: "", showAnomalies: false });
+    setClientFilters({
+      name: "",
+      area: "",
+      workdayType: "",
+      phase: "",
+      absenceKind: "",
+      reviewReason: "",
+      showAnomalies: false,
+    });
     const initialDates = getInitialDateFilters(businessNow);
     setDateFilters(initialDates);
     setAppliedDateFilters(initialDates);

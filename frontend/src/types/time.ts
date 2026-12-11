@@ -14,6 +14,7 @@ export interface DailyTimeRecord extends Syncable {
   employeePosition: string;
   employeeArea: string;
   employeeWorkdayType: string;
+  employeeRut?: string | null;
   date: string; // YYYY-MM-DD
   status: TimeRecordStatus;
   phase?: DayPhase | null;

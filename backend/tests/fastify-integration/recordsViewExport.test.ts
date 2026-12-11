@@ -6,6 +6,7 @@ import { prismaDirect } from "../../src/services/db";
 import { AuthService } from "../../src/services/AuthService";
 import { assertConnectedToTestDb, resetIntegrationDb } from "../integration/_support/testDb";
 import { httpClient } from "./_support/http";
+import { readFileSync } from "node:fs";
 let app: FastifyInstance, token: string;
 beforeAll(async () => {
   await assertConnectedToTestDb();
@@ -85,6 +86,33 @@ describe("filtered view exports", () => {
     expect(
       json.body.every((row: { employeeRut: string }) => row.employeeRut === "11111111-1"),
     ).toBe(true);
+    // Spec 145: employeeRut quedó declarado en el contrato (no solo en runtime).
+    const swagger = JSON.parse(
+      readFileSync(new URL("../../docs/swagger.json", import.meta.url), "utf8"),
+    ) as { components: { schemas: Record<string, { properties?: Record<string, unknown> }> } };
+    expect(
+      Object.keys(swagger.components.schemas.AttendanceRecordResponse?.properties ?? {}),
+    ).toContain("employeeRut");
+    // Spec 145: el export también filtra por ejes.
+    await prismaDirect.timeRecord.create({
+      data: {
+        id: "matching-vacation",
+        employeeId: "export-ana",
+        employeeName: "Ana Prueba",
+        employeeArea: "Norte",
+        employeeWorkdayType: "Normal",
+        employeePosition: "Operador",
+        date: "2026-10-01",
+        absenceKind: "Vacaciones",
+      },
+    });
+    const byAxis = await http(
+      "GET",
+      "/api/records/export?startDate=2026-10-01&endDate=2026-10-01&matchingView=true&absenceKind=Vacaciones",
+    );
+    expect(byAxis.status).toBe(200);
+    expect(byAxis.body).toHaveLength(1);
+    expect(byAxis.body[0]).toMatchObject({ id: "matching-vacation", employeeRut: "11111111-1" });
     const csv = await http(
       "GET",
       `/api/records/export?${filters}&format=csv`,

@@ -14,7 +14,9 @@ const filters = {
   name: "Ana",
   area: "Norte",
   workdayType: "Normal",
-  status: "",
+  phase: "AnomaliaManual",
+  absenceKind: "",
+  reviewReason: "BREAK_INCOMPLETE",
   showAnomalies: true,
 };
 describe("exportTimeRecords", () => {
@@ -35,6 +37,8 @@ describe("exportTimeRecords", () => {
         name: "Ana",
         area: "Norte",
         workdayType: "Normal",
+        phase: "AnomaliaManual",
+        reviewReason: "BREAK_INCOMPLETE",
         showAnomalies: "true",
         matchingView: "true",
       }),
@@ -52,6 +56,8 @@ describe("exportTimeRecords", () => {
         startDate: filters.desde,
         endDate: filters.hasta,
         name: "Ana",
+        phase: "AnomaliaManual",
+        reviewReason: "BREAK_INCOMPLETE",
         showAnomalies: true,
         matchingView: true,
       }),

@@ -101,12 +101,135 @@ export const KpiSummaryRequestSchema = z
   })
   .openapi("KpiSummaryRequest");
 
+/**
+ * Spec 145: shapes reales de KPI/dashboard. Antes `DashboardOverview`
+ * declaraba campos que el runtime nunca emitía (`dailyAttendanceRatio`, etc.)
+ * y los reports eran `type: object` genérico en operations.
+ */
+export const KpiSummaryValuesSchema = z
+  .object({
+    totalWorkedHours: z.number().optional(),
+    totalOvertimeHours: z.number().optional(),
+    totalScheduledWorkdays: z.number().optional(),
+    tardinessCount: z.number().optional(),
+    absenceCount: z.number().optional(),
+    vacationCount: z.number().optional(),
+    medicalLeaveCount: z.number().optional(),
+    specialPermitCount: z.number().optional(),
+    avgWeeklyHours: z.number().optional(),
+    tardinessRate: z.number().optional(),
+    unjustifiedAbsenceRate: z.number().optional(),
+    justifiedAbsenceRate: z.number().optional(),
+    vacationRate: z.number().optional(),
+    medicalLeaveRate: z.number().optional(),
+    specialPermitRate: z.number().optional(),
+    totalAbsenteeismRate: z.number().optional(),
+    absenceRate: z.number().optional(),
+    overtimePercentage: z.number().optional(),
+  })
+  .openapi("KpiSummaryValues");
+
+export const KpiSummaryDetailsSchema = z
+  .object({
+    tardyRecords: z
+      .array(
+        z.object({
+          employeeName: z.string(),
+          date: z.string(),
+          entrada: z.string(),
+        }),
+      )
+      .optional(),
+    absentEmployees: z.array(z.record(z.string(), z.unknown())).optional(),
+    vacationRecords: z.array(z.object({ employeeName: z.string(), date: z.string() })).optional(),
+    medicalLeaveRecords: z
+      .array(z.object({ employeeName: z.string(), date: z.string() }))
+      .optional(),
+    specialPermitRecords: z
+      .array(z.object({ employeeName: z.string(), date: z.string() }))
+      .optional(),
+  })
+  .openapi("KpiSummaryDetails");
+
+export const KpiSummaryResponseSchema = z
+  .object({
+    kpis: KpiSummaryValuesSchema,
+    kpiDetails: KpiSummaryDetailsSchema,
+  })
+  .openapi("KpiSummaryResponse");
+
+export const KpiDailyMetricSchema = z
+  .object({
+    date: z.string(),
+    isoDate: z.string(),
+    dayOfWeek: z.string(),
+    scheduledShift: z.string(),
+    actualClocks: z.string(),
+    scheduledHours: z.number(),
+    workedHours: z.number(),
+    overtime: z.number(),
+    colacionMinutes: z.number(),
+    differenceHours: z.number(),
+    justificationType: z.string().optional(),
+    isHoliday: z.boolean(),
+    status: z.string(),
+    phase: z.string().nullable().optional(),
+    absenceKind: z.string().nullable().optional(),
+  })
+  .openapi("KpiDailyMetric");
+
+export const KpiDetailedSummaryRowSchema = z
+  .object({
+    employeeId: z.string(),
+    name: z.string(),
+    totalHoursWorked: z.number(),
+    totalHoursScheduled: z.number(),
+    differenceHours: z.number(),
+    absenceDays: z.number(),
+    tardinessIncidents: z.number(),
+    scheduledDays: z.number(),
+    workedDays: z.number(),
+  })
+  .openapi("KpiDetailedSummaryRow");
+
+export const KpiDetailedReportSchema = z
+  .object({
+    summary: z.array(KpiDetailedSummaryRowSchema),
+    details: z.record(z.string(), z.array(KpiDailyMetricSchema)),
+  })
+  .openapi("KpiDetailedReport");
+
+export const DailyPlanningSummarySchema = z
+  .object({
+    onVacation: z.number(),
+    onMedicalLeave: z.number(),
+    onSpecialPermit: z.number(),
+    onDayOff: z.number(),
+    scheduled: z.number(),
+    activeCount: z.number(),
+  })
+  .openapi("DailyPlanningSummary");
+
+export const DashboardEmployeeStatusSchema = z
+  .object({
+    employee: z.object({
+      id: z.string(),
+      name: z.string(),
+      position: z.string(),
+    }),
+    status: z.string(),
+  })
+  .openapi("DashboardEmployeeStatus");
+
 export const DashboardOverviewSchema = z
   .object({
-    dailyAttendanceRatio: z.number(),
-    activeShifts: z.number(),
-    pendingLeaves: z.number(),
-    alerts: z.array(z.string()),
+    teamStatus: z.object({
+      present: z.number(),
+      total: z.number(),
+      anomaliesCount: z.number(),
+    }),
+    employeeStatuses: z.array(DashboardEmployeeStatusSchema),
+    timestamp: z.string(),
   })
   .openapi("DashboardOverview");
 
@@ -118,7 +241,7 @@ export const DashboardOverviewSchema = z
 export const TeamAnomaliesSchema = z
   .object({
     count: z.number().int(),
-    anomalies: z.array(z.unknown()),
+    anomalies: z.array(z.record(z.string(), z.unknown())),
     timestamp: z.string(),
   })
   .openapi("TeamAnomalies");

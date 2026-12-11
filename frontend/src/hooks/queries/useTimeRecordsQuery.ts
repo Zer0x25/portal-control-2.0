@@ -9,6 +9,11 @@ import { useEffect, useState } from "react";
 import { idbGetAll, idbPutBulk, STORES } from "../../utils/indexedDB";
 import { queryKeys } from "../../lib/queryKeys";
 import { logger } from "../../utils/logger";
+import {
+  deriveRecordAbsenceKind,
+  deriveRecordPhase,
+  isAnomalyRecord,
+} from "../../utils/recordState";
 
 export interface TimeRecordsFilterParams {
   pageSize: number;
@@ -20,6 +25,9 @@ export interface TimeRecordsFilterParams {
     area?: string;
     workdayType?: string;
     status?: string;
+    phase?: string;
+    absenceKind?: string;
+    reviewReason?: string;
     showAnomalies?: boolean;
   };
   /**
@@ -37,8 +45,19 @@ export const useTimeRecordsQuery = (params: TimeRecordsFilterParams) => {
   const [cachedData, setCachedData] = useState<AttendanceRecord[] | null>(null);
 
   const buildCachedPage = (source: AttendanceRecord[], page: number) => {
-    const { desde, hasta, name, employeeId, area, workdayType, status, showAnomalies } =
-      params.filters || {};
+    const {
+      desde,
+      hasta,
+      name,
+      employeeId,
+      area,
+      workdayType,
+      status,
+      phase,
+      absenceKind,
+      reviewReason,
+      showAnomalies,
+    } = params.filters || {};
 
     const filtered = source.filter((r) => {
       if (desde && r.date < desde) return false;
@@ -48,8 +67,10 @@ export const useTimeRecordsQuery = (params: TimeRecordsFilterParams) => {
       if (workdayType && workdayType !== "TODOS" && r.employeeWorkdayType !== workdayType)
         return false;
       if (status && r.status !== status) return false;
-      if (showAnomalies && !["AnomaliaManual", "SinMarcajeTurnoAsignado"].includes(r.status))
-        return false;
+      if (phase && deriveRecordPhase(r) !== phase) return false;
+      if (absenceKind && deriveRecordAbsenceKind(r) !== absenceKind) return false;
+      if (reviewReason && r.reviewReason !== reviewReason) return false;
+      if (showAnomalies && !isAnomalyRecord(r)) return false;
       if (name && !r.employeeName.toLowerCase().includes(name.toLowerCase())) return false;
       return true;
     });

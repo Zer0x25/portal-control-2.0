@@ -53,17 +53,24 @@ describe("kpiService contracts", () => {
     expect(result.details).toEqual({});
   });
 
-  it("normalizes daily planning response", async () => {
+  it("normalizes daily planning response (runtime top-level counts, spec 145)", async () => {
     server.use(
       http.get("http://localhost:4000/api/kpis/daily-planning", () =>
-        HttpResponse.json({ date: "2026-03-05" }),
+        HttpResponse.json({
+          onVacation: 1,
+          onMedicalLeave: 2,
+          onSpecialPermit: 0,
+          onDayOff: 3,
+          scheduled: 4,
+          activeCount: 9,
+        }),
       ),
     );
 
     const result = await getDailyPlanningSummary();
 
-    expect(result.date).toBe("2026-03-05");
-    expect(result.stats).toEqual({});
+    expect(result.date).toBe("");
+    expect(result.stats).toMatchObject({ onVacation: 1, onDayOff: 3, activeCount: 9 });
   });
 
   it("sends employee ids only in KPI summary payload", async () => {

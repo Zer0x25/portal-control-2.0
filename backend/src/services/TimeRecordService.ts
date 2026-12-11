@@ -29,6 +29,9 @@ import {
   deriveAbsenceKind,
   deriveAttendanceStatus as deriveDayAttendanceStatus,
   deriveLegacyStatus,
+  type AbsenceKindDbValue,
+  type DayPhase,
+  type ReviewReason,
   isAbsentLikeRecord,
   isAnomalyStatus,
   normalizeTimeRecordStatus,
@@ -67,6 +70,9 @@ type TimeRecordQuery = {
   area?: string;
   workdayType?: string;
   status?: string;
+  phase?: string;
+  absenceKind?: string;
+  reviewReason?: string;
   since?: string | number;
   employeeId?: string;
   showAnomalies?: string | boolean;
@@ -78,6 +84,10 @@ type ExportFilters = {
   employeeId?: string;
   area?: string;
   cargo?: string;
+  status?: string;
+  phase?: string;
+  absenceKind?: string;
+  reviewReason?: string;
 };
 
 type RecordAuthUser = {
@@ -909,6 +919,9 @@ export class TimeRecordService {
       area,
       workdayType,
       status,
+      phase,
+      absenceKind,
+      reviewReason,
       since,
       employeeId,
       showAnomalies,
@@ -926,6 +939,11 @@ export class TimeRecordService {
         { phase: null, absenceKind: null, resolvedAt: null },
       ];
     }
+
+    // Spec 145: filtros por ejes (la UI ya no depende de `status`).
+    if (phase) where.phase = phase as DayPhase;
+    if (absenceKind) where.absenceKind = absenceKind as AbsenceKindDbValue;
+    if (reviewReason) where.reviewReason = reviewReason as ReviewReason;
 
     // Base Filters
     if (since) {
@@ -1050,6 +1068,8 @@ export class TimeRecordService {
       const virtualAnomalies = blocks.anomalies
         .filter((a) => normalizeTimeRecordStatus(a.status) === "SinMarcajeTurnoAsignado")
         .filter((a) => {
+          // Las virtuales no tienen ejes persistidos: un filtro por ejes no las incluye.
+          if (phase || absenceKind || reviewReason) return false;
           if (authScopedEmployeeId && a.employeeId !== authScopedEmployeeId) return false;
           if (requestedEmployeeId && a.employeeId !== requestedEmployeeId) return false;
           if (area && a.employeeArea !== area) return false;
@@ -1233,11 +1253,25 @@ export class TimeRecordService {
    * Obtiene registros para exportación (JSON legado).
    */
   static async listRecordsForExport(filters: ExportFilters) {
-    const { startDate, endDate, employeeId, area, cargo } = filters;
+    const {
+      startDate,
+      endDate,
+      employeeId,
+      area,
+      cargo,
+      status,
+      phase,
+      absenceKind,
+      reviewReason,
+    } = filters;
     const where: Prisma.TimeRecordWhereInput = {
       date: { gte: startDate as string, lte: endDate as string },
       isDeleted: false,
     };
+    if (status) Object.assign(where, whereForLegacyStatus(status));
+    if (phase) where.phase = phase as DayPhase;
+    if (absenceKind) where.absenceKind = absenceKind as AbsenceKindDbValue;
+    if (reviewReason) where.reviewReason = reviewReason as ReviewReason;
     if (employeeId) where.employeeId = employeeId as string;
     if (area) where.employeeArea = area as string;
     if (cargo) where.employeePosition = cargo as string;
@@ -1295,6 +1329,9 @@ export class TimeRecordService {
       area: filters.area,
       workdayType: filters.workdayType,
       status: filters.status,
+      phase: filters.phase,
+      absenceKind: filters.absenceKind,
+      reviewReason: filters.reviewReason,
       showAnomalies: filters.showAnomalies,
     });
     if (result.total > limit)

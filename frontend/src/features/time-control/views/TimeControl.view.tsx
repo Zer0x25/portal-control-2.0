@@ -42,12 +42,21 @@ export interface TimeControlViewProps {
     name: string;
     area: string;
     workdayType: string;
-    status: string;
+    phase: string;
+    absenceKind: string;
+    reviewReason: string;
     showAnomalies?: boolean;
   };
   dateFilters: { desde: string; hasta: string; is24h: boolean };
   handleClientFilterChange: (
-    f: Partial<{ name: string; area: string; workdayType: string; status: string }>,
+    f: Partial<{
+      name: string;
+      area: string;
+      workdayType: string;
+      phase: string;
+      absenceKind: string;
+      reviewReason: string;
+    }>,
   ) => void;
   handleDateFilterChange: (f: Partial<{ desde: string; hasta: string }>) => void;
   handleQuickFilterClick: (q: QuickFilterMode) => void;

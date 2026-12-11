@@ -202,7 +202,20 @@
  *         schema: { type: string }
  *       - in: query
  *         name: status
+ *         description: Alias legacy; preferir los ejes phase/absenceKind/reviewReason.
  *         schema: { type: string }
+ *       - in: query
+ *         name: phase
+ *         schema:
+ *           $ref: '#/components/schemas/DayPhase'
+ *       - in: query
+ *         name: absenceKind
+ *         schema:
+ *           $ref: '#/components/schemas/AbsenceKind'
+ *       - in: query
+ *         name: reviewReason
+ *         schema:
+ *           $ref: '#/components/schemas/ReviewReason'
  *       - in: query
  *         name: showAnomalies
  *         schema: { type: string, enum: ['true', 'false'] }
@@ -211,7 +224,13 @@
  *         schema: { type: string }
  *     responses:
  *       200:
- *         description: Archivo exportado o JSON
+ *         description: Archivo exportado o JSON de AttendanceRecordResponse con employeeRut
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 $ref: '#/components/schemas/AttendanceRecordResponse'
  */
 
 /**
@@ -249,6 +268,25 @@
  *         schema: { type: string }
  *       - in: query
  *         name: employeeId
+ *         schema: { type: string }
+ *       - in: query
+ *         name: status
+ *         description: Alias legacy; preferir los ejes phase/absenceKind/reviewReason.
+ *         schema: { type: string }
+ *       - in: query
+ *         name: phase
+ *         schema:
+ *           $ref: '#/components/schemas/DayPhase'
+ *       - in: query
+ *         name: absenceKind
+ *         schema:
+ *           $ref: '#/components/schemas/AbsenceKind'
+ *       - in: query
+ *         name: reviewReason
+ *         schema:
+ *           $ref: '#/components/schemas/ReviewReason'
+ *       - in: query
+ *         name: showAnomalies
  *         schema: { type: string }
  *     responses:
  *       200:
@@ -1693,10 +1731,7 @@
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 success: { type: boolean }
- *                 data: { type: object }
+ *               $ref: '#/components/schemas/KpiSummaryResponse'
  */
 
 /**
@@ -1719,10 +1754,7 @@
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 success: { type: boolean }
- *                 report: { type: array, items: { type: object } }
+ *               $ref: '#/components/schemas/KpiDetailedReport'
  */
 
 /**
@@ -1773,10 +1805,7 @@
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 date: { type: string, format: date }
- *                 stats: { type: object }
+ *               $ref: '#/components/schemas/DailyPlanningSummary'
  */
 
 /**
