@@ -77,3 +77,4 @@ Reglas:
   | [0037](0037-matriz-rbac-uso.md) | Propuesto | Matriz Rbac Uso |
   | [0038](0038-simplificacion-estados-registros.md) | Propuesto | Simplificacion Estados Registros |
   | [0039](0039-marcacion-sin-friccion.md) | Propuesto | Marcacion Sin Friccion |
+  | [0040](0040-marcacion-sin-friccion-fase-b.md) | Propuesto | Marcacion Sin Friccion Fase B |

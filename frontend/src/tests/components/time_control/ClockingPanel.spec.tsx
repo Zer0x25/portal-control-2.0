@@ -188,11 +188,67 @@ describe("ClockingPanel Component", () => {
     expect(screen.getByText("Estado no disponible")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Inicio$/i })).toBeDisabled();
     query.mockReturnValue({
-      data: { pages: [{ data: [{ clockingStatus: "en_jornada" }] }] },
+      data: {
+        pages: [
+          {
+            data: [
+              {
+                clockingStatus: "en_jornada",
+                entrada: new Date().toISOString(),
+                salida: null,
+                phase: "Laborando",
+                date: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(
+                  new Date(),
+                ),
+              },
+            ],
+          },
+        ],
+      },
     } as ReturnType<typeof useTimeRecordsQuery>);
     view.rerender(<ClockingPanel isActionDisabled={false} roleBasedTooltip="test-recovered" />);
     expect(screen.getByRole("button", { name: /^Inicio$/i })).toBeDisabled();
     expect(screen.getByRole("button", { name: /^Fin$/i })).not.toBeDisabled();
+  });
+
+  it("spec 142: habilita Fin e Inicio con la jornada abierta de ayer aunque hoy figure ausente", async () => {
+    const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" });
+    const query = vi.mocked(useTimeRecordsQuery);
+    query.mockReturnValue({
+      data: {
+        pages: [
+          {
+            data: [
+              {
+                date: fmt.format(new Date()),
+                entrada: null,
+                salida: null,
+                phase: null,
+                clockingStatus: "ausente",
+              },
+              {
+                date: fmt.format(new Date(Date.now() - 86_400_000)),
+                entrada: new Date(Date.now() - 12 * 3_600_000).toISOString(),
+                salida: null,
+                phase: "Laborando",
+                clockingStatus: "en_jornada",
+              },
+            ],
+          },
+        ],
+      },
+    } as ReturnType<typeof useTimeRecordsQuery>);
+
+    render(<ClockingPanel isActionDisabled={false} roleBasedTooltip="" />);
+    fireEvent.change(screen.getByPlaceholderText(/Buscar empleado/i), {
+      target: { value: "Juan" },
+    });
+    fireEvent.click(screen.getByText("Juan Perez"));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /^Fin$/i })).not.toBeDisabled();
+    });
+    expect(screen.getByRole("button", { name: /^Inicio$/i })).not.toBeDisabled();
   });
 
   it("should call mutateAsync when clicking 'Inicio'", async () => {

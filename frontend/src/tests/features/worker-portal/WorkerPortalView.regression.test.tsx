@@ -119,6 +119,17 @@ describe("WorkerPortalView antiregresión (spec 028)", () => {
     expect(screen.getByRole("button", { name: "Fin Jornada" })).toBeDisabled();
   });
 
+  it("spec 142: en anomalía sin fila abierta, Fin Jornada sigue deshabilitado", () => {
+    render(<WorkerPortalView {...makeProps({ status: "anomalia" })} />);
+    expect(screen.getByRole("button", { name: "Fin Jornada" })).toBeDisabled();
+  });
+
+  it("spec 142: con fila abierta, Fin Jornada se habilita aun en anomalía", () => {
+    render(<WorkerPortalView {...makeProps({ status: "anomalia", hasOpenRecord: true })} />);
+    expect(screen.getByRole("button", { name: "Fin Jornada" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Inicio Jornada" })).toBeEnabled();
+  });
+
   it("AC7: deshabilita todas las acciones y permite reintentar si falla el último marcaje", () => {
     const retryClockingStatus = vi.fn();
     render(

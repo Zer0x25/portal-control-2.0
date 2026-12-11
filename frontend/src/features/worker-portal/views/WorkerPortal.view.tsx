@@ -62,6 +62,7 @@ export interface WorkerPortalViewProps {
   monthOptions: Array<{ value: string; label: string }>;
   enrichedRecords: AugmentedTimeRecord[];
   status: ClockingStatus;
+  hasOpenRecord?: boolean;
   isClockingStatusUncertain?: boolean;
   isClockingStatusLoading?: boolean;
   isClockingStatusError?: boolean;
@@ -98,6 +99,7 @@ const WorkerPortalView: React.FC<React.PropsWithChildren<WorkerPortalViewProps>>
     monthOptions,
     enrichedRecords,
     status,
+    hasOpenRecord = false,
     isClockingStatusUncertain = false,
     isClockingStatusLoading = false,
     isClockingStatusError = false,
@@ -315,7 +317,13 @@ const WorkerPortalView: React.FC<React.PropsWithChildren<WorkerPortalViewProps>>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {clockingActions.map((item) => {
-              const isDisabled = isClockingStatusUncertain || !item.statusGroup.includes(status);
+              // Spec 142: "Fin Jornada" se habilita con fila abierta real
+              // aunque el estado derivado sea anomalía (cierre de anomalía
+              // abierta); el backend es la autoridad final.
+              const isDisabled =
+                isClockingStatusUncertain ||
+                (!item.statusGroup.includes(status) &&
+                  !(item.id === "jornada_fin" && hasOpenRecord));
               return (
                 <Button
                   key={item.id}

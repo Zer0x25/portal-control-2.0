@@ -131,13 +131,20 @@ describe("domain/attendanceRules (pure, no DB)", () => {
       ).toBe(false);
     });
 
-    it("requires strictly over 60 minutes of break", () => {
+    it("allows exit at any elapsed time after break start (spec 142)", () => {
       const recent = canExitWithIncompleteBreak("2026-03-01T11:30:00Z", null, now);
-      expect(recent.allowed).toBe(false);
+      expect(recent.allowed).toBe(true);
       expect(recent.elapsedBreakMinutes).toBe(30);
+      const instant = canExitWithIncompleteBreak("2026-03-01T12:00:00Z", null, now);
+      expect(instant.allowed).toBe(true);
+      expect(instant.elapsedBreakMinutes).toBe(0);
       const old = canExitWithIncompleteBreak("2026-03-01T10:30:00Z", null, now);
       expect(old.allowed).toBe(true);
       expect(old.elapsedBreakMinutes).toBe(90);
+    });
+
+    it("denies when the break start is in the future", () => {
+      expect(canExitWithIncompleteBreak("2026-03-01T12:01:00Z", null, now).allowed).toBe(false);
     });
   });
 });

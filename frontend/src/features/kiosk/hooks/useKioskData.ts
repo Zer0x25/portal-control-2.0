@@ -15,6 +15,7 @@ import { queryKeys } from "../../../lib/queryKeys";
 import { CLOCKING_STATUS_CONFIG, getContractClockingStatus } from "../../../utils/mappings";
 import { idbGetAllBy, STORES } from "../../../utils/indexedDB";
 import { normalizeString } from "../../../utils/stringUtils";
+import { isAnomalyRecord, isOpenRecord } from "../../../utils/recordState";
 import type { ClockingActionType } from "../../../utils/clockingActionButtonStyles";
 import { getCurrentGeolocation } from "../../../utils/geolocation";
 import { logger } from "../../../utils/logger";
@@ -23,6 +24,14 @@ export type KioskStep =
   "rut_input" | "employee_list" | "pin_input" | "actions" | "success" | "change_pin";
 
 const normalizeRutForCompare = (rut: string): string => rut.replace(/\./g, "").toUpperCase();
+
+/**
+ * Spec 142: fila abierta candidata a acciones de salida/colación — jornada
+ * abierta de hoy o de ayer (turno nocturno), o anomalía abierta sin salida
+ * (cerrable con salida forzada). Espeja la selección del backend (spec 141).
+ */
+const isOpenCandidate = (record: DailyTimeRecord): boolean =>
+  Boolean(record.entrada && !record.salida) && (isOpenRecord(record) || isAnomalyRecord(record));
 
 const sha256Hex = async (text: string): Promise<string> => {
   const data = new TextEncoder().encode(text);
@@ -142,11 +151,14 @@ export const useKioskData = () => {
       const status = getContractClockingStatus(latestRecord as AttendanceRecord, () => "sin_turno");
       setClockStatus(status);
 
-      if (["sin_turno", "terminada", "anomalia"].includes(status)) {
-        setLatestOpenRecord(null);
-      } else {
-        setLatestOpenRecord(latestRecord);
-      }
+      const openCandidate = dailyRecords
+        .filter((r) => !r.isDeleted && isOpenCandidate(r))
+        .sort((a, b) => (b.entradaTimestamp || 0) - (a.entradaTimestamp || 0))[0];
+      setLatestOpenRecord(
+        openCandidate ??
+          (["sin_turno", "terminada", "anomalia"].includes(status) ? null : latestRecord) ??
+          null,
+      );
     };
     fetchRecords();
   }, [selectedEmployee]);
@@ -194,7 +206,7 @@ export const useKioskData = () => {
 
         try {
           const freshRecords = await timeRecordService.getAll({
-            pageSize: 1,
+            pageSize: 10,
             filters: { employeeId: selectedEmployee.id },
             authScope: "kiosk",
           });
@@ -207,11 +219,14 @@ export const useKioskData = () => {
           );
 
           setClockStatus(status);
-          if (!["sin_turno", "terminada", "anomalia"].includes(status)) {
-            setLatestOpenRecord(latestRecord);
-          } else {
-            setLatestOpenRecord(null);
-          }
+          const openCandidate = (freshRecords.data as unknown as DailyTimeRecord[])
+            .filter((r) => !r.isDeleted && isOpenCandidate(r))
+            .sort((a, b) => (b.entradaTimestamp || 0) - (a.entradaTimestamp || 0))[0];
+          setLatestOpenRecord(
+            openCandidate ??
+              (!["sin_turno", "terminada", "anomalia"].includes(status) ? latestRecord : null) ??
+              null,
+          );
         } catch (fetchError) {
           if (controller.signal.aborted) return;
           logger.error("Error fetching fresh kiosk status:", fetchError);
@@ -472,37 +487,50 @@ export const useKioskData = () => {
     }
   };
 
-  const kioskActions = useMemo(
-    () => [
+  const kioskActions = useMemo(() => {
+    // Spec 142: la habilitación sigue a la fila abierta real (hoy, ayer o
+    // anomalía abierta), no solo al estado derivado de hoy. El backend es la
+    // autoridad final y responde con el motivo si la acción no procede.
+    const hasOpenRecord = Boolean(latestOpenRecord?.entrada && !latestOpenRecord?.salida);
+    const hasLaborandoOpen =
+      hasOpenRecord && latestOpenRecord !== null && isOpenRecord(latestOpenRecord);
+    const todayChile = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Santiago",
+    }).format(new Date());
+    const pastOpenRecord =
+      hasOpenRecord &&
+      Boolean(latestOpenRecord?.date) &&
+      (latestOpenRecord?.date ?? "") < todayChile;
+    return [
       {
         id: "jornada_inicio" as const,
         label: "Inicio Jornada",
-        enabled: ["sin_turno", "terminada", "anomalia", "por_iniciar", "ausente"].includes(
-          clockStatus,
-        ),
+        enabled: !["en_jornada", "en_colacion"].includes(clockStatus) || pastOpenRecord,
         actionType: "jornada_inicio" as ClockingActionType,
       },
       {
         id: "colacion_inicio" as const,
         label: "Inicio Colación",
-        enabled: clockStatus === "en_jornada",
+        enabled: hasLaborandoOpen && !latestOpenRecord?.inicioColacion,
         actionType: "colacion_inicio" as ClockingActionType,
       },
       {
         id: "colacion_fin" as const,
         label: "Fin Colación",
-        enabled: clockStatus === "en_colacion",
+        enabled:
+          hasLaborandoOpen &&
+          Boolean(latestOpenRecord?.inicioColacion) &&
+          !latestOpenRecord?.finColacion,
         actionType: "colacion_fin" as ClockingActionType,
       },
       {
         id: "jornada_fin" as const,
         label: "Fin Jornada",
-        enabled: ["en_jornada", "en_colacion"].includes(clockStatus),
+        enabled: hasOpenRecord,
         actionType: "jornada_fin" as ClockingActionType,
       },
-    ],
-    [clockStatus],
-  );
+    ];
+  }, [clockStatus, latestOpenRecord]);
 
   const clockStatusConfig = CLOCKING_STATUS_CONFIG[clockStatus];
 

@@ -18,7 +18,7 @@ import {
   PunchState,
   PunchStatus,
 } from "../domain/attendanceRules";
-import { dayFieldsForStatus, deriveLegacyStatus } from "../domain/dayState";
+import { dayFieldsForStatus, deriveAbsenceKind, deriveLegacyStatus } from "../domain/dayState";
 import { getChileDateISO, getMinutesFromMidnightChile } from "../utils/timeUtils";
 import { TimeRecord, Prisma } from "../generated/prisma/client";
 
@@ -138,20 +138,28 @@ export class PunchService {
             throw new Error("PUNCH_COOLDOWN");
           }
 
-          // Bloqueo por licencia de día completo (spec 030): una licencia,
-          // vacación o permiso vigente hoy impide marcar. El marcaje no debe
-          // sobrescribir la fila materializada por la licencia; el supervisor
-          // debe eliminar la licencia primero.
-          const activeLeave = await tx.leaveRecord.findFirst({
+          // Bloqueo por ausencia de día completo (spec 030, acotado en spec
+          // 142): solo Licencia Médica, Vacaciones y Día Libre vigentes hoy
+          // impiden marcar. Un Permiso Especial (posiblemente parcial) ya no
+          // bloquea: el punch procede y la fila materializada por el permiso
+          // se reemplaza con trazabilidad, como una ausencia reemplazada.
+          const activeLeaves = await tx.leaveRecord.findMany({
             where: {
               employeeId,
               isDeleted: false,
               startDate: { lte: serverDate },
               endDate: { gte: serverDate },
             },
-            select: { id: true },
+            select: { type: true },
           });
-          if (activeLeave) throw new Error("ON_LEAVE");
+          const FULL_DAY_BLOCKING_KINDS = new Set(["Licencia Médica", "Vacaciones", "DiaLibre"]);
+          if (
+            activeLeaves.some((leave) => {
+              const kind = deriveAbsenceKind(leave.type);
+              return kind !== null && FULL_DAY_BLOCKING_KINDS.has(kind);
+            })
+          )
+            throw new Error("ON_LEAVE");
 
           // Spec 141: selección de la fila objetivo. La anomalía no bloquea:
           // solo una jornada Laborando abierta es objetivo de continuación;

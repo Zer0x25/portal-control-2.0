@@ -102,7 +102,7 @@ describe("Attendance Integration Flow", () => {
     expect(dbRecord?.salida).not.toBeNull();
   });
 
-  it("should reject exit when break is incomplete and elapsed is <= 60 minutes", async () => {
+  it("should allow exit with incomplete break before 60 minutes and flag it for review when no schedule exists (spec 142)", async () => {
     const mockReq = {
       user: { id: testUserId, username: "test_tester", role: "Super_Administrador" },
     } as any;
@@ -125,9 +125,13 @@ describe("Attendance Integration Flow", () => {
       },
     });
 
-    await expect(
-      PunchService.handlePunch(mockReq, testEmployeeId, "TEST_SUITE", "salida"),
-    ).rejects.toThrow("BREAK_INCOMPLETE_TOO_EARLY");
+    const result = await PunchService.handlePunch(mockReq, testEmployeeId, "TEST_SUITE", "salida");
+
+    expect(result.action).toBe("SALIDA");
+    expect(result.record.status).toBe("AnomaliaManual");
+    expect(result.exceptionApplied).toBe(true);
+    expect(result.exceptionType).toBe("BREAK_INCOMPLETE_TIMEOUT");
+    expect(result.requiresReview).toBe(true);
   });
 
   it("should allow exit with incomplete break after >60 minutes and complete when schedule snapshot exists", async () => {
