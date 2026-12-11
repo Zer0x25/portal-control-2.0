@@ -1,5 +1,19 @@
 # Changelog
 
+## [8.51.0](https://github.com/Zer0x25/portal-control-2.0/compare/v8.50.1...v8.51.0) (2026-12-11)
+
+
+### Features
+
+* **kpis:** KPIs operativos con rechazos de marcación auditados (spec 147) ([f75a8d0](https://github.com/Zer0x25/portal-control-2.0/commit/f75a8d09063e829b864dbce05bc80e694846c2dd))
+* **kpis:** KPIs operativos con rechazos de marcación auditados (spec 147) ([fb9eb92](https://github.com/Zer0x25/portal-control-2.0/commit/fb9eb9269f1742efe6d9be21e9e1c51c154058e4))
+* **portal:** explicación en lenguaje simple del estado del día (spec 148) ([853de0d](https://github.com/Zer0x25/portal-control-2.0/commit/853de0d67f373432cf469ffa5c5f5ea090b2d884))
+* **portal:** explicación en lenguaje simple del estado del día (spec 148) ([100e527](https://github.com/Zer0x25/portal-control-2.0/commit/100e5271f29cc97b2e4551d4ee3ba662f5d0aeff))
+* **records:** filtros por ejes, employeeRut declarado y conformance KPI/dashboard (spec 145) ([de0b9ee](https://github.com/Zer0x25/portal-control-2.0/commit/de0b9ee24ae28e9b3c459a8df0b7115d9f325638))
+* **records:** filtros por ejes, employeeRut declarado y conformance KPI/dashboard (spec 145) ([0f9986d](https://github.com/Zer0x25/portal-control-2.0/commit/0f9986d446534be1ecfdb1bb1d239508d7e3cf69))
+* **supervisor:** bandeja de revisión de anomalías por motivo (spec 146) ([8086233](https://github.com/Zer0x25/portal-control-2.0/commit/80862339992c0d5c5da9796704550bda59de900c))
+* **supervisor:** bandeja de revisión de anomalías por motivo (spec 146) ([9e700b8](https://github.com/Zer0x25/portal-control-2.0/commit/9e700b8c502e50153c6d12746d8d63ecd2a0593a))
+
 ## [8.50.1](https://github.com/Zer0x25/portal-control-2.0/compare/v8.50.0...v8.50.1) (2026-12-11)
 
 
