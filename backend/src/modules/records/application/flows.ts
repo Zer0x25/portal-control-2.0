@@ -55,9 +55,32 @@ export function createRecordFlows<
         if (!found?.employeeId) throw new ForbiddenError("Usuario no tiene empleado asociado");
         employeeId = found.employeeId;
       } else if (!employeeId) throw new ValidationError("Employee ID is required");
+      // Spec 147: todo rechazo de negocio queda en audit_logs para los KPIs
+      // operativos. La auditoría nunca cambia la respuesta del punch.
+      const auditRejection = async (reason: string) => {
+        try {
+          await deps.audit({
+            actorUsername: user.username || "SYSTEM",
+            action: "PUNCH_REJECTED",
+            category: "CTRL_HOURS",
+            severity: "WARNING",
+            outcome: "REJECTED",
+            details: {
+              reason,
+              employeeId,
+              ...(input.source ? { source: input.source } : {}),
+              ...(input.forcedType ? { forcedType: input.forcedType } : {}),
+            },
+          });
+        } catch {
+          // deps.audit ya no lanza en producción; el guard cubre fakes locales.
+        }
+      };
       const now = deps.now();
-      if (await deps.service.isLocked(deps.businessDate(now)))
+      if (await deps.service.isLocked(deps.businessDate(now))) {
+        await auditRejection("ACCOUNTING_LOCKED");
         throw new ForbiddenError("El periodo contable para esta fecha está cerrado.");
+      }
       try {
         return {
           success: true,
@@ -72,6 +95,12 @@ export function createRecordFlows<
         };
       } catch (error) {
         const key = message(error);
+        const isKnownRejection =
+          key === "EMPLOYEE_NOT_FOUND" ||
+          key === "EMPLOYEE_INACTIVE" ||
+          key === "PUNCH_COOLDOWN" ||
+          key in punchErrors;
+        await auditRejection(isKnownRejection ? key : "PUNCH_ERROR");
         if (key === "EMPLOYEE_NOT_FOUND") throw new NotFoundError("Empleado no encontrado");
         if (key === "EMPLOYEE_INACTIVE")
           throw new ForbiddenError("Acceso denegado: Empleado archivado o inactivo");

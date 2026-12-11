@@ -12,6 +12,7 @@ export const kpiFlows = createKpiFlows({
     overview: () => kpiService.getDashboardOverview(),
     daily: () => kpiService.getDailyPlanningSummary(),
     anomalies: () => kpiService.getAnomalyRecords(),
+    operational: (input) => kpiService.getOperationalKpis(input),
   },
   dates: {
     exclusive: (startDate, endDate) => fromInclusiveRange({ startDate, endDate }).endDateExclusive,

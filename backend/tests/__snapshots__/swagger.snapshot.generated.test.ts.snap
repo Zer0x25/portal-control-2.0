@@ -2407,6 +2407,163 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
         ],
         "type": "object",
       },
+      "OperationalCount": {
+        "properties": {
+          "count": {
+            "type": "number",
+          },
+          "key": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "key",
+          "count",
+        ],
+        "type": "object",
+      },
+      "OperationalKpisResponse": {
+        "properties": {
+          "absencesByKind": {
+            "items": {
+              "$ref": "#/components/schemas/OperationalCount",
+            },
+            "type": "array",
+          },
+          "longOpenShifts": {
+            "properties": {
+              "count": {
+                "type": "number",
+              },
+              "examples": {
+                "items": {
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                    },
+                    "employeeId": {
+                      "type": "string",
+                    },
+                    "employeeName": {
+                      "type": "string",
+                    },
+                    "entrada": {
+                      "type": "string",
+                    },
+                    "openHours": {
+                      "type": "number",
+                    },
+                  },
+                  "required": [
+                    "employeeId",
+                    "employeeName",
+                    "date",
+                    "entrada",
+                    "openHours",
+                  ],
+                  "type": "object",
+                },
+                "type": "array",
+              },
+              "thresholdHours": {
+                "type": "number",
+              },
+            },
+            "required": [
+              "thresholdHours",
+              "count",
+              "examples",
+            ],
+            "type": "object",
+          },
+          "multiTramoDays": {
+            "properties": {
+              "count": {
+                "type": "number",
+              },
+              "examples": {
+                "items": {
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                    },
+                    "employeeId": {
+                      "type": "string",
+                    },
+                    "employeeName": {
+                      "type": "string",
+                    },
+                    "records": {
+                      "type": "number",
+                    },
+                  },
+                  "required": [
+                    "employeeId",
+                    "employeeName",
+                    "date",
+                    "records",
+                  ],
+                  "type": "object",
+                },
+                "type": "array",
+              },
+            },
+            "required": [
+              "count",
+              "examples",
+            ],
+            "type": "object",
+          },
+          "period": {
+            "properties": {
+              "endDate": {
+                "type": "string",
+              },
+              "startDate": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "startDate",
+              "endDate",
+            ],
+            "type": "object",
+          },
+          "punchRejections": {
+            "properties": {
+              "byReason": {
+                "items": {
+                  "$ref": "#/components/schemas/OperationalCount",
+                },
+                "type": "array",
+              },
+              "total": {
+                "type": "number",
+              },
+            },
+            "required": [
+              "total",
+              "byReason",
+            ],
+            "type": "object",
+          },
+          "reviewReasons": {
+            "items": {
+              "$ref": "#/components/schemas/OperationalCount",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "period",
+          "punchRejections",
+          "longOpenShifts",
+          "multiTramoDays",
+          "absencesByKind",
+          "reviewReasons",
+        ],
+        "type": "object",
+      },
       "PaginatedLeaveResponse": {
         "allOf": [
           {
@@ -6887,6 +7044,41 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
           },
         ],
         "summary": "Generar reporte detallado de KPIs",
+        "tags": [
+          "KPIs",
+        ],
+      },
+    },
+    "/api/kpis/operational": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KpiSummaryRequest",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationalKpisResponse",
+                },
+              },
+            },
+            "description": "Agregados operativos",
+          },
+        },
+        "security": [
+          {
+            "bearerAuth": [],
+          },
+        ],
+        "summary": "KPIs operativos del período (rechazos, abiertas largas, multi-tramo, ausencias)",
         "tags": [
           "KPIs",
         ],

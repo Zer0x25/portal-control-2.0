@@ -2397,6 +2397,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/kpis/operational": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** KPIs operativos del período (rechazos, abiertas largas, multi-tramo, ausencias) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["KpiSummaryRequest"];
+        };
+      };
+      responses: {
+        /** @description Agregados operativos */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["OperationalKpisResponse"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/kpis/overview": {
     parameters: {
       query?: never;
@@ -6065,6 +6105,42 @@ export interface components {
       totalAbsenteeismRate?: number;
       absenceRate?: number;
       overtimePercentage?: number;
+    };
+    OperationalCount: {
+      key: string;
+      count: number;
+    };
+    OperationalKpisResponse: {
+      period: {
+        startDate: string;
+        endDate: string;
+      };
+      punchRejections: {
+        total: number;
+        byReason: components["schemas"]["OperationalCount"][];
+      };
+      longOpenShifts: {
+        thresholdHours: number;
+        count: number;
+        examples: {
+          employeeId: string;
+          employeeName: string;
+          date: string;
+          entrada: string;
+          openHours: number;
+        }[];
+      };
+      multiTramoDays: {
+        count: number;
+        examples: {
+          employeeId: string;
+          employeeName: string;
+          date: string;
+          records: number;
+        }[];
+      };
+      absencesByKind: components["schemas"]["OperationalCount"][];
+      reviewReasons: components["schemas"]["OperationalCount"][];
     };
     RestoreBackup: {
       filename: string;

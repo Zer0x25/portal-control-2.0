@@ -6,6 +6,8 @@ function fixture() {
     detailed: vi.fn().mockResolvedValue({ summary: [] }),
     overview: vi.fn().mockResolvedValue({ teamStatus: {} }),
     daily: vi.fn().mockResolvedValue({ activeCount: 0 }),
+    anomalies: vi.fn().mockResolvedValue({ count: 0 }),
+    operational: vi.fn().mockResolvedValue({ period: {} }),
   };
   const dates = {
     exclusive: vi.fn((_: string, end: string) => end + "-next"),

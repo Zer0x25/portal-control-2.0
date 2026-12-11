@@ -1759,6 +1759,29 @@
 
 /**
  * @openapi
+ * /api/kpis/operational:
+ *   post:
+ *     summary: KPIs operativos del período (rechazos, abiertas largas, multi-tramo, ausencias)
+ *     tags: [KPIs]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/KpiSummaryRequest'
+ *     responses:
+ *       200:
+ *         description: Agregados operativos
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/OperationalKpisResponse'
+ */
+
+/**
+ * @openapi
  * /api/kpis/overview:
  *   get:
  *     summary: Obtener vista general del dashboard

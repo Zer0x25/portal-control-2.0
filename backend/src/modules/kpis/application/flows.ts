@@ -1,7 +1,7 @@
 import { ValidationError } from "../../../utils/AppError";
 import type { KpiDependencies, KpiInput } from "./contracts";
-export function createKpiFlows<Summary, Detailed, Overview, Daily, Anomalies>(
-  deps: KpiDependencies<Summary, Detailed, Overview, Daily, Anomalies>,
+export function createKpiFlows<Summary, Detailed, Overview, Daily, Anomalies, Operational>(
+  deps: KpiDependencies<Summary, Detailed, Overview, Daily, Anomalies, Operational>,
 ) {
   function normalize(input: KpiInput): KpiInput {
     const {
@@ -56,6 +56,9 @@ export function createKpiFlows<Summary, Detailed, Overview, Daily, Anomalies>(
     },
     async anomalies() {
       return deps.service.anomalies();
+    },
+    async operational(input: KpiInput) {
+      return deps.service.operational(normalize(input));
     },
   };
 }

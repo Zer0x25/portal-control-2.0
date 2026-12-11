@@ -210,6 +210,52 @@ export const DailyPlanningSummarySchema = z
   })
   .openapi("DailyPlanningSummary");
 
+export const OperationalCountSchema = z
+  .object({
+    key: z.string(),
+    count: z.number(),
+  })
+  .openapi("OperationalCount");
+
+export const OperationalKpisResponseSchema = z
+  .object({
+    period: z.object({
+      startDate: z.string(),
+      endDate: z.string(),
+    }),
+    punchRejections: z.object({
+      total: z.number(),
+      byReason: z.array(OperationalCountSchema),
+    }),
+    longOpenShifts: z.object({
+      thresholdHours: z.number(),
+      count: z.number(),
+      examples: z.array(
+        z.object({
+          employeeId: z.string(),
+          employeeName: z.string(),
+          date: z.string(),
+          entrada: z.string(),
+          openHours: z.number(),
+        }),
+      ),
+    }),
+    multiTramoDays: z.object({
+      count: z.number(),
+      examples: z.array(
+        z.object({
+          employeeId: z.string(),
+          employeeName: z.string(),
+          date: z.string(),
+          records: z.number(),
+        }),
+      ),
+    }),
+    absencesByKind: z.array(OperationalCountSchema),
+    reviewReasons: z.array(OperationalCountSchema),
+  })
+  .openapi("OperationalKpisResponse");
+
 export const DashboardEmployeeStatusSchema = z
   .object({
     employee: z.object({
