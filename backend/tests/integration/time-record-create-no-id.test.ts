@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import prisma from "../../src/services/db";
 import { ulid } from "ulid";
 import { TimeRecordService } from "../../src/services/TimeRecordService";
+import { getChileDateISO } from "../../src/utils/timeUtils";
 
 // Anti-regresión 2026-10-04: POST /api/records sin id devolvía 500
 // (findUnique con id undefined). El contrato es createOrUpdate con id
@@ -9,7 +10,9 @@ import { TimeRecordService } from "../../src/services/TimeRecordService";
 // mismo empleado/día reutiliza sin duplicar.
 describe("TimeRecord create without id", () => {
   const testEmployeeId = `it-noid-emp-${ulid()}`;
-  const date = "2026-04-10";
+  // Spec 150: fecha no bloqueada (el saveRecord directo ahora re-chequea el
+  // lock contable dentro de la tx).
+  const date = getChileDateISO(new Date());
 
   beforeAll(async () => {
     await prisma.employee.create({

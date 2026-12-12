@@ -366,11 +366,16 @@ describe("Correction approve race", () => {
       );
       void writer.catch(() => {});
       // Observe the real PostgreSQL advisory wait before allowing approval to commit.
+      // Spec 150: saveRecord espera primero el lock contable (17018/accounting),
+      // asi que la espera puede estar en cualquiera de los dos advisory locks.
       let waiting = false;
-      for (let attempt = 0; attempt < 100 && !waiting; attempt++) {
+      for (let attempt = 0; attempt < 200 && !waiting; attempt++) {
         const rows = await prisma.$queryRaw<
           Array<{ count: bigint }>
-        >`SELECT count(*) AS count FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND objsubid = 1 AND objid::bigint = (hashtext(${`punch:${employeeId}`})::bigint & 4294967295)`;
+        >`SELECT count(*) AS count FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND (
+          (classid::bigint = 17018 AND objid::bigint = (hashtext(${"accounting_lock_date"})::bigint & 4294967295))
+          OR (objsubid = 1 AND objid::bigint = (hashtext(${`punch:${employeeId}`})::bigint & 4294967295))
+        )`;
         waiting = rows[0].count > 0n;
         if (!waiting) await new Promise((resolve) => setTimeout(resolve, 25));
       }
