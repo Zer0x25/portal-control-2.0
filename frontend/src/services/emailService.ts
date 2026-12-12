@@ -7,26 +7,41 @@ interface EmailOperationResult {
   message: string;
 }
 
+/**
+ * Estado de conexión SMTP para la UI (spec 151 AC1): distingue "sin
+ * configurar" de un error real de conexión, que el banner pinta distinto.
+ * Es un campo aditivo de solo lectura del servicio frontend: no viaja a la red.
+ */
+export type EmailConnectionState = "ok" | "unconfigured" | "error";
+
+interface EmailStatusResult extends EmailOperationResult {
+  /** Siempre presente en el servicio real; opcional por compatibilidad de mocks. */
+  state?: EmailConnectionState;
+}
+
 export const emailService = {
-  verifyStatus: async (): Promise<{ success: boolean; message: string }> => {
+  verifyStatus: async (): Promise<EmailStatusResult> => {
     try {
       const multiConfig = await emailService.getConfig();
       const config = multiConfig?.profiles[multiConfig.activeProfileIndex];
       if (!config || !config.host) {
         return {
           success: false,
+          state: "unconfigured",
           message: "Servicio de correo no configurado. Por favor, configure el servidor SMTP.",
         };
       }
 
-      return await apiRequest<EmailOperationResult>({
+      const result = await apiRequest<EmailOperationResult>({
         method: "POST",
         url: "/api/email/verify",
         body: config,
       });
+      return { ...result, state: result.success ? "ok" : "error" };
     } catch (error: unknown) {
       return {
         success: false,
+        state: "error",
         message: errorMessageOr(error, "Error al verificar conexión SMTP"),
       };
     }

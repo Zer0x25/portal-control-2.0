@@ -10,19 +10,29 @@ import {
   EnvelopeIcon,
   DocumentArrowUpIcon,
   DocumentTextIcon,
+  ShieldIcon,
 } from "../../../components/ui/icons/index";
 import Card from "../../../components/ui/Card";
+import Skeleton from "../../../components/ui/Skeleton";
 import type { GlobalVariablesManagerController } from "../hooks/useGlobalVariablesController";
 
 const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (controller) => {
   const {
     isControlInternoEnabled,
     brandLogo,
-    updateConfig,
     currentUser,
     areaList,
     workdayTypeList,
     emailRecipientsList,
+    isMaxHoursLoading,
+    isAreasLoading,
+    isWorkdayTypesLoading,
+    isEmailsLoading,
+    fieldErrors,
+    handleToggleControlInterno,
+    isControlInternoDisableConfirmOpen,
+    setIsControlInternoDisableConfirmOpen,
+    handleConfirmDisableControlInterno,
     maxWeeklyHoursInputValue,
     setMaxWeeklyHoursInputValue,
     newAreaName,
@@ -111,22 +121,36 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
               </div>
             </div>
             <div className="bg-token-surface-card p-6 rounded-md border border-token-border-technical shadow-sm space-y-6">
-              <Input
-                label="MÁXIMO SEMANAL PERMITIDO"
-                id="globalMaxWeeklyHours"
-                type="number"
-                value={maxWeeklyHoursInputValue}
-                onChange={(e) => setMaxWeeklyHoursInputValue(e.target.value)}
-                min="1"
-                max="168"
-                className="font-black text-sm uppercase tracking-tight"
-              />
-              <Button
-                onClick={handleSaveGlobalMaxHours}
-                className="w-full h-11 rounded-md bg-token-accent-brand text-white font-black uppercase tracking-widest text-[10px] shadow-lg shadow-token-accent-brand/20 hover:shadow-token-accent-brand/30"
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void handleSaveGlobalMaxHours();
+                }}
+                className="space-y-6"
               >
-                ACTUALIZAR LÓGICA DE JORNADA
-              </Button>
+                {isMaxHoursLoading ? (
+                  <Skeleton className="h-[52px] w-full" />
+                ) : (
+                  <Input
+                    label="MÁXIMO SEMANAL PERMITIDO"
+                    id="globalMaxWeeklyHours"
+                    type="number"
+                    value={maxWeeklyHoursInputValue}
+                    onChange={(e) => setMaxWeeklyHoursInputValue(e.target.value)}
+                    error={fieldErrors.maxHours}
+                    min="1"
+                    max="168"
+                    className="font-black text-sm tracking-tight"
+                  />
+                )}
+                <Button
+                  type="submit"
+                  disabled={isMaxHoursLoading}
+                  className="w-full h-11 rounded-md bg-token-accent-brand text-white font-black uppercase tracking-widest text-[10px] shadow-lg shadow-token-accent-brand/20 hover:shadow-token-accent-brand/30"
+                >
+                  ACTUALIZAR LÓGICA DE JORNADA
+                </Button>
+              </form>
             </div>
           </section>
 
@@ -145,27 +169,40 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
               </div>
             </div>
             <div className="bg-token-surface-card p-6 rounded-md border border-token-border-technical shadow-sm space-y-6">
-              <div className="flex items-end gap-3 flex-col sm:flex-row">
-                <div className="flex-1 w-full">
-                  <Input
-                    label="NUEVO DEPTO/ÁREA"
-                    id="newAreaName"
-                    value={newAreaName}
-                    onChange={(e) => setNewAreaName(e.target.value)}
-                    placeholder="Ej Logística"
-                    className="font-black text-xs uppercase tracking-tight"
-                  />
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void handleAddArea();
+                }}
+              >
+                <div className="flex items-end gap-3 flex-col sm:flex-row">
+                  <div className="flex-1 w-full">
+                    <Input
+                      label="NUEVO DEPTO/ÁREA"
+                      id="newAreaName"
+                      value={newAreaName}
+                      onChange={(e) => setNewAreaName(e.target.value)}
+                      error={fieldErrors.area}
+                      placeholder="Ej Logística"
+                      className="font-black text-xs tracking-tight"
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    aria-label="Agregar nuevo departamento o área"
+                    className="self-end sm:self-auto w-11 sm:w-14 h-11 rounded-md flex items-center justify-center bg-token-accent-brand text-white shadow-lg shadow-token-accent-brand/20 p-0 shrink-0"
+                  >
+                    <PlusCircleIcon className="w-6 h-6" />
+                  </Button>
                 </div>
-                <Button
-                  onClick={handleAddArea}
-                  aria-label="Agregar nuevo departamento o área"
-                  className="w-full sm:w-14 h-11 rounded-md flex items-center justify-center bg-token-accent-brand text-white shadow-lg shadow-token-accent-brand/20 p-0 shrink-0"
-                >
-                  <PlusCircleIcon className="w-6 h-6" />
-                </Button>
-              </div>
+              </form>
               <div className="mt-4 bg-token-surface-stripe rounded-md border border-token-border-subtle max-h-64 overflow-y-auto no-scrollbar shadow-inner">
-                {areaList.length > 0 ? (
+                {isAreasLoading ? (
+                  <div className="p-6 space-y-3" aria-label="Cargando departamentos">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                  </div>
+                ) : areaList.length > 0 ? (
                   <ul className="divide-y divide-token-border-subtle">
                     {areaList.map((area: string) => (
                       <li
@@ -174,18 +211,26 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
                       >
                         <div className="flex items-center gap-4">
                           <div className="w-1.5 h-1.5 rounded-full bg-token-status-success/40 group-hover/item:bg-token-status-success transition-colors" />
-                          <span className="text-[11px] font-black uppercase text-token-text-secondary tracking-tight">
+                          <span className="text-[11px] font-black text-token-text-secondary tracking-tight">
                             {area}
                           </span>
                         </div>
-                        {area !== "Otros" && (
+                        {area !== "Otros" ? (
                           <button
                             aria-label={`Eliminar área ${area}`}
-                            className="p-2 rounded-md bg-token-status-error/10 text-token-status-error-text hover:bg-token-status-error hover:text-token-text-onAccent transition-all opacity-0 group-hover/item:opacity-100 group-focus-within/item:opacity-100 focus-visible:opacity-100 border border-token-status-error/20"
+                            className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-md bg-token-status-error/10 text-token-status-error-text hover:bg-token-status-error hover:text-token-text-onAccent transition-all border border-token-status-error/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-token-border-focus"
                             onClick={() => handleDeleteArea(area)}
                           >
                             <DeleteIcon className="w-4 h-4" />
                           </button>
+                        ) : (
+                          <span
+                            className="inline-flex items-center gap-1.5 typo-ui-badge font-black uppercase tracking-widest text-token-text-tertiary"
+                            aria-label="Otros: protegido del sistema, no se puede eliminar"
+                          >
+                            <ShieldIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                            Protegido
+                          </span>
                         )}
                       </li>
                     ))}
@@ -216,27 +261,40 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
               </div>
             </div>
             <div className="bg-token-surface-card p-6 rounded-md border border-token-border-technical shadow-sm space-y-6">
-              <div className="flex items-end gap-3 flex-col sm:flex-row">
-                <div className="flex-1 w-full">
-                  <Input
-                    label="NUEVO PROTOCOLO/TIPO"
-                    id="newWorkdayTypeName"
-                    value={newWorkdayTypeName}
-                    onChange={(e) => setNewWorkdayTypeName(e.target.value)}
-                    placeholder="Ej Full-Time"
-                    className="font-black text-xs uppercase tracking-tight"
-                  />
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void handleAddWorkdayType();
+                }}
+              >
+                <div className="flex items-end gap-3 flex-col sm:flex-row">
+                  <div className="flex-1 w-full">
+                    <Input
+                      label="NUEVO PROTOCOLO/TIPO"
+                      id="newWorkdayTypeName"
+                      value={newWorkdayTypeName}
+                      onChange={(e) => setNewWorkdayTypeName(e.target.value)}
+                      error={fieldErrors.workdayType}
+                      placeholder="Ej Full-Time"
+                      className="font-black text-xs tracking-tight"
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    aria-label="Agregar nuevo protocolo o tipo de jornada"
+                    className="self-end sm:self-auto w-11 sm:w-14 h-11 rounded-md flex items-center justify-center bg-token-status-colacion text-token-text-onAccent shadow-lg shadow-token-status-colacion/20 p-0 shrink-0"
+                  >
+                    <PlusCircleIcon className="w-6 h-6" />
+                  </Button>
                 </div>
-                <Button
-                  onClick={handleAddWorkdayType}
-                  aria-label="Agregar nuevo protocolo o tipo de jornada"
-                  className="w-full sm:w-14 h-11 rounded-md flex items-center justify-center bg-token-status-colacion text-token-text-onAccent shadow-lg shadow-token-status-colacion/20 p-0 shrink-0"
-                >
-                  <PlusCircleIcon className="w-6 h-6" />
-                </Button>
-              </div>
+              </form>
               <div className="mt-4 bg-token-surface-stripe rounded-md border border-token-border-subtle max-h-64 overflow-y-auto no-scrollbar shadow-inner">
-                {workdayTypeList.length > 0 ? (
+                {isWorkdayTypesLoading ? (
+                  <div className="p-6 space-y-3" aria-label="Cargando protocolos de jornada">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                  </div>
+                ) : workdayTypeList.length > 0 ? (
                   <ul className="divide-y divide-token-border-subtle">
                     {workdayTypeList.map((type: string) => (
                       <li
@@ -245,18 +303,26 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
                       >
                         <div className="flex items-center gap-4">
                           <div className="w-1.5 h-1.5 rounded-full bg-token-status-colacion/40 group-hover/item:bg-token-status-colacion transition-colors" />
-                          <span className="text-[11px] font-black uppercase text-token-text-secondary tracking-tight">
+                          <span className="text-[11px] font-black text-token-text-secondary tracking-tight">
                             {type}
                           </span>
                         </div>
-                        {!["Artículo 22", "Full-Time", "Part-Time"].includes(type) && (
+                        {!["Artículo 22", "Full-Time", "Part-Time"].includes(type) ? (
                           <button
                             aria-label={`Eliminar protocolo ${type}`}
-                            className="p-2 rounded-md bg-token-status-error/10 text-token-status-error-text hover:bg-token-status-error hover:text-token-text-onAccent transition-all opacity-0 group-hover/item:opacity-100 group-focus-within/item:opacity-100 focus-visible:opacity-100 border border-token-status-error/20"
+                            className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-md bg-token-status-error/10 text-token-status-error-text hover:bg-token-status-error hover:text-token-text-onAccent transition-all border border-token-status-error/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-token-border-focus"
                             onClick={() => handleDeleteWorkdayType(type)}
                           >
                             <DeleteIcon className="w-4 h-4" />
                           </button>
+                        ) : (
+                          <span
+                            className="inline-flex items-center gap-1.5 typo-ui-badge font-black uppercase tracking-widest text-token-text-tertiary"
+                            aria-label={`${type}: protegido del sistema, no se puede eliminar`}
+                          >
+                            <ShieldIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                            Protegido
+                          </span>
                         )}
                       </li>
                     ))}
@@ -274,7 +340,7 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
 
           {/* Correos */}
           {/* Correos */}
-          <section className="space-y-6">
+          <section id="alertas-email" tabIndex={-1} className="space-y-6 focus:outline-none">
             <div className="flex items-center gap-3">
               <div className="w-1 h-6 bg-token-status-error rounded-sm"></div>
               <div>
@@ -287,28 +353,41 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
               </div>
             </div>
             <div className="bg-token-surface-card p-6 rounded-md border border-token-border-technical shadow-sm space-y-6">
-              <div className="flex items-end gap-3 flex-col sm:flex-row">
-                <div className="flex-1 w-full">
-                  <Input
-                    label="REGISTRAR NUEVO RECEPTOR"
-                    id="newEmailRecipient"
-                    type="email"
-                    value={newEmailRecipient}
-                    onChange={(e) => setNewEmailRecipient(e.target.value)}
-                    placeholder="ejemplo@corporativo.cl"
-                    className="font-black text-xs lowercase tracking-tight"
-                  />
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void handleAddEmailRecipient();
+                }}
+              >
+                <div className="flex items-end gap-3 flex-col sm:flex-row">
+                  <div className="flex-1 w-full">
+                    <Input
+                      label="REGISTRAR NUEVO RECEPTOR"
+                      id="newEmailRecipient"
+                      type="email"
+                      value={newEmailRecipient}
+                      onChange={(e) => setNewEmailRecipient(e.target.value)}
+                      error={fieldErrors.emailRecipient}
+                      placeholder="ejemplo@corporativo.cl"
+                      className="font-black text-xs tracking-tight"
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    aria-label="Registrar nuevo receptor de correo"
+                    className="self-end sm:self-auto w-11 sm:w-14 h-11 rounded-md flex items-center justify-center bg-token-status-error text-token-text-onAccent shadow-lg shadow-token-status-error/20 p-0 shrink-0"
+                  >
+                    <EnvelopeIcon className="w-5 h-5" />
+                  </Button>
                 </div>
-                <Button
-                  onClick={handleAddEmailRecipient}
-                  aria-label="Registrar nuevo receptor de correo"
-                  className="w-full sm:w-14 h-11 rounded-md flex items-center justify-center bg-token-status-error text-token-text-onAccent shadow-lg shadow-token-status-error/20 p-0 shrink-0"
-                >
-                  <EnvelopeIcon className="w-5 h-5" />
-                </Button>
-              </div>
+              </form>
               <div className="mt-4 bg-token-surface-stripe rounded-md border border-token-border-subtle max-h-64 overflow-y-auto no-scrollbar shadow-inner">
-                {emailRecipientsList.length > 0 ? (
+                {isEmailsLoading ? (
+                  <div className="p-6 space-y-3" aria-label="Cargando destinatarios de correo">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                  </div>
+                ) : emailRecipientsList.length > 0 ? (
                   <ul className="divide-y divide-token-border-subtle">
                     {emailRecipientsList.map((email: string) => (
                       <li
@@ -319,13 +398,13 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
                           <div className="w-8 h-8 rounded-md bg-token-status-error/10 flex items-center justify-center border border-token-status-error/20 transition-transform group-hover/item:scale-110">
                             <EnvelopeIcon className="w-4 h-4 text-token-status-error-text" />
                           </div>
-                          <span className="text-[11px] font-black lowercase text-token-text-secondary tracking-tight">
+                          <span className="text-[11px] font-black text-token-text-secondary tracking-tight">
                             {email}
                           </span>
                         </div>
                         <button
                           aria-label={`Eliminar receptor ${email}`}
-                          className="p-2 rounded-md bg-token-status-error/10 text-token-status-error-text hover:bg-token-status-error hover:text-token-text-onAccent transition-all opacity-0 group-hover/item:opacity-100 group-focus-within/item:opacity-100 focus-visible:opacity-100 border border-token-status-error/20"
+                          className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-md bg-token-status-error/10 text-token-status-error-text hover:bg-token-status-error hover:text-token-text-onAccent transition-all border border-token-status-error/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-token-border-focus"
                           onClick={() => handleDeleteEmailRecipient(email)}
                         >
                           <DeleteIcon className="w-4 h-4" />
@@ -374,12 +453,7 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
                 <Switch
                   checked={isControlInternoEnabled}
                   aria-label="Habilitar módulo Control Interno"
-                  onChange={(val) => {
-                    updateConfig({
-                      key: "is_control_interno_enabled",
-                      value: val,
-                    }).catch(() => undefined);
-                  }}
+                  onChange={(val) => handleToggleControlInterno(val)}
                   size="md"
                 />
               </div>
@@ -538,25 +612,27 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
                   <label className="text-[10px] font-black uppercase tracking-widest text-token-text-secondary block">
                     Tamaño (16–512 px)
                   </label>
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <Input
-                      type="number"
-                      min={16}
-                      max={512}
-                      value={logoWidthInput}
-                      onChange={(event) => setLogoWidthInput(event.target.value)}
-                      placeholder="Ancho"
-                      className="sm:w-36"
-                    />
-                    <Input
-                      type="number"
-                      min={16}
-                      max={512}
-                      value={logoHeightInput}
-                      onChange={(event) => setLogoHeightInput(event.target.value)}
-                      placeholder="Alto"
-                      className="sm:w-36"
-                    />
+                  <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
+                    <div className="sm:w-36 sm:shrink-0 w-full">
+                      <Input
+                        type="number"
+                        min={16}
+                        max={512}
+                        value={logoWidthInput}
+                        onChange={(event) => setLogoWidthInput(event.target.value)}
+                        placeholder="Ancho"
+                      />
+                    </div>
+                    <div className="sm:w-36 sm:shrink-0 w-full">
+                      <Input
+                        type="number"
+                        min={16}
+                        max={512}
+                        value={logoHeightInput}
+                        onChange={(event) => setLogoHeightInput(event.target.value)}
+                        placeholder="Alto"
+                      />
+                    </div>
                     <Button
                       onClick={handleSaveLogoSize}
                       disabled={!brandLogo || isSavingLogo}
@@ -607,6 +683,16 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
         title="Eliminar Tipo Contrato"
         message={`¿Estás seguro de que deseas eliminar la jornada '${workdayTypeToDelete}'?`}
         confirmText="Eliminar Tipo"
+        confirmVariant="danger"
+      />
+
+      <ConfirmationModal
+        isOpen={isControlInternoDisableConfirmOpen}
+        onClose={() => setIsControlInternoDisableConfirmOpen(false)}
+        onConfirm={handleConfirmDisableControlInterno}
+        title="Desactivar Control Interno"
+        message="Se desactivarán el Libro de Novedades, los Medidores y las Comunicaciones para todos los usuarios. ¿Continuar?"
+        confirmText="Desactivar módulo"
         confirmVariant="danger"
       />
     </div>

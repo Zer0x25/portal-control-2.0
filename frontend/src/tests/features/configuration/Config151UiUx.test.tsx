@@ -1,0 +1,616 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, renderHook, act, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { useEmailCenterController } from "../../../features/configuration/hooks/useEmailCenterController";
+import { EmailCenterView } from "../../../features/configuration/views/EmailCenter.view";
+import { ConfigurationContainer } from "../../../features/configuration/containers/Configuration.container";
+import { useGlobalVariablesController } from "../../../features/configuration/hooks/useGlobalVariablesController";
+import GlobalVariablesManagerView from "../../../features/configuration/views/GlobalVariablesManager.view";
+import { useSmtpConfigController } from "../../../features/configuration/hooks/useSmtpConfigController";
+import SmtpConfigModalView from "../../../features/configuration/components/SmtpConfigModal.view";
+import { emailService } from "../../../services/emailService";
+import { configService } from "../../../services/configService";
+import { MemoryRouter } from "react-router";
+
+const addToastMock = vi.fn();
+const updateConfigMock = vi.fn();
+
+vi.mock("../../../hooks/useToasts", () => ({
+  useToasts: () => ({ addToast: addToastMock }),
+}));
+
+vi.mock("../../../hooks/useConfigMutations", () => ({
+  useConfigMutations: () => ({ updateConfig: updateConfigMock, isPending: false }),
+}));
+
+vi.mock("../../../hooks/useEmployees", () => ({
+  useEmployees: () => ({ employees: [] }),
+}));
+
+vi.mock("../../../hooks/useAuth", () => ({
+  useAuth: () => ({ currentUser: { id: "u1", role: "Super_Administrador" } }),
+}));
+
+vi.mock("../../../services/authService", () => ({
+  authService: {
+    getToken: vi.fn(() => "token"),
+    removeToken: vi.fn(),
+  },
+}));
+
+vi.mock("../../../services/configService", () => ({
+  configService: {
+    get: vi.fn().mockResolvedValue([]),
+    getPublicCompanyPolicy: vi.fn().mockResolvedValue(null),
+    getPublicBrandLogo: vi.fn().mockResolvedValue(null),
+  },
+}));
+
+vi.mock("../../../services/emailService", () => ({
+  emailService: {
+    verifyStatus: vi.fn(),
+    getRules: vi.fn(),
+    saveRules: vi.fn(),
+    sendTestEmail: vi.fn(),
+    getConfig: vi.fn(),
+    saveConfig: vi.fn(),
+    verifyConnection: vi.fn(),
+  },
+}));
+
+vi.mock("../../../features/configuration/components/SmtpConfigModal.container", () => ({
+  default: () => <div data-testid="smtp-config-modal">SMTP-CONFIG-MODAL</div>,
+}));
+
+vi.mock("../../../features/configuration/components/GlobalVariablesView", () => ({
+  default: () => <div>GLOBALS-CONTENT</div>,
+}));
+
+vi.mock("../../../features/configuration/containers/EmailCenter.container", async () => {
+  const React = await import("react");
+  return {
+    default: function EmailCenterMock({
+      onRulesDirtyChange,
+    }: {
+      onRulesDirtyChange?: (dirty: boolean) => void;
+    }) {
+      React.useLayoutEffect(() => {
+        onRulesDirtyChange?.(true);
+        return () => onRulesDirtyChange?.(false);
+      }, [onRulesDirtyChange]);
+      return <div>EMAIL-CONTENT</div>;
+    },
+  };
+});
+
+vi.mock("../../../features/configuration/containers/ScheduledReports.container", () => ({
+  default: () => <div>SCHEDULED-CONTENT</div>,
+}));
+
+vi.mock("../../../features/configuration/containers/MasterDataExport.container", () => ({
+  default: () => <div>MASTERDATA-CONTENT</div>,
+}));
+
+const createWrapper = () => {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  );
+};
+
+const emptyRules = {
+  autoCloseShift: { enabled: false, recipient: "" },
+  latenessOver15: { enabled: false, recipient: "" },
+  latenessOver60: { enabled: false, recipient: "" },
+};
+
+describe("spec 151 AC1-AC5: EmailCenter estados honestos y reglas", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(emailService.getRules).mockResolvedValue(emptyRules);
+    vi.mocked(emailService.verifyStatus).mockResolvedValue({
+      success: true,
+      message: "OK",
+      state: "ok",
+    });
+    vi.mocked(emailService.saveRules).mockResolvedValue({ success: true, message: "Guardado" });
+  });
+
+  it("AC1: sin configurar no es error rojo y el banner trae CTA de configuración", () => {
+    render(
+      <EmailCenterView
+        emailRecipientsList={[]}
+        isEmailListLoading={false}
+        status={{
+          loading: false,
+          success: false,
+          message: "Servicio de correo no configurado. Por favor, configure el servidor SMTP.",
+          state: "unconfigured",
+        }}
+        manualEmail={{ to: "", subject: "", message: "" }}
+        getManualEmailError={vi.fn()}
+        handleManualEmailChange={vi.fn()}
+        isSending={false}
+        isConfigModalOpen={false}
+        rules={emptyRules}
+        isLoadingRules={false}
+        rulesLoadError={null}
+        setIsConfigModalOpen={vi.fn()}
+        checkStatus={vi.fn()}
+        handleRuleChange={vi.fn()}
+        manualEmailFormProps={{
+          id: "test-email-form",
+          noValidate: true,
+          onSubmit: vi.fn(),
+          "data-app-form": "test-email-form",
+        }}
+        handleSaveRules={vi.fn()}
+        handleCloseConfigModal={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("SIN CONFIGURAR")).toBeInTheDocument();
+    expect(screen.queryByText("ERROR DE ENLACE")).not.toBeInTheDocument();
+    // CTA dentro del banner cuando no hay configuración
+    expect(screen.getAllByText(/Configurar/)).toBeTruthy();
+  });
+
+  it("AC2: el footer del composer no miente cuando el envío está bloqueado", () => {
+    render(
+      <EmailCenterView
+        emailRecipientsList={[]}
+        isEmailListLoading={false}
+        status={{
+          loading: false,
+          success: false,
+          message: "Servicio de correo no configurado.",
+          state: "unconfigured",
+        }}
+        manualEmail={{ to: "", subject: "", message: "" }}
+        getManualEmailError={vi.fn()}
+        handleManualEmailChange={vi.fn()}
+        isSending={false}
+        isConfigModalOpen={false}
+        rules={emptyRules}
+        isLoadingRules={false}
+        rulesLoadError={null}
+        setIsConfigModalOpen={vi.fn()}
+        checkStatus={vi.fn()}
+        handleRuleChange={vi.fn()}
+        manualEmailFormProps={{
+          id: "test-email-form",
+          noValidate: true,
+          onSubmit: vi.fn(),
+          "data-app-form": "test-email-form",
+        }}
+        handleSaveRules={vi.fn()}
+        handleCloseConfigModal={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByText("LISTO PARA DESPACHO")).not.toBeInTheDocument();
+    expect(screen.getByText(/CONFIGURA EL SMTP PARA DESPACHAR/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /DESPACHAR/i })).toBeDisabled();
+  });
+
+  it("AC3/AC4: activar una regla no auto-asigna destinatario, error inline y dirty reportado", async () => {
+    const onRulesDirtyChange = vi.fn();
+    const { result } = renderHook(() => useEmailCenterController({ onRulesDirtyChange }), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isLoadingRules).toBe(false));
+    expect(result.current.rulesDirty).toBe(false);
+
+    act(() => {
+      result.current.handleRuleChange("autoCloseShift", "enabled", true);
+    });
+
+    // Sin auto-asignación silenciosa (AC3)
+    expect(result.current.rules.autoCloseShift.recipient).toBe("");
+    expect(result.current.rulesDirty).toBe(true);
+    expect(onRulesDirtyChange).toHaveBeenCalledWith(true);
+
+    await act(async () => {
+      await result.current.handleSaveRules();
+    });
+
+    expect(emailService.saveRules).not.toHaveBeenCalled();
+    expect(result.current.ruleErrors.autoCloseShift).toBeTruthy();
+  });
+
+  it("AC4: guardar con éxito limpia el dirty", async () => {
+    const { result } = renderHook(() => useEmailCenterController(), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isLoadingRules).toBe(false));
+
+    act(() => {
+      result.current.handleRuleChange("autoCloseShift", "enabled", true);
+      result.current.handleRuleChange("autoCloseShift", "recipient", "admin@empresa.cl");
+    });
+    expect(result.current.rulesDirty).toBe(true);
+
+    await act(async () => {
+      await result.current.handleSaveRules();
+    });
+
+    expect(emailService.saveRules).toHaveBeenCalledTimes(1);
+    expect(result.current.rulesDirty).toBe(false);
+  });
+
+  it("AC5: con lista vacía la ayuda de destinatarios ofrece administrarlos", () => {
+    const onManageRecipients = vi.fn();
+    render(
+      <EmailCenterView
+        emailRecipientsList={[]}
+        isEmailListLoading={false}
+        status={{ loading: false, success: true, message: "OK", state: "ok" }}
+        manualEmail={{ to: "", subject: "", message: "" }}
+        getManualEmailError={vi.fn()}
+        handleManualEmailChange={vi.fn()}
+        isSending={false}
+        isConfigModalOpen={false}
+        rules={emptyRules}
+        isLoadingRules={false}
+        rulesLoadError={null}
+        setIsConfigModalOpen={vi.fn()}
+        checkStatus={vi.fn()}
+        handleRuleChange={vi.fn()}
+        manualEmailFormProps={{
+          id: "test-email-form",
+          noValidate: true,
+          onSubmit: vi.fn(),
+          "data-app-form": "test-email-form",
+        }}
+        handleSaveRules={vi.fn()}
+        handleCloseConfigModal={vi.fn()}
+        onManageRecipients={onManageRecipients}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("link", { name: /Administrar destinatarios/i }));
+    expect(onManageRecipients).toHaveBeenCalledTimes(1);
+  });
+
+  it("AC12: el toggle de regla es un switch compartido, no un checkbox artesanal", () => {
+    render(
+      <EmailCenterView
+        emailRecipientsList={["admin@empresa.cl"]}
+        isEmailListLoading={false}
+        status={{ loading: false, success: true, message: "OK", state: "ok" }}
+        manualEmail={{ to: "", subject: "", message: "" }}
+        getManualEmailError={vi.fn()}
+        handleManualEmailChange={vi.fn()}
+        isSending={false}
+        isConfigModalOpen={false}
+        rules={emptyRules}
+        isLoadingRules={false}
+        rulesLoadError={null}
+        setIsConfigModalOpen={vi.fn()}
+        checkStatus={vi.fn()}
+        handleRuleChange={vi.fn()}
+        manualEmailFormProps={{
+          id: "test-email-form",
+          noValidate: true,
+          onSubmit: vi.fn(),
+          "data-app-form": "test-email-form",
+        }}
+        handleSaveRules={vi.fn()}
+        handleCloseConfigModal={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole("switch", { name: "Habilitar regla: Cierres Masivos de Turno" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("checkbox", { name: "Habilitar regla: Cierres Masivos de Turno" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("AC4: cambiar de tab con reglas sin guardar pide confirmación; cancelar conserva la edición", async () => {
+    render(
+      <MemoryRouter initialEntries={["/configuration?tab=email"]}>
+        <ConfigurationContainer />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("EMAIL-CONTENT")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Variables Globales"));
+    expect(await screen.findByText("Cambios sin guardar")).toBeInTheDocument();
+    expect(screen.getByText("EMAIL-CONTENT")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Seguir editando/i }));
+    await waitFor(() => expect(screen.queryByText("Cambios sin guardar")).not.toBeInTheDocument());
+    expect(screen.getByText("EMAIL-CONTENT")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Variables Globales"));
+    fireEvent.click(await screen.findByRole("button", { name: /Descartar y cambiar/i }));
+    expect(await screen.findByText("GLOBALS-CONTENT")).toBeInTheDocument();
+  });
+});
+
+describe("spec 151 AC6-AC9: Variables Globales", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    updateConfigMock.mockResolvedValue(undefined);
+    vi.mocked(configService.get).mockImplementation(async (key: string) => {
+      if (key === "area_list") return ["Logística", "Otros"];
+      if (key === "workday_types") return ["Artículo 22", "Full-Time", "Part-Time"];
+      if (key === "email_recipients") return [];
+      if (key === "global_max_hours") return 44;
+      return null;
+    });
+  });
+
+  it("AC6: duplicado y correo inválido se reportan junto al campo, sin llamar updateConfig", async () => {
+    const { result } = renderHook(() => useGlobalVariablesController(), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.areaList).toContain("Logística"));
+
+    act(() => {
+      result.current.setNewAreaName("logística");
+    });
+    await act(async () => {
+      await result.current.handleAddArea();
+    });
+    expect(result.current.fieldErrors.area).toBeTruthy();
+    expect(updateConfigMock).not.toHaveBeenCalled();
+
+    act(() => {
+      result.current.setNewEmailRecipient("no-es-un-correo");
+    });
+    await act(async () => {
+      await result.current.handleAddEmailRecipient();
+    });
+    expect(result.current.fieldErrors.emailRecipient).toBeTruthy();
+    expect(updateConfigMock).not.toHaveBeenCalled();
+
+    act(() => {
+      result.current.setMaxWeeklyHoursInputValue("999");
+    });
+    await act(async () => {
+      await result.current.handleSaveGlobalMaxHours();
+    });
+    expect(result.current.fieldErrors.maxHours).toBeTruthy();
+    expect(updateConfigMock).not.toHaveBeenCalled();
+  });
+
+  it("AC9: apagar Control Interno pide confirmación antes de persistir", async () => {
+    const { result } = renderHook(() => useGlobalVariablesController(), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    act(() => {
+      result.current.handleToggleControlInterno(false);
+    });
+    expect(result.current.isControlInternoDisableConfirmOpen).toBe(true);
+    expect(updateConfigMock).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await result.current.handleConfirmDisableControlInterno();
+    });
+    expect(updateConfigMock).toHaveBeenCalledWith({
+      key: "is_control_interno_enabled",
+      value: false,
+    });
+    expect(result.current.isControlInternoDisableConfirmOpen).toBe(false);
+  });
+
+  it("AC7/AC8: en carga no hay falso vacío; protegidos marcados y borrar siempre visible", async () => {
+    const { result } = renderHook(() => useGlobalVariablesController(), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.areaList).toContain("Logística"));
+
+    const { rerender } = render(<GlobalVariablesManagerView {...result.current} />);
+    expect(screen.getAllByText("Protegido").length).toBeGreaterThan(0);
+    expect(
+      screen.getByLabelText("Otros: protegido del sistema, no se puede eliminar"),
+    ).toBeInTheDocument();
+    const deleteButton = screen.getByLabelText("Eliminar área Logística");
+    expect(deleteButton.className).not.toContain("opacity-0");
+
+    rerender(<GlobalVariablesManagerView {...result.current} isAreasLoading areaList={[]} />);
+    expect(screen.queryByText("SIN DEPARTAMENTOS REGISTRADOS")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Cargando departamentos")).toBeInTheDocument();
+  });
+
+  it("AC6: Enter en el input de área envía el formulario y muestra el error inline", async () => {
+    const Harness = () => {
+      const controller = useGlobalVariablesController();
+      return <GlobalVariablesManagerView {...controller} />;
+    };
+
+    render(<Harness />, { wrapper: createWrapper() });
+    expect(await screen.findByText("Logística")).toBeInTheDocument();
+
+    const input = screen.getByLabelText("NUEVO DEPTO/ÁREA");
+    fireEvent.change(input, { target: { value: "logística" } });
+    const form = input.closest("form");
+    expect(form).not.toBeNull();
+    fireEvent.submit(form as HTMLFormElement);
+
+    expect(await screen.findByText("El área ya existe.")).toBeInTheDocument();
+    expect(updateConfigMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("spec 151 AC10-AC12: modal SMTP", () => {
+  const storedConfig = {
+    activeProfileIndex: 0,
+    profiles: [
+      {
+        host: "smtp.empresa.cl",
+        port: 587,
+        secure: false,
+        user: "notificaciones@empresa.cl",
+        pass: "secret",
+        fromName: "Portal",
+        fromEmail: "notificaciones@empresa.cl",
+      },
+      {
+        host: "",
+        port: 587,
+        secure: false,
+        user: "",
+        pass: "",
+        fromName: "Portal Control Interno",
+        fromEmail: "",
+      },
+      {
+        host: "",
+        port: 587,
+        secure: false,
+        user: "",
+        pass: "",
+        fromName: "Portal Control Interno",
+        fromEmail: "",
+      },
+    ],
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(emailService.getConfig).mockResolvedValue(storedConfig);
+  });
+
+  it("AC11: cerrar con cambios sin guardar pide descarte; cancelar conserva la edición", async () => {
+    const onClose = vi.fn();
+    const { result } = renderHook(() => useSmtpConfigController({ isOpen: true, onClose }));
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.isDirty).toBe(false);
+
+    act(() => {
+      result.current.handleFieldChange("host", "smtp.otra.cl");
+    });
+    expect(result.current.isDirty).toBe(true);
+
+    act(() => {
+      result.current.requestClose();
+    });
+    expect(result.current.isDiscardConfirmOpen).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => {
+      result.current.cancelDiscardClose();
+    });
+    expect(result.current.isDiscardConfirmOpen).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => {
+      result.current.requestClose();
+      result.current.confirmDiscardClose();
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("AC11: marcar principal avisa que se aplica al guardar, no que ya persistió", async () => {
+    const { result } = renderHook(() =>
+      useSmtpConfigController({ isOpen: true, onClose: vi.fn() }),
+    );
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    act(() => {
+      result.current.selectSlot(1);
+      result.current.handleSetActive();
+    });
+
+    expect(addToastMock).toHaveBeenCalledWith(expect.stringContaining("al guardar"), "info");
+  });
+
+  it("AC10/AC12: un solo scroll, footer presente y toggle SSL como switch compartido", () => {
+    render(
+      <SmtpConfigModalView
+        isOpen={true}
+        onClose={vi.fn()}
+        values={{
+          host: "smtp.empresa.cl",
+          port: 587,
+          secure: false,
+          user: "notificaciones@empresa.cl",
+          pass: "secret",
+          fromName: "Portal",
+          fromEmail: "notificaciones@empresa.cl",
+        }}
+        getError={vi.fn()}
+        handleFieldChange={vi.fn()}
+        applyPreset={vi.fn()}
+        handleTestConnection={vi.fn()}
+        handleSetActive={vi.fn()}
+        selectSlot={vi.fn()}
+        currentSlot={0}
+        activeProfileIndex={0}
+        isLoading={false}
+        isVerifying={false}
+        isSubmitting={false}
+        formProps={{
+          id: "smtp-form",
+          noValidate: true,
+          onSubmit: vi.fn(),
+          "data-app-form": "smtp-form",
+        }}
+      />,
+    );
+
+    const dialog = screen.getByRole("dialog");
+    // Un único contenedor con scroll vertical dentro del modal.
+    expect(dialog.querySelectorAll(".overflow-y-auto").length).toBe(1);
+    expect(screen.getByRole("button", { name: /Guardar Todo/i })).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: /SSL\/TLS implícito/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Bóveda de Configuración/)).not.toBeInTheDocument();
+  });
+});
+
+describe("spec 151 AC4/AC5: enlace a destinatarios con reglas sin guardar", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(emailService.getRules).mockResolvedValue(emptyRules);
+    vi.mocked(emailService.verifyStatus).mockResolvedValue({
+      success: true,
+      message: "OK",
+      state: "ok",
+    });
+  });
+
+  it("frena con confirmación antes de navegar a Variables", async () => {
+    // El mock global del container sirve al test de ConfigurationContainer;
+    // acá se carga el real con importActual.
+    const actual = await vi.importActual<
+      typeof import("../../../features/configuration/containers/EmailCenter.container")
+    >("../../../features/configuration/containers/EmailCenter.container");
+    const RealEmailCenterContainer = actual.default;
+
+    render(
+      <MemoryRouter>
+        <RealEmailCenterContainer />
+      </MemoryRouter>,
+      { wrapper: createWrapper() },
+    );
+
+    const ruleSwitch = await screen.findByRole("switch", {
+      name: "Habilitar regla: Cierres Masivos de Turno",
+    });
+    fireEvent.click(ruleSwitch);
+
+    fireEvent.click(screen.getByRole("link", { name: /Administrar destinatarios/i }));
+
+    expect(await screen.findByText("Cambios sin guardar")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Seguir editando/i }));
+    await waitFor(() => expect(screen.queryByText("Cambios sin guardar")).not.toBeInTheDocument());
+  });
+});

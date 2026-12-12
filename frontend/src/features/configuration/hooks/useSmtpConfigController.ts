@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
 import { useAppForm } from "../../../hooks/useAppForm";
@@ -106,6 +106,10 @@ export const useSmtpConfigController = ({ isOpen, onClose }: UseSmtpConfigContro
   const [isLoading, setIsLoading] = useState(true);
   const [isVerifying, setIsVerifying] = useState(false);
 
+  // Spec 151 AC11: snapshot de lo cargado/guardado + confirmación de descarte.
+  const snapshotRef = useRef<string | null>(null);
+  const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = useState(false);
+
   const profileSchema = useMemo(
     () =>
       z.any().superRefine((val, ctx) => {
@@ -176,6 +180,8 @@ export const useSmtpConfigController = ({ isOpen, onClose }: UseSmtpConfigContro
 
       const result = await emailService.saveConfig(payload);
       if (result.success) {
+        // Spec 151 AC11: lo guardado pasa a ser el nuevo snapshot limpio.
+        snapshotRef.current = JSON.stringify(payload);
         addToast("Configuraciones SMTP guardadas correctamente.", "success");
         onClose();
       } else {
@@ -195,17 +201,52 @@ export const useSmtpConfigController = ({ isOpen, onClose }: UseSmtpConfigContro
    */
   const liveValues = (): SmtpProfileFormValues => tanstackForm.state.values;
 
-  /** Carga la configuracion guardada cada vez que se abre el modal. */
+  /**
+   * Spec 151 AC11: hay cambios sin guardar si el payload actual difiere del
+   * snapshot cargado (o del último guardado).
+   */
+  const currentPayload: MultiSmtpConfig = {
+    profiles: profiles.map((profile, index) =>
+      index === currentSlot ? toSmtpConfig(form.values) : profile,
+    ),
+    activeProfileIndex,
+  };
+  const isDirty =
+    snapshotRef.current !== null && JSON.stringify(currentPayload) !== snapshotRef.current;
+
+  /** Cierre único del modal: con cambios sin guardar pide confirmación de descarte. */
+  const requestClose = useCallback(() => {
+    if (isDiscardConfirmOpen) {
+      setIsDiscardConfirmOpen(false);
+      return;
+    }
+    if (isDirty) {
+      setIsDiscardConfirmOpen(true);
+      return;
+    }
+    onClose();
+  }, [isDirty, isDiscardConfirmOpen, onClose]);
+
+  const confirmDiscardClose = useCallback(() => {
+    setIsDiscardConfirmOpen(false);
+    onClose();
+  }, [onClose]);
+
+  const cancelDiscardClose = useCallback(() => {
+    setIsDiscardConfirmOpen(false);
+  }, []);
+
+  /** Escape del modal: pasa por `requestClose` (la vista desactiva el propio). */
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        onClose();
+        requestClose();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, requestClose]);
 
   /** Carga la configuracion guardada cada vez que se abre el modal. */
   useEffect(() => {
@@ -215,7 +256,16 @@ export const useSmtpConfigController = ({ isOpen, onClose }: UseSmtpConfigContro
     emailService
       .getConfig()
       .then((stored) => {
-        if (cancelled || !stored) return;
+        if (cancelled) return;
+        if (!stored) {
+          // Sin configuración guardada: el snapshot limpio es el inicial y el
+          // estado vuelve a él (reaperturas tras un descarte, spec 151 AC11).
+          snapshotRef.current = JSON.stringify(initialMultiConfig);
+          setProfiles(initialMultiConfig.profiles.map((profile) => ({ ...profile })));
+          setActiveProfileIndex(initialMultiConfig.activeProfileIndex);
+          setCurrentSlot(initialMultiConfig.activeProfileIndex);
+          return;
+        }
         const normalizedProfiles = [0, 1, 2].map(
           (idx) => stored.profiles?.[idx] ?? { ...initialProfile },
         );
@@ -223,6 +273,10 @@ export const useSmtpConfigController = ({ isOpen, onClose }: UseSmtpConfigContro
           stored.activeProfileIndex >= 0 && stored.activeProfileIndex <= 2
             ? stored.activeProfileIndex
             : 0;
+        snapshotRef.current = JSON.stringify({
+          profiles: normalizedProfiles,
+          activeProfileIndex: safeActive,
+        });
         setProfiles(normalizedProfiles);
         setActiveProfileIndex(safeActive);
         setCurrentSlot(safeActive);
@@ -299,10 +353,11 @@ export const useSmtpConfigController = ({ isOpen, onClose }: UseSmtpConfigContro
     setIsVerifying(false);
   };
 
-  /** Marca el perfil que se esta editando como el perfil de salida. */
+  /** Marca el perfil que se esta editando como el perfil de salida (al guardar). */
   const handleSetActive = () => {
     setActiveProfileIndex(currentSlot);
-    addToast(`Perfil ${currentSlot + 1} marcado como activo`, "info");
+    // Spec 151 AC11: todavía no persistió; se aplica recién con Guardar Todo.
+    addToast(`Perfil ${currentSlot + 1} quedará como principal al guardar`, "info");
   };
 
   return {
@@ -320,5 +375,10 @@ export const useSmtpConfigController = ({ isOpen, onClose }: UseSmtpConfigContro
     isSubmitting: form.isSubmitting,
     formProps: form.formProps,
     submit: form.submit,
+    isDirty,
+    isDiscardConfirmOpen,
+    requestClose,
+    confirmDiscardClose,
+    cancelDiscardClose,
   };
 };

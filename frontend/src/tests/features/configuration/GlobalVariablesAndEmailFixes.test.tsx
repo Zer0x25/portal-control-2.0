@@ -140,6 +140,11 @@ describe("useGlobalVariablesController & GlobalVariablesManagerView", () => {
         isEmailsLoading={false}
         isControlInternoEnabled={true}
         isControlInternoLoading={false}
+        fieldErrors={{}}
+        handleToggleControlInterno={vi.fn()}
+        isControlInternoDisableConfirmOpen={false}
+        setIsControlInternoDisableConfirmOpen={vi.fn()}
+        handleConfirmDisableControlInterno={vi.fn()}
         brandLogo={null}
         refetchBrandLogo={refetchBrandLogoMock}
         updateConfig={updateConfigMock}
@@ -254,10 +259,15 @@ describe("useEmailCenterController & EmailCenterView", () => {
     });
 
     expect(emailService.saveRules).not.toHaveBeenCalled();
-    expect(addToastMock).toHaveBeenCalledWith("Una regla activa requiere destinatario.", "error");
+    // Spec 151 AC3: el error va junto a la regla, no como toast.
+    expect(result.current.ruleErrors.autoCloseShift).toBeTruthy();
+    expect(addToastMock).not.toHaveBeenCalledWith(
+      "Una regla activa requiere destinatario.",
+      "error",
+    );
   });
 
-  it("renders Para input without uppercase and RuleEditor checkboxes with id and aria-label", () => {
+  it("renders Para input without uppercase and RuleEditor switches with id and aria-label", () => {
     render(
       <EmailCenterView
         emailRecipientsList={["admin@empresa.cl"]}
@@ -293,10 +303,11 @@ describe("useEmailCenterController & EmailCenterView", () => {
     const toInput = screen.getByLabelText("Para, destinatario del correo");
     expect(toInput.className).not.toContain("uppercase");
 
-    const checkbox = screen.getByRole("checkbox", {
+    // Spec 151 AC12: switch compartido (role="switch"), no checkbox artesanal.
+    const ruleSwitch = screen.getByRole("switch", {
       name: "Habilitar regla: Cierres Masivos de Turno",
     });
-    expect(checkbox).toHaveAttribute("id", "rule-autoCloseShift");
+    expect(ruleSwitch).toHaveAttribute("id", "rule-autoCloseShift");
   });
 });
 

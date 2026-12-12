@@ -206,7 +206,10 @@ const App: React.FC = () => {
 
           <Route
             element={
-              <ProtectedRoute requiredPermissions={["email.read"]}>
+              // Spec 151 AC15: ambas rutas legacy redirigen a #/configuration,
+              // que exige configs.readSensitive; se pide el mismo permiso
+              // efectivo para no pasar un guard y rebotar en el siguiente.
+              <ProtectedRoute requiredPermissions={["configs.readSensitive"]}>
                 <Outlet />
               </ProtectedRoute>
             }
