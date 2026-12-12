@@ -78,6 +78,8 @@ export interface CorrectionRequest extends Syncable {
     data: string;
   };
   status: "pending" | "approved" | "rejected";
+  timeRecordDate?: string | null;
+  isRecordLocked?: boolean;
   resolvedBy?: string;
   resolvedAt?: number;
   createdAt: number;

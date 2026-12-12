@@ -17,9 +17,12 @@ export interface AdminDependencies {
   insights(): Promise<unknown>;
   snapshot(): unknown;
   autoClose(): Promise<number>;
-  accountingClose(
-    actor: string,
-  ): Promise<{ applied: boolean; closureCandidate: string; currentLockDate: string | null }>;
+  accountingClose(actor: string): Promise<{
+    applied: boolean;
+    closureCandidate: string;
+    currentLockDate: string | null;
+    expiredPendingCorrections?: number;
+  }>;
   audit(entry: {
     actorUsername: string;
     action: string;

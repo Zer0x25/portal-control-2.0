@@ -643,16 +643,25 @@ exports[`Swagger Generated Contract > generated swagger.json should match snapsh
                 },
                 {
                   "properties": {
+                    "isRecordLocked": {
+                      "type": "boolean",
+                    },
                     "lastModified": {
                       "type": "number",
                     },
                     "syncStatus": {
                       "type": "string",
                     },
+                    "timeRecordDate": {
+                      "nullable": true,
+                      "type": "string",
+                    },
                   },
                   "required": [
                     "lastModified",
                     "syncStatus",
+                    "timeRecordDate",
+                    "isRecordLocked",
                   ],
                   "type": "object",
                 },

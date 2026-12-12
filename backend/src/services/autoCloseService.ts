@@ -4,7 +4,13 @@ import { logger } from "../utils/logger";
 import { SocketService } from "./socketService";
 import { timeRecordIntegrityService } from "./timeRecordIntegrityService";
 import { schedulingService } from "./schedulingService";
-import { addBusinessDaysChile, toBusinessDateChile } from "../utils/timeUtils";
+import {
+  addBusinessDaysChile,
+  getRollingAccountingCutoffChile,
+  toBusinessDateChile,
+} from "../utils/timeUtils";
+import { safeJsonParse } from "../utils/configUtils";
+import { autoCloseThresholdHours } from "../domain/attendanceRules";
 import { dayFieldsForStatus, deriveLegacyStatus } from "../domain/dayState";
 
 const emailService = new EmailService();
@@ -26,6 +32,16 @@ function parseEntradaToTimestamp(entrada: string | null, date: string): number |
   return null;
 }
 
+/**
+ * Corte contable efectivo (spec 150): máximo entre el lock configurado y el
+ * último día del lock rolling. Las jornadas `<=` corte nunca se auto-cierran.
+ */
+function effectiveAccountingCutoff(rawLockValue: string | null | undefined, now: Date): string {
+  const manualLock = safeJsonParse<string>(rawLockValue) ?? "";
+  const rolling = getRollingAccountingCutoffChile(now);
+  return manualLock > rolling ? manualLock : rolling;
+}
+
 export const processAutoClosures = async () => {
   const now = new Date();
   const openWhere = {
@@ -35,9 +51,35 @@ export const processAutoClosures = async () => {
     isDeleted: false,
   };
   const candidates = await prisma.timeRecord.findMany({ where: openWhere });
-  const expired = candidates.filter((record) => {
+  const lockConfig = await prisma.systemConfig.findUnique({
+    where: { key: "accounting_lock_date" },
+    select: { value: true },
+  });
+  const cutoff = effectiveAccountingCutoff(lockConfig?.value, now);
+  const unlocked = candidates.filter((record) => record.date > cutoff);
+  const overFloor = unlocked.filter((record) => {
     const entrada = parseEntradaToTimestamp(record.entrada, record.date);
     return entrada !== null && now.getTime() - entrada >= FOURTEEN_HOURS_MS;
+  });
+  if (overFloor.length === 0) return 0;
+
+  // Umbral por pauta (spec 150), igual que el punch: max(14, pauta+4). Batch por
+  // matriz sobre el rango de candidatas (sin pauta, el default histórico 14 h).
+  const employeeIds = [...new Set(overFloor.map((record) => record.employeeId))];
+  const dates = overFloor.map((record) => record.date).sort();
+  const matrix = await schedulingService.getCalendarMatrix(
+    dates[0],
+    dates[dates.length - 1],
+    employeeIds,
+  );
+  const thresholdByRecord = new Map<string, number>();
+  const expired = overFloor.filter((record) => {
+    const threshold = autoCloseThresholdHours(
+      matrix[record.employeeId]?.[record.date]?.hours ?? null,
+    );
+    thresholdByRecord.set(record.id, threshold);
+    const entrada = parseEntradaToTimestamp(record.entrada, record.date);
+    return entrada !== null && now.getTime() - entrada >= threshold * 3_600_000;
   });
   if (expired.length === 0) return 0;
 
@@ -51,7 +93,15 @@ export const processAutoClosures = async () => {
   let closedCount = 0;
   for (const [employeeId, ids] of byEmployee) {
     const closedRecords = await withDirectTransaction(async (tx) => {
+      // Spec 150: orden contable → empleado, y re-chequeo del corte dentro de la
+      // tx (el lock pudo avanzar mientras se esperaba).
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(17018, hashtext(${"accounting_lock_date"}))`;
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"punch:" + employeeId}))`;
+      const lockInTx = await tx.systemConfig.findUnique({
+        where: { key: "accounting_lock_date" },
+        select: { value: true },
+      });
+      const cutoffInTx = effectiveAccountingCutoff(lockInTx?.value, now);
 
       // Candidates may have changed while waiting for the employee lock.
       const current = await tx.timeRecord.findMany({
@@ -59,17 +109,20 @@ export const processAutoClosures = async () => {
       });
       const closedRecords = [];
       for (const record of current) {
+        if (record.date <= cutoffInTx) continue;
+        const thresholdHours = thresholdByRecord.get(record.id) ?? 14;
         const entradaTime = parseEntradaToTimestamp(record.entrada, record.date);
-        if (entradaTime === null || now.getTime() - entradaTime < FOURTEEN_HOURS_MS) continue;
+        if (entradaTime === null || now.getTime() - entradaTime < thresholdHours * 3_600_000)
+          continue;
         const elapsedHours = Math.round((now.getTime() - entradaTime) / 3600000);
         const closedAt = new Date();
         const autoCloseJustification = JSON.stringify({
           type: "SYSTEM_ANOMALY",
           reason: "AUTO_CLOSE_EXCEEDED_14H",
-          comment: "Cerrado automáticamente por exceder el límite de 14 horas de jornada.",
+          comment: "Cerrado automáticamente por exceder el límite de jornada vigente.",
           metadata: {
             autoClosedAt: closedAt.toISOString(),
-            threshold: 14,
+            threshold: thresholdHours,
             originalDate: record.date,
           },
         });
@@ -145,16 +198,40 @@ export const getAutoCloseDiagnosis = async () => {
     },
   });
 
+  const lockConfig = await prisma.systemConfig.findUnique({
+    where: { key: "accounting_lock_date" },
+    select: { value: true },
+  });
+  const cutoff = effectiveAccountingCutoff(lockConfig?.value, now);
+  const overFloor = allOpenRecords.filter((record) => {
+    const entradaTime = parseEntradaToTimestamp(record.entrada, record.date);
+    return entradaTime !== null && nowMs - entradaTime >= FOURTEEN_HOURS_MS;
+  });
+  const matrix =
+    overFloor.length > 0
+      ? await schedulingService.getCalendarMatrix(
+          overFloor.map((record) => record.date).sort()[0],
+          overFloor.map((record) => record.date).sort()[overFloor.length - 1],
+          [...new Set(overFloor.map((record) => record.employeeId))],
+        )
+      : {};
+
   const diagnosis = allOpenRecords.map((record) => {
     const entradaTime = parseEntradaToTimestamp(record.entrada, record.date);
     const elapsed = entradaTime ? nowMs - entradaTime : NaN;
     const hours = elapsed / 3600000;
+    const locked = record.date <= cutoff;
+    const threshold = autoCloseThresholdHours(
+      matrix[record.employeeId]?.[record.date]?.hours ?? null,
+    );
     return {
       id: record.id,
       employeeName: record.employeeName,
       status: deriveLegacyStatus(record),
       hoursElapsed: hours,
-      shouldAutoClose: Number.isFinite(hours) && hours > 14,
+      thresholdHours: threshold,
+      locked,
+      shouldAutoClose: !locked && Number.isFinite(hours) && hours >= threshold,
       invalidEntradaFormat: !entradaTime,
     };
   });

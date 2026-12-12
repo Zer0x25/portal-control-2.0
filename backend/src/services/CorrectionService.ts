@@ -3,7 +3,8 @@ import { ACCOUNTING_TRANSACTION_OPTIONS } from "./accountingTransaction";
 import { SocketService } from "./socketService";
 import { OvertimeValidationService } from "./OvertimeValidationService";
 import { schedulingService } from "./schedulingService";
-import { parseBusinessDateChile } from "../utils/timeUtils";
+import { getRollingAccountingCutoffChile, parseBusinessDateChile } from "../utils/timeUtils";
+import { safeJsonParse } from "../utils/configUtils";
 import { AppError } from "../utils/AppError";
 import { redactAuditFields } from "../modules/audit";
 import { TimeRecordService } from "./TimeRecordService";
@@ -125,12 +126,36 @@ export class CorrectionService {
       skip: offset,
     });
 
-    const mapped = requests.map((r) => ({
-      ...r,
-      lastModified: r.updatedAt.getTime(),
-      syncStatus: "synced",
-      isDeleted: r.isDeleted || false,
-    }));
+    // Spec 150: anotar el corte efectivo por fila (un corte por request, fechas
+    // batch) para que la UI no ofrezca Aprobar sobre períodos cerrados.
+    const recordIds = [...new Set(requests.map((r) => r.timeRecordId))];
+    const recordDates =
+      recordIds.length > 0
+        ? await prisma.timeRecord.findMany({
+            where: { id: { in: recordIds } },
+            select: { id: true, date: true },
+          })
+        : [];
+    const dateByRecordId = new Map(recordDates.map((record) => [record.id, record.date]));
+    const lockConfig = await prisma.systemConfig.findUnique({
+      where: { key: "accounting_lock_date" },
+      select: { value: true },
+    });
+    const manualLock = safeJsonParse<string>(lockConfig?.value) ?? "";
+    const rollingCutoff = getRollingAccountingCutoffChile();
+    const effectiveCutoff = manualLock > rollingCutoff ? manualLock : rollingCutoff;
+
+    const mapped = requests.map((r) => {
+      const timeRecordDate = dateByRecordId.get(r.timeRecordId) ?? null;
+      return {
+        ...r,
+        timeRecordDate,
+        isRecordLocked: timeRecordDate !== null && timeRecordDate <= effectiveCutoff,
+        lastModified: r.updatedAt.getTime(),
+        syncStatus: "synced",
+        isDeleted: r.isDeleted || false,
+      };
+    });
 
     return { requests: mapped, total };
   }

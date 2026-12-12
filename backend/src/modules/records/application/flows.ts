@@ -241,6 +241,8 @@ export function createRecordFlows<
         deps.emit("timeRecord:updated", row);
         return row;
       } catch (error) {
+        if (message(error) === "RECORD_LOCKED")
+          throw new ForbiddenError("Periodo contable cerrado.");
         if (message(error) === "FUTURE_DATE") throw new ValidationError(futureDateMessage);
         throw error;
       }

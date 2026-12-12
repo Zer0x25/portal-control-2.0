@@ -19,6 +19,7 @@ export const PendingRequestCard: FC<{
   onViewAttachment: (att: CorrectionRequest["attachment"]) => void;
   isProcessing?: boolean;
 }> = ({ req, employeeName, onApprove, onReject, onViewAttachment, isProcessing = false }) => {
+  const locked = req.isRecordLocked === true;
   return (
     <div
       data-list-group="request-queue"
@@ -95,11 +96,17 @@ export const PendingRequestCard: FC<{
           className="flex-1 py-3.5 text-[11px] font-bold uppercase tracking-widest rounded-sm bg-token-accent-brand hover:brightness-110 shadow-lg shadow-token-accent-brand/20 border-none text-white transition-all duration-300"
           onClick={() => onApprove(req.id)}
           loading={isProcessing}
-          disabled={isProcessing}
+          disabled={isProcessing || locked}
         >
           Validar en Sistema
         </Button>
       </div>
+      {locked && (
+        <p className="mt-3 typo-list-note text-token-status-warning-text">
+          Período cerrado contablemente: no se puede aprobar. Puedes denegarla o esperar su
+          expiración automática por cierre.
+        </p>
+      )}
     </div>
   );
 };

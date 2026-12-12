@@ -416,9 +416,11 @@
                   "type": "object",
                   "properties": {
                     "lastModified": { "type": "number" },
-                    "syncStatus": { "type": "string" }
+                    "syncStatus": { "type": "string" },
+                    "timeRecordDate": { "type": "string", "nullable": true },
+                    "isRecordLocked": { "type": "boolean" }
                   },
-                  "required": ["lastModified", "syncStatus"]
+                  "required": ["lastModified", "syncStatus", "timeRecordDate", "isRecordLocked"]
                 }
               ]
             }

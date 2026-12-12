@@ -12,22 +12,15 @@ import {
   yieldToEventLoop,
   calculateDv,
 } from "./SeederData";
-import { getChileNow, getMonthEndBusinessDateChile } from "../../utils/timeUtils";
+import { getChileNow, getRollingAccountingCutoffChile } from "../../utils/timeUtils";
 
 const shortId = () => ulid();
 
 export class Phase1Service {
   private getSeederInitialAccountingLockDate(): string {
-    const now = getChileNow();
-    let targetMonth = now.getMonth() - 2; // getMonth() is 0-based; this yields "current - 3 months" in 1..12 scale below
-    let targetYear = now.getFullYear();
-
-    while (targetMonth <= 0) {
-      targetMonth += 12;
-      targetYear -= 1;
-    }
-
-    return getMonthEndBusinessDateChile(targetYear, targetMonth);
+    // Spec 150: nace alineado con el corte rolling efectivo (fin del mes n-2),
+    // sin el mes de desfase que mostraba la UI como editable lo ya bloqueado.
+    return getRollingAccountingCutoffChile(getChileNow());
   }
 
   async seedSystemConfigs(progressCb: (msg: string) => void) {
@@ -67,7 +60,7 @@ export class Phase1Service {
       progressCb(
         existingKeys.has(config.key)
           ? `[INFO] Configuración existente: ${config.key} (preservada, no sobrescrita por Seeder).`
-          : `[OK] Configuración inicial asegurada: ${config.key}${config.key === "accounting_lock_date" ? `=${seederLockDate} (Seeder: fin de mes de hace 3 meses).` : ""}`,
+          : `[OK] Configuración inicial asegurada: ${config.key}${config.key === "accounting_lock_date" ? `=${seederLockDate} (Seeder: corte contable rolling vigente).` : ""}`,
       );
     }
   }

@@ -16,7 +16,7 @@ describe("Phase1Service.seedSystemConfigs - accounting_lock_date", () => {
     vi.clearAllMocks();
   });
 
-  it("creates accounting_lock_date as end of month for current-3 months when missing", async () => {
+  it("creates accounting_lock_date at the rolling cutoff (end of month current-2) when missing", async () => {
     vi.setSystemTime(new Date("2026-02-26T12:00:00.000Z"));
 
     vi.mocked(prisma.systemConfig.findMany).mockResolvedValue([
@@ -30,11 +30,11 @@ describe("Phase1Service.seedSystemConfigs - accounting_lock_date", () => {
 
     expect(prisma.systemConfig.createMany).toHaveBeenCalledTimes(1);
     expect(prisma.systemConfig.createMany).toHaveBeenCalledWith({
-      data: [{ key: "accounting_lock_date", value: JSON.stringify("2025-11-30") }],
+      data: [{ key: "accounting_lock_date", value: JSON.stringify("2025-12-31") }],
       skipDuplicates: true,
     });
     expect(
-      progress.some((m) => m.includes("accounting_lock_date=2025-11-30") && m.includes("3 meses")),
+      progress.some((m) => m.includes("accounting_lock_date=2025-12-31") && m.includes("rolling")),
     ).toBe(true);
   });
 

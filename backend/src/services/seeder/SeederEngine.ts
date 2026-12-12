@@ -1,5 +1,6 @@
 import { phase1Service } from "./Phase1Service";
 import { phase2Service, SeedingContext } from "./Phase2Service";
+import { closureValidationService } from "../closureValidationService";
 
 export class SeederEngine {
   /**
@@ -46,6 +47,17 @@ export class SeederEngine {
       progressCb,
       heartbeatCb,
     );
+    // Spec 149: ningún zombie en período bloqueado efectivo sobrevive a la siembra.
+    try {
+      const sweep = await closureValidationService.expireLockedPendingCorrections("SEEDER");
+      progressCb(
+        `[INFO] Barrido post-siembra: ${sweep.expiredPendingCorrections} solicitud(es) expiradas en período cerrado (corte ${sweep.cutoffDate}).`,
+      );
+    } catch (sweepErr) {
+      progressCb(
+        `[WARNING] Barrido post-siembra omitido: ${sweepErr instanceof Error ? sweepErr.message : "error desconocido"}`,
+      );
+    }
     await phase2Service.seedQuickNotes(quickNotesCount, progressCb, heartbeatCb);
   }
 

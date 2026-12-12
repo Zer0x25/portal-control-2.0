@@ -82,7 +82,9 @@ describe("Automated Integrity Processes Integration", () => {
         data: {
           employeeId: testEmployeeId,
           employeeName: "Integrity Tester",
-          date: "2026-01-01",
+          // Spec 150: fecha no bloqueada (una antigua caería bajo el corte
+          // efectivo y el auto-cierre la saltearía por diseño).
+          date: toBusinessDateChile(),
           entrada: fifteenHoursAgo.toISOString(),
           phase: "Laborando",
           source: "TEST_SUITE",

@@ -657,16 +657,25 @@ exports[`API Contract > Swagger specification should match the saved snapshot 1`
                 },
                 {
                   "properties": {
+                    "isRecordLocked": {
+                      "type": "boolean",
+                    },
                     "lastModified": {
                       "type": "number",
                     },
                     "syncStatus": {
                       "type": "string",
                     },
+                    "timeRecordDate": {
+                      "nullable": true,
+                      "type": "string",
+                    },
                   },
                   "required": [
                     "lastModified",
                     "syncStatus",
+                    "timeRecordDate",
+                    "isRecordLocked",
                   ],
                   "type": "object",
                 },

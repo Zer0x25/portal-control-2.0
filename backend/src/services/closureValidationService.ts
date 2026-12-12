@@ -7,8 +7,12 @@ import {
   addBusinessDaysChile,
   getChileDateISO,
   getMonthEndBusinessDateChile,
+  getRollingAccountingCutoffChile,
 } from "../utils/timeUtils";
 import { deriveLegacyStatus, hasResolutionColumns } from "../domain/dayState";
+import { redactAuditFields } from "../modules/audit";
+import { AuditLog, CorrectionRequest, Prisma } from "../generated/prisma/client";
+import { SocketService } from "./socketService";
 
 export interface AnomalyItem {
   id: string;
@@ -43,14 +47,151 @@ export interface BlockingItems {
 }
 
 export class ClosureValidationService {
+  /**
+   * Expira las solicitudes de corrección `pending` dentro del período que se
+   * está cerrando (spec 149). Sin esto, el cierre automático dejaba solicitudes
+   * que ya no se pueden aprobar —`updateStatus` rechaza con `RECORD_LOCKED`—
+   * y solo cabía rechazarlas a mano una a una. Correr dentro de la transacción
+   * del cierre, bajo el advisory lock contable: nunca queda un lock confirmado
+   * con pendientes dentro del período, y un supervisor resolviendo en paralelo
+   * queda serializado antes/después del barrido.
+   */
+  private async expirePendingCorrections(
+    tx: Prisma.TransactionClient,
+    cutoffDate: string,
+    actorUsername: string,
+    now: Date,
+  ) {
+    const pending = await tx.correctionRequest.findMany({
+      where: {
+        status: "pending",
+        isDeleted: false,
+        timeRecord: { date: { lte: cutoffDate } },
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    });
+    if (pending.length === 0) return { expired: [], audits: [] };
+
+    const rejectionReason = `Período cerrado contablemente hasta ${cutoffDate}; la solicitud expiró sin resolverse porque el período ya no admite cambios.`;
+    await tx.correctionRequest.updateMany({
+      where: {
+        id: { in: pending.map((request) => request.id) },
+        status: "pending",
+      },
+      data: {
+        status: "rejected",
+        resolvedBy: actorUsername,
+        rejectionReason,
+        resolvedAt: now,
+      },
+    });
+    // Relectura batch: solo las filas efectivamente reclamadas por este barrido.
+    const expired = await tx.correctionRequest.findMany({
+      where: {
+        id: { in: pending.map((request) => request.id) },
+        status: "rejected",
+        resolvedBy: actorUsername,
+        resolvedAt: now,
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    });
+    if (expired.length === 0) return { expired, audits: [] };
+
+    const audits = await tx.auditLog.createManyAndReturn({
+      data: expired.map((request) => {
+        const safe = redactAuditFields(
+          "CORRECTION_REQUEST_STATUS_UPDATED",
+          {
+            requestId: request.id,
+            employeeId: request.employeeId,
+            timeRecordId: request.timeRecordId,
+            recordField: request.recordField,
+            requestedValue: request.requestedValue,
+            previousStatus: "pending",
+            newStatus: "rejected",
+            rejectionReason,
+            source: "ACCOUNTING_AUTO_CLOSE",
+            closureCutoff: cutoffDate,
+          },
+          { source: "ACCOUNTING_AUTO_CLOSE" },
+        );
+        return {
+          actorUsername,
+          action: "CORRECTION_REQUEST_STATUS_UPDATED",
+          category: "CTRL_HOURS",
+          severity: "WARNING",
+          outcome: "SUCCESS",
+          details: safe.details as Prisma.InputJsonValue,
+          metadata: safe.metadata as Prisma.InputJsonValue,
+        };
+      }),
+    });
+    return { expired, audits };
+  }
+
+  private emitExpiredCorrections(expired: CorrectionRequest[], audits: AuditLog[]) {
+    // Eventos solo tras el commit (mismo criterio que CorrectionService).
+    for (const request of expired) {
+      SocketService.emit("correctionRequest:updated", {
+        ...request,
+        lastModified: request.updatedAt.getTime(),
+        syncStatus: "synced",
+        isDeleted: request.isDeleted || false,
+      });
+    }
+    for (const audit of audits) {
+      SocketService.emitToAll("auditLog:created", audit);
+    }
+  }
+
+  /**
+   * Barrido independiente del cierre automático (spec 149): expira las
+   * pendientes bajo el corte efectivo vigente —máximo entre el lock de
+   * configuración y el último día del lock rolling—. Lo usan el fin de la
+   * siembra (para que un seeder recargado no deje zombies) y la auditoría
+   * diaria de cierre (el lock rolling avanza cada mes aunque nadie dispare
+   * el cierre). No avanza `accounting_lock_date`.
+   */
+  async expireLockedPendingCorrections(actorUsername: string): Promise<{
+    expiredPendingCorrections: number;
+    cutoffDate: string;
+  }> {
+    const now = new Date();
+    const result = await withDirectTransaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(17018, hashtext(${"accounting_lock_date"}))`;
+      const lockConfig = await tx.systemConfig.findUnique({
+        where: { key: "accounting_lock_date" },
+        select: { value: true },
+      });
+      const currentLockDate = safeJsonParse<string>(lockConfig?.value) ?? "";
+      const rollingCutoff = getRollingAccountingCutoffChile(now);
+      const cutoffDate = currentLockDate > rollingCutoff ? currentLockDate : rollingCutoff;
+      const { expired, audits } = await this.expirePendingCorrections(
+        tx,
+        cutoffDate,
+        actorUsername,
+        now,
+      );
+      return { cutoffDate, expired, audits };
+    }, ACCOUNTING_TRANSACTION_OPTIONS);
+
+    this.emitExpiredCorrections(result.expired, result.audits);
+    return {
+      expiredPendingCorrections: result.expired.length,
+      cutoffDate: result.cutoffDate,
+    };
+  }
+
   private async applyAccountingAutoClosure(actorUsername: string): Promise<{
     applied: boolean;
     closureCandidate: string;
     currentLockDate: string | null;
+    expiredPendingCorrections: number;
   }> {
     const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth() + 1;
+    // Spec 150: el candidato se calcula con fecha de Chile, igual que el rolling,
+    // para no correr un día/mes por diferencia de TZ del servidor.
+    const [year, month] = getChileDateISO(now).split("-").map(Number);
 
     let targetMonth = month - 2;
     let targetYear = year;
@@ -60,7 +201,17 @@ export class ClosureValidationService {
     }
 
     const monthEnd = getMonthEndBusinessDateChile(targetYear, targetMonth);
-    return withDirectTransaction(async (tx) => {
+    // La validación solo alimenta la etiqueta de auditoría (el cierre es
+    // incondicional y el barrido se re-deriva adentro de la tx): corre fuera del
+    // advisory lock para no bloquear escritores durante el escaneo (spec 150).
+    const preLockConfig = await prisma.systemConfig.findUnique({
+      where: { key: "accounting_lock_date" },
+      select: { value: true },
+    });
+    const preLockDate = safeJsonParse<string>(preLockConfig?.value);
+    const manualValidation =
+      preLockDate && monthEnd <= preLockDate ? null : await this.validateManualClosure(monthEnd);
+    const result = await withDirectTransaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(17018, hashtext(${"accounting_lock_date"}))`;
       const lockConfig = await tx.systemConfig.findUnique({
         where: { key: "accounting_lock_date" },
@@ -68,16 +219,32 @@ export class ClosureValidationService {
 
       const currentLockDate = safeJsonParse<string>(lockConfig?.value);
       const closureCandidate = monthEnd;
+      // Corte efectivo: nunca menor que el lock vigente, para sanar también las
+      // pendientes zombies de un cierre anterior que ya había avanzado el lock.
+      const cutoffDate =
+        currentLockDate && currentLockDate > closureCandidate ? currentLockDate : closureCandidate;
+      const { expired, audits } = await this.expirePendingCorrections(
+        tx,
+        cutoffDate,
+        actorUsername,
+        now,
+      );
 
       if (currentLockDate && closureCandidate <= currentLockDate) {
         return {
           applied: false,
           closureCandidate,
           currentLockDate,
+          expiredPendingCorrections: expired.length,
+          expired,
+          audits,
         };
       }
 
-      const manualValidation = await this.validateManualClosure(closureCandidate);
+      // Las pendientes del período se acaban de expirar en esta transacción; solo
+      // las anomalías (que se congelan con el cierre) pueden seguir bloqueando
+      // el resumen. La validación pre-tx aún ve las pendientes pre-barrido.
+      const hasAnomalies = (manualValidation?.details?.anomalies.length ?? 0) > 0;
 
       await tx.systemConfig.upsert({
         where: { key: "accounting_lock_date" },
@@ -85,18 +252,26 @@ export class ClosureValidationService {
         create: { key: "accounting_lock_date", value: JSON.stringify(closureCandidate) },
       });
 
+      const expiredNote =
+        expired.length > 0
+          ? ` Se expiraron ${expired.length} solicitud(es) de corrección pendientes del período cerrado.`
+          : "";
       await tx.auditLog.create({
         data: {
           actorUsername,
           category: "CTRL_HOURS",
-          action: manualValidation.allowed
-            ? "CIERRE_CONTABLE_AUTOMATICO_APLICADO"
-            : "CIERRE_CONTABLE_AUTOMATICO_CON_ANOMALIAS",
-          details: manualValidation.allowed
-            ? `Cierre contable automático aplicado hasta ${closureCandidate}.`
-            : `Cierre contable automático aplicado hasta ${closureCandidate} con anomalías pendientes.`,
-          severity: manualValidation.allowed ? "INFO" : "WARNING",
-          metadata: JSON.stringify(manualValidation.details || { lockDate: closureCandidate }),
+          action: hasAnomalies
+            ? "CIERRE_CONTABLE_AUTOMATICO_CON_ANOMALIAS"
+            : "CIERRE_CONTABLE_AUTOMATICO_APLICADO",
+          details: hasAnomalies
+            ? `Cierre contable automático aplicado hasta ${closureCandidate} con anomalías pendientes.${expiredNote}`
+            : `Cierre contable automático aplicado hasta ${closureCandidate}.${expiredNote}`,
+          severity: hasAnomalies ? "WARNING" : "INFO",
+          metadata: JSON.stringify({
+            ...(manualValidation?.details || { lockDate: closureCandidate }),
+            expiredPendingCorrections: expired.length,
+            expiredCorrectionIds: expired.map((request) => request.id),
+          }),
         },
       });
 
@@ -104,8 +279,20 @@ export class ClosureValidationService {
         applied: true,
         closureCandidate,
         currentLockDate: currentLockDate || null,
+        expiredPendingCorrections: expired.length,
+        expired,
+        audits,
       };
     }, ACCOUNTING_TRANSACTION_OPTIONS);
+
+    this.emitExpiredCorrections(result.expired, result.audits);
+
+    return {
+      applied: result.applied,
+      closureCandidate: result.closureCandidate,
+      currentLockDate: result.currentLockDate,
+      expiredPendingCorrections: result.expiredPendingCorrections,
+    };
   }
 
   /**
@@ -314,11 +501,10 @@ export class ClosureValidationService {
     await securityAuditService.verifyFullChainIntegrity();
 
     const now = new Date();
-    const isFirstOfMonth = now.getDate() === 1;
-    const year = now.getFullYear();
-    const month = now.getMonth() + 1;
+    // Spec 150: fecha de Chile, igual que el candidato y el rolling.
+    const [year, month] = getChileDateISO(now).split("-").map(Number);
 
-    // Rule: On the 1st of the month, we auto-close everything older than the previous month.
+    // Rule: we auto-close everything older than the previous month.
     // Example: On March 1st, January (month - 2) is closed.
     let targetMonth = month - 2;
     let targetYear = year;
@@ -348,16 +534,22 @@ export class ClosureValidationService {
       });
     }
 
-    // 2. Automatic closure triggered on the 1st of each month (Unconditional)
-    if (isFirstOfMonth) {
-      await this.applyAccountingAutoClosure("SYSTEM");
-    }
+    // Barrido diario (spec 149): el lock rolling avanza con el mes aunque
+    // nadie dispare el cierre; las pendientes bajo el corte efectivo expiran
+    // solas en vez de quedar atrapadas hasta el próximo cierre automático.
+    await this.expireLockedPendingCorrections("SYSTEM");
+
+    // 2. Automatic closure, attempted daily (spec 150): idempotente — solo
+    // avanza cuando el candidato supera el lock vigente, así un servidor caído
+    // el día 1 se pone al día en el próximo arranque/medianoche.
+    await this.applyAccountingAutoClosure("SYSTEM");
   }
 
   async triggerAccountingAutoClosureNow(actorUsername: string): Promise<{
     applied: boolean;
     closureCandidate: string;
     currentLockDate: string | null;
+    expiredPendingCorrections: number;
   }> {
     return this.applyAccountingAutoClosure(actorUsername);
   }

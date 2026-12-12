@@ -8,6 +8,7 @@ import { logger } from "../utils/logger";
 import { toCaughtError } from "../utils/caughtError";
 import { ConflictError, NotFoundError } from "../utils/AppError";
 import { startOfBusinessDayCL } from "../utils/timePolicy";
+import { closureValidationService } from "./closureValidationService";
 
 type Phase2Config = {
   days: number;
@@ -421,6 +422,14 @@ export const seedingJobService = {
         await this.log(
           jobId,
           `Generación de correcciones completada en ${Date.now() - corrStartedAt}ms.`,
+          "INFO",
+        );
+        // Spec 149: sanar pendientes zombies de siembras anteriores que ya
+        // estén bajo el corte bloqueado efectivo (lock config o rolling).
+        const sweep = await closureValidationService.expireLockedPendingCorrections("SEEDER");
+        await this.log(
+          jobId,
+          `Barrido post-siembra: ${sweep.expiredPendingCorrections} solicitud(es) expiradas en período cerrado (corte ${sweep.cutoffDate}).`,
           "INFO",
         );
       } catch (corrErr: unknown) {

@@ -5571,6 +5571,8 @@ export interface components {
       requests: (components["schemas"]["CorrectionRequestRecord"] & {
         lastModified: number;
         syncStatus: string;
+        timeRecordDate: string | null;
+        isRecordLocked: boolean;
       })[];
       total: number;
     };

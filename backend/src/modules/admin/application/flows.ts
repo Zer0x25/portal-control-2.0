@@ -32,12 +32,16 @@ export function createAdminFlows(deps: AdminDependencies) {
         severity: "WARNING",
         details: result,
       });
+      const expiredNote =
+        result.expiredPendingCorrections && result.expiredPendingCorrections > 0
+          ? ` Se expiraron ${result.expiredPendingCorrections} solicitud(es) de corrección pendientes del período cerrado.`
+          : "";
       return {
         success: true,
         data: {
           message: result.applied
-            ? `Cierre contable automático aplicado hasta ${result.closureCandidate}.`
-            : `Sin cambios. El cierre actual (${result.currentLockDate || "N/A"}) ya cubre el objetivo automático (${result.closureCandidate}).`,
+            ? `Cierre contable automático aplicado hasta ${result.closureCandidate}.${expiredNote}`
+            : `Sin cambios en el cierre. El cierre actual (${result.currentLockDate || "N/A"}) ya cubre el objetivo automático (${result.closureCandidate}).${expiredNote}`,
           ...result,
         },
       };

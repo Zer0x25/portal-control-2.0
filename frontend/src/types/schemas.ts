@@ -271,6 +271,8 @@ export const CorrectionRequestSchema = SyncableSchema.extend({
     .nullable()
     .optional(),
   status: z.enum(["pending", "approved", "rejected"]),
+  timeRecordDate: z.string().nullable().optional(),
+  isRecordLocked: z.boolean().optional(),
   resolvedBy: z.string().nullable().optional(),
   resolvedAt: z.number().nullable().optional(),
   createdAt: z.number(),

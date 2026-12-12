@@ -196,6 +196,9 @@ export class PunchService {
 
           const autoCloseIfDue = async (target: typeof record): Promise<boolean> => {
             if (!target || deriveLegacyStatus(target) === "Ausente") return false;
+            // Spec 150: una jornada en período cerrado no se muta (ni se auto-cierra);
+            // se descarta como objetivo para que el punch continúe sin ella.
+            if (await TimeRecordService.isRecordLocked(target.date, tx)) return true;
             const scheduled = await resolveScheduledHours(target);
             if (
               !shouldAutoClose(

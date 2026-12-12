@@ -19,6 +19,7 @@ vi.mock("../../src/services/EmailService", () => ({
 }));
 
 import prisma, { withDirectTransaction } from "../../src/services/db";
+import { getChileDateISO } from "../../src/utils/timeUtils";
 import { processAutoClosures } from "../../src/services/autoCloseService";
 import { TimeRecordService } from "../../src/services/TimeRecordService";
 import { SocketService } from "../../src/services/socketService";
@@ -56,7 +57,9 @@ async function createRecord() {
     data: {
       employeeId,
       employeeName: "AC3 QA",
-      date: "2026-01-01",
+      // Spec 150: fecha no bloqueada; una fecha antigua caería bajo el corte
+      // efectivo y el auto-cierre la saltearía por diseño.
+      date: getChileDateISO(new Date()),
       entrada: new Date(Date.now() - 15 * 3600000).toISOString(),
       phase: "Laborando",
       source: "TEST_SUITE",

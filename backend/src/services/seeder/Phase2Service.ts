@@ -12,6 +12,7 @@ import {
 } from "./SeederData";
 import { timeRecordIntegrityService } from "../timeRecordIntegrityService";
 import { dayFieldsForStatus } from "../../domain/dayState";
+import { getRollingAccountingCutoffChile } from "../../utils/timeUtils";
 
 const shortId = () => ulid();
 const toLocalDateStr = (d: Date): string => {
@@ -376,20 +377,26 @@ export class Phase2Service {
       select: { value: true },
     });
     const lockDate = parseConfigDateValue(lockConfig?.value);
+    // Corte efectivo (spec 149): además del lock de configuración, el lock
+    // rolling bloquea todo lo anterior al día 1 del mes anterior, aunque el
+    // config aún no llegue ahí. Sembrar pendientes en esa ventana las dejaba
+    // atrapadas (inaprobables) desde el nacimiento.
+    const rollingCutoff = getRollingAccountingCutoffChile();
+    const effectiveCutoff = lockDate && lockDate > rollingCutoff ? lockDate : rollingCutoff;
     if (lockDate) {
       progressCb(
-        `[INFO] Cierre contable detectado (${lockDate}). Se excluiran registros <= cierre.`,
+        `[INFO] Corte contable efectivo (${effectiveCutoff}; config=${lockDate}, rolling=${rollingCutoff}). Se excluiran registros <= corte.`,
       );
     } else {
       progressCb(
-        "[WARNING] accounting_lock_date ausente/invalido. Se usara solo la ventana historica.",
+        `[WARNING] accounting_lock_date ausente/invalido. Se usara el corte rolling (${rollingCutoff}) junto a la ventana historica.`,
       );
     }
 
     const candidates = await prisma.timeRecord.findMany({
       where: {
         phase: "Completado",
-        date: lockDate ? { gte: fromDate, gt: lockDate } : { gte: fromDate },
+        date: { gte: fromDate, gt: effectiveCutoff },
         entrada: { not: null },
       },
       select: {

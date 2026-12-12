@@ -6,7 +6,11 @@ import { createFastifyRuntime } from "../../src/fastify/runtime";
 import { prismaDirect } from "../../src/services/db";
 import { AuthService } from "../../src/services/AuthService";
 import { SocketService } from "../../src/services/socketService";
-import { getChileDateISO, addBusinessDaysChile } from "../../src/utils/timeUtils";
+import {
+  getChileDateISO,
+  addBusinessDaysChile,
+  getRollingAccountingCutoffChile,
+} from "../../src/utils/timeUtils";
 import { assertConnectedToTestDb, resetIntegrationDb } from "../integration/_support/testDb";
 import { httpClient } from "./_support/http";
 let fastify: FastifyInstance, token: string, actorId: string;
@@ -492,6 +496,45 @@ describe("Spec 016 leaves/corrections on Fastify", () => {
     expect(history.body.data[0].details.source).toBe("fallback");
     expect((await http("GET", `/api/corrections/${foreign.id}/history`)).status).toBe(403);
     expect((await http("GET", "/api/corrections/missing/history")).status).toBe(404);
+  });
+  it("annotates locked period in the correction list (spec 150)", async () => {
+    const lockedDate = getRollingAccountingCutoffChile();
+    await prismaDirect.timeRecord.create({
+      data: {
+        id: "ac150-locked-record",
+        employeeId: employee.id,
+        employeeName: employee.name,
+        employeeWorkdayType: "Normal",
+        date: lockedDate,
+        entrada: `${lockedDate}T08:00:00.000Z`,
+        phase: "Completado",
+      },
+    });
+    await prismaDirect.correctionRequest.create({
+      data: {
+        id: "ac150-locked-request",
+        employeeId: employee.id,
+        timeRecordId: "ac150-locked-record",
+        recordField: "entrada",
+        originalValue: `${lockedDate}T08:00:00.000Z`,
+        requestedValue: `${lockedDate}T07:55:00.000Z`,
+        reason: "Locked period",
+      },
+    });
+    const open = await seedRequest();
+    const listed = await http("GET", "/api/corrections?status=pending");
+    expect(listed.status).toBe(200);
+    const byId = new Map(
+      (listed.body.requests as Array<Record<string, unknown>>).map((request) => [
+        request.id,
+        request,
+      ]),
+    );
+    expect(byId.get("ac150-locked-request")).toMatchObject({
+      timeRecordDate: lockedDate,
+      isRecordLocked: true,
+    });
+    expect(byId.get(open.id)).toMatchObject({ timeRecordDate: today(), isRecordLocked: false });
   });
   it("paginates equal creation timestamps deterministically without repeating requests", async () => {
     await seedRecord();

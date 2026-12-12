@@ -79,6 +79,24 @@ export const getMonthEndBusinessDateChile = (year: number, month1to12: number): 
 };
 
 /**
+ * Último día bloqueado por el lock rolling de `isRecordLocked`: toda jornada
+ * anterior al día 1 del mes anterior (Chile) está bloqueada, así que el corte
+ * es el fin del mes `n-2`. Coincide con el candidato del cierre automático.
+ */
+export const getRollingAccountingCutoffChile = (now: Date = new Date()): string => {
+  const chileDate = getChileDateISO(now);
+  const [year, month] = chileDate.split("-").map(Number);
+  let cutoffMonth = month - 1;
+  let cutoffYear = year;
+  if (cutoffMonth <= 0) {
+    cutoffMonth += 12;
+    cutoffYear -= 1;
+  }
+  const firstOfLockMonth = `${cutoffYear}-${String(cutoffMonth).padStart(2, "0")}-01`;
+  return addBusinessDaysChile(firstOfLockMonth, -1);
+};
+
+/**
  * Formats a Date to YYYY-MM-DD using UTC calendar fields.
  */
 export const formatDateUTCISO = (date: Date): string => {
