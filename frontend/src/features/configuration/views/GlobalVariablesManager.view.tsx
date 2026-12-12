@@ -190,9 +190,10 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
                   <Button
                     type="submit"
                     aria-label="Agregar nuevo departamento o área"
-                    className="self-end sm:self-auto w-11 sm:w-14 h-11 rounded-md flex items-center justify-center bg-token-accent-brand text-white shadow-lg shadow-token-accent-brand/20 p-0 shrink-0"
+                    className="flex h-[52px] w-full shrink-0 items-center justify-center gap-2 rounded-md bg-token-accent-brand px-5 text-white shadow-lg shadow-token-accent-brand/20 sm:w-auto"
                   >
-                    <PlusCircleIcon className="w-6 h-6" />
+                    <PlusCircleIcon className="h-7 w-7" />
+                    Agregar
                   </Button>
                 </div>
               </form>
@@ -282,9 +283,10 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
                   <Button
                     type="submit"
                     aria-label="Agregar nuevo protocolo o tipo de jornada"
-                    className="self-end sm:self-auto w-11 sm:w-14 h-11 rounded-md flex items-center justify-center bg-token-status-colacion text-token-text-onAccent shadow-lg shadow-token-status-colacion/20 p-0 shrink-0"
+                    className="flex h-[52px] w-full shrink-0 items-center justify-center gap-2 rounded-md bg-token-status-colacion px-5 text-token-text-onAccent shadow-lg shadow-token-status-colacion/20 sm:w-auto"
                   >
-                    <PlusCircleIcon className="w-6 h-6" />
+                    <PlusCircleIcon className="h-7 w-7" />
+                    Agregar
                   </Button>
                 </div>
               </form>
@@ -375,9 +377,10 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
                   <Button
                     type="submit"
                     aria-label="Registrar nuevo receptor de correo"
-                    className="self-end sm:self-auto w-11 sm:w-14 h-11 rounded-md flex items-center justify-center bg-token-status-error text-token-text-onAccent shadow-lg shadow-token-status-error/20 p-0 shrink-0"
+                    className="flex h-[52px] w-full shrink-0 items-center justify-center gap-2 rounded-md bg-token-status-error px-5 text-token-text-onAccent shadow-lg shadow-token-status-error/20 sm:w-auto"
                   >
-                    <EnvelopeIcon className="w-5 h-5" />
+                    <EnvelopeIcon className="h-6 w-6" />
+                    Agregar
                   </Button>
                 </div>
               </form>
@@ -661,32 +664,34 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
         </div>
       </Card>
 
+      {/* isOpen con !== null: una línea vacía legacy ("") también debe
+          poder abrir su confirmación de borrado. */}
       <ConfirmationModal
-        isOpen={!!emailRecipientToDelete}
+        isOpen={emailRecipientToDelete !== null}
         onClose={() => setEmailRecipientToDelete(null)}
         onConfirm={handleConfirmDeleteEmailRecipient}
         title="Eliminar Notificación"
-        message={`¿Estás seguro de que deseas retirar a '${emailRecipientToDelete}' de la lista de envíos automáticos?`}
+        message={`¿Estás seguro de que deseas retirar a '${emailRecipientToDelete || "(línea vacía)"}' de la lista de envíos automáticos?`}
         confirmText="Confirmar Retiro"
         confirmVariant="danger"
       />
 
       <ConfirmationModal
-        isOpen={!!areaToDelete}
+        isOpen={areaToDelete !== null}
         onClose={() => setAreaToDelete(null)}
         onConfirm={handleConfirmDeleteArea}
         title="Eliminar Departamento"
-        message={`¿Estás seguro de que deseas eliminar el área '${areaToDelete}'? Esta acción no se puede deshacer.`}
+        message={`¿Estás seguro de que deseas eliminar el área '${areaToDelete || "(línea vacía)"}'? Esta acción no se puede deshacer.`}
         confirmText="Eliminar Área"
         confirmVariant="danger"
       />
 
       <ConfirmationModal
-        isOpen={!!workdayTypeToDelete}
+        isOpen={workdayTypeToDelete !== null}
         onClose={() => setWorkdayTypeToDelete(null)}
         onConfirm={handleConfirmDeleteWorkdayType}
         title="Eliminar Tipo Contrato"
-        message={`¿Estás seguro de que deseas eliminar la jornada '${workdayTypeToDelete}'?`}
+        message={`¿Estás seguro de que deseas eliminar la jornada '${workdayTypeToDelete || "(línea vacía)"}'?`}
         confirmText="Eliminar Tipo"
         confirmVariant="danger"
       />

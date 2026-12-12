@@ -560,6 +560,187 @@ describe("spec 151 AC6-AC9: Variables Globales", () => {
   });
 });
 
+describe("afinamiento variables: sin líneas vacías y botón Agregar legible", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    updateConfigMock.mockResolvedValue(undefined);
+    vi.mocked(configService.get).mockImplementation(async (key: string) => {
+      if (key === "area_list") return ["Logística", "Otros"];
+      if (key === "workday_types") return ["Artículo 22", "Full-Time", "Part-Time"];
+      if (key === "email_recipients") return [];
+      if (key === "global_max_hours") return 44;
+      return null;
+    });
+  });
+
+  it("agregar con el campo vacío o solo espacios muestra error inline y no persiste", async () => {
+    const { result } = renderHook(() => useGlobalVariablesController(), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(result.current.areaList).toContain("Logística"));
+
+    // Vacío: antes pasaba porque requiredText solo recortaba espacios.
+    await act(async () => {
+      await result.current.handleAddArea();
+    });
+    expect(result.current.fieldErrors.area).toBeTruthy();
+    expect(updateConfigMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ key: "area_list" }),
+    );
+
+    act(() => {
+      result.current.setNewWorkdayTypeName("   ");
+    });
+    await act(async () => {
+      await result.current.handleAddWorkdayType();
+    });
+    expect(result.current.fieldErrors.workdayType).toBeTruthy();
+    expect(updateConfigMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ key: "workday_types" }),
+    );
+  });
+
+  it("el botón de agregar es legible: texto Agregar, altura del campo e icono grande", async () => {
+    const Harness = () => {
+      const controller = useGlobalVariablesController();
+      return <GlobalVariablesManagerView {...controller} />;
+    };
+    render(<Harness />, { wrapper: createWrapper() });
+    expect(await screen.findByText("Logística")).toBeInTheDocument();
+
+    const addArea = screen.getByRole("button", { name: "Agregar nuevo departamento o área" });
+    expect(addArea.textContent).toContain("Agregar");
+    expect(addArea.className).toContain("h-[52px]");
+    expect(addArea.querySelector("svg")?.getAttribute("class")).toContain("w-7");
+
+    const addType = screen.getByRole("button", {
+      name: "Agregar nuevo protocolo o tipo de jornada",
+    });
+    expect(addType.textContent).toContain("Agregar");
+    expect(addType.className).toContain("h-[52px]");
+  });
+
+  it("una línea vacía ya persistida en Departamentos sí se puede eliminar", async () => {
+    vi.mocked(configService.get).mockImplementation(async (key: string) => {
+      if (key === "area_list") return ["Logística", ""];
+      if (key === "workday_types") return ["Artículo 22", "Full-Time", "Part-Time"];
+      if (key === "email_recipients") return [];
+      if (key === "global_max_hours") return 44;
+      return null;
+    });
+    const Harness = () => {
+      const controller = useGlobalVariablesController();
+      return <GlobalVariablesManagerView {...controller} />;
+    };
+    render(<Harness />, { wrapper: createWrapper() });
+    expect(await screen.findByText("Logística")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar área" }));
+    expect(await screen.findByText("Eliminar Departamento")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar Área" }));
+    await waitFor(() =>
+      expect(updateConfigMock).toHaveBeenCalledWith({
+        key: "area_list",
+        value: ["Logística"],
+      }),
+    );
+  });
+
+  it("una línea vacía ya persistida en Protocolos sí se puede eliminar", async () => {
+    vi.mocked(configService.get).mockImplementation(async (key: string) => {
+      if (key === "area_list") return ["Logística", "Otros"];
+      if (key === "workday_types") return ["Full-Time", ""];
+      if (key === "email_recipients") return [];
+      if (key === "global_max_hours") return 44;
+      return null;
+    });
+    const Harness = () => {
+      const controller = useGlobalVariablesController();
+      return <GlobalVariablesManagerView {...controller} />;
+    };
+    render(<Harness />, { wrapper: createWrapper() });
+    expect(await screen.findByText("Logística")).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Eliminar protocolo" }));
+    expect(await screen.findByText("Eliminar Tipo Contrato")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Eliminar Tipo/i }));
+    await waitFor(() =>
+      expect(updateConfigMock).toHaveBeenCalledWith({
+        key: "workday_types",
+        value: ["Full-Time"],
+      }),
+    );
+  });
+
+  it("Central de Alertas: el vacío lo bloquea la validación de correo y no persiste", async () => {
+    const { result } = renderHook(() => useGlobalVariablesController(), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(result.current.areaList).toContain("Logística"));
+
+    await act(async () => {
+      await result.current.handleAddEmailRecipient();
+    });
+    expect(result.current.fieldErrors.emailRecipient).toBeTruthy();
+    expect(updateConfigMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ key: "email_recipients" }),
+    );
+
+    act(() => {
+      result.current.setNewEmailRecipient("no-es-un-correo");
+    });
+    await act(async () => {
+      await result.current.handleAddEmailRecipient();
+    });
+    expect(result.current.fieldErrors.emailRecipient).toBeTruthy();
+    expect(updateConfigMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ key: "email_recipients" }),
+    );
+  });
+
+  it("Central de Alertas: botón Agregar legible, igual que en Departamentos y Protocolos", async () => {
+    const Harness = () => {
+      const controller = useGlobalVariablesController();
+      return <GlobalVariablesManagerView {...controller} />;
+    };
+    render(<Harness />, { wrapper: createWrapper() });
+    expect(await screen.findByText("Logística")).toBeInTheDocument();
+
+    const addEmail = screen.getByRole("button", { name: "Registrar nuevo receptor de correo" });
+    expect(addEmail.textContent).toContain("Agregar");
+    expect(addEmail.className).toContain("h-[52px]");
+  });
+
+  it("una línea vacía ya persistida en correos sí se puede eliminar", async () => {
+    vi.mocked(configService.get).mockImplementation(async (key: string) => {
+      if (key === "area_list") return ["Logística", "Otros"];
+      if (key === "workday_types") return ["Artículo 22", "Full-Time", "Part-Time"];
+      if (key === "email_recipients") return ["admin@empresa.cl", ""];
+      if (key === "global_max_hours") return 44;
+      return null;
+    });
+    const Harness = () => {
+      const controller = useGlobalVariablesController();
+      return <GlobalVariablesManagerView {...controller} />;
+    };
+    render(<Harness />, { wrapper: createWrapper() });
+    expect(await screen.findByText("Logística")).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Eliminar receptor" }));
+    expect(await screen.findByText("Eliminar Notificación")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Confirmar Retiro/i }));
+    await waitFor(() =>
+      expect(updateConfigMock).toHaveBeenCalledWith({
+        key: "email_recipients",
+        value: ["admin@empresa.cl"],
+      }),
+    );
+  });
+});
+
 describe("spec 151 AC10-AC12: modal SMTP", () => {
   const storedConfig = {
     activeProfileIndex: 0,

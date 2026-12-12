@@ -293,7 +293,8 @@ export const useGlobalVariablesController = () => {
   };
 
   const handleConfirmDeleteArea = async () => {
-    if (!areaToDelete) return;
+    // !== null (no truthy): una línea vacía legacy ("") también se borra.
+    if (areaToDelete === null) return;
     const newList = areaList.filter((area: string) => area !== areaToDelete);
     try {
       await updateConfig({ key: "area_list", value: newList });
@@ -337,7 +338,7 @@ export const useGlobalVariablesController = () => {
   };
 
   const handleConfirmDeleteWorkdayType = async () => {
-    if (!workdayTypeToDelete) return;
+    if (workdayTypeToDelete === null) return;
     const newList = workdayTypeList.filter((type: string) => type !== workdayTypeToDelete);
     try {
       await updateConfig({ key: "workday_types", value: newList });
@@ -380,7 +381,7 @@ export const useGlobalVariablesController = () => {
   };
 
   const handleConfirmDeleteEmailRecipient = async () => {
-    if (!emailRecipientToDelete) return;
+    if (emailRecipientToDelete === null) return;
     const newList = emailRecipientsList.filter((email: string) => email !== emailRecipientToDelete);
     try {
       await updateConfig({ key: "email_recipients", value: newList });

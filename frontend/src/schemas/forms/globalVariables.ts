@@ -12,16 +12,23 @@ import { emailField, requiredText } from "./common";
  * válido, horas enteras entre 1 y 168); lo que cambia es el canal de error:
  * junto al campo, no como toast. Por eso no se registran en
  * `FORM_SCHEMA_CONTRACTS` (sin contraparte OpenAPI que espejar).
+ *
+ * Ojo: `requiredText` solo recorta espacios, no exige contenido. Sin el
+ * `min(1)` explícito el vacío/esos espacios pasaban y se persistía una
+ * línea vacía en la lista (luego imposible de borrar vía modal).
  */
 
 /** Nombre de un área/departamento nuevo. */
 export const addAreaFormSchema = z.object({
-  name: requiredText("El área"),
+  name: requiredText("El área").min(1, ERROR_MESSAGES.required("El área")),
 });
 
 /** Nombre de un protocolo/tipo de jornada nuevo. */
 export const addWorkdayTypeFormSchema = z.object({
-  name: requiredText("El protocolo de jornada"),
+  name: requiredText("El protocolo de jornada").min(
+    1,
+    ERROR_MESSAGES.required("El protocolo de jornada"),
+  ),
 });
 
 /** Correo de un destinatario nuevo de la lista de difusión. */
