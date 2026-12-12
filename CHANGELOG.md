@@ -1,5 +1,22 @@
 # Changelog
 
+## [8.52.0](https://github.com/Zer0x25/portal-control-2.0/compare/v8.51.0...v8.52.0) (2026-12-12)
+
+
+### Features
+
+* **configuracion:** mejorar UI/UX de variables y centro de correos ([3161be5](https://github.com/Zer0x25/portal-control-2.0/commit/3161be5be8311ef6baa84ee1a545f0c5694e8de7))
+* **configuracion:** mejorar UI/UX de variables y centro de correos ([b40bc51](https://github.com/Zer0x25/portal-control-2.0/commit/b40bc51fe2114abf795b475edbc99b808ce66047))
+
+
+### Bug Fixes
+
+* **cierre-contable:** expirar correcciones pendientes al cerrar y endurecer locks de periodo ([e82d1a3](https://github.com/Zer0x25/portal-control-2.0/commit/e82d1a3d2bd339d7572832c962894b243e9cf234))
+* **cierre-contable:** expirar correcciones pendientes al cerrar y endurecer locks de periodo ([0f6753a](https://github.com/Zer0x25/portal-control-2.0/commit/0f6753afefe2d9761e2518e5be8a6ca60220f04b))
+* **configuracion:** bloquear lineas vacias y agrandar botones Agregar ([30be6dc](https://github.com/Zer0x25/portal-control-2.0/commit/30be6dce433bab568dc09278b06e97bc55dbb1eb))
+* **configuracion:** hacer visible la accion de enviar en el composer ([3b4a8c0](https://github.com/Zer0x25/portal-control-2.0/commit/3b4a8c0f7ace735c1d379376f3245ec15274e378))
+* **configuracion:** quitar Verificar manual y deduplicar Configurar SMTP ([ff88c5f](https://github.com/Zer0x25/portal-control-2.0/commit/ff88c5fc1c160919e6eab5ddad7caddb405b0e7f))
+
 ## [8.51.0](https://github.com/Zer0x25/portal-control-2.0/compare/v8.50.1...v8.51.0) (2026-12-11)
 
 
