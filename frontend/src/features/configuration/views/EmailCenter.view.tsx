@@ -188,9 +188,9 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
       : connectionState === "ok"
         ? isSending
           ? "Sincronizando…"
-          : "Listo para despacho"
+          : "Listo para enviar"
         : connectionState === "unconfigured"
-          ? "Configura el SMTP para despachar"
+          ? "Configura el SMTP para enviar"
           : "Sin conexión: revisa el servidor SMTP";
   const banner = {
     checking: {
@@ -299,15 +299,33 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
                   Nueva Comunicación
                 </h2>
                 <p className="text-xxs text-token-text-tertiary font-bold uppercase tracking-widest mt-0.5 opacity-60">
-                  DRAFT COMPOSER
+                  Correo de prueba
                 </p>
               </div>
             </div>
-            <div className="flex gap-1.5 opacity-30">
-              <div className="w-2 h-2 rounded-full bg-token-text-tertiary"></div>
-              <div className="w-2 h-2 rounded-full bg-token-text-tertiary"></div>
-              <div className="w-2 h-2 rounded-full bg-token-text-tertiary"></div>
-            </div>
+            {/* Acción visible sin scrollear: el form está debajo del header,
+                por eso enlaza con `form=` en vez de ser type=submit directo. */}
+            <Button
+              type="submit"
+              form={manualEmailFormProps.id}
+              disabled={isSending || connectionState !== "ok"}
+              aria-describedby={connectionState !== "ok" ? dispatchHintId : undefined}
+              title={
+                connectionState === "unconfigured"
+                  ? "Configura el servidor SMTP para enviar"
+                  : connectionState === "error"
+                    ? "Sin conexión con el servidor SMTP"
+                    : undefined
+              }
+              className="h-9 px-4 bg-(--sidebar-text-active) text-white font-bold uppercase text-[10px] tracking-[0.2em] shadow-lg shadow-(--sidebar-text-active)/20 rounded-sm disabled:opacity-30 border-none shrink-0"
+            >
+              {isSending ? (
+                <ArrowPathIcon className="w-4 h-4 animate-spin" />
+              ) : (
+                <PaperAirplaneIcon className="w-4 h-4 mr-2" />
+              )}
+              {isSending ? "ENVIANDO..." : "ENVIAR"}
+            </Button>
           </div>
 
           <form {...manualEmailFormProps} className="flex flex-col h-full bg-token-surface-stripe">
@@ -409,7 +427,7 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
                 aria-describedby={connectionState !== "ok" ? dispatchHintId : undefined}
                 title={
                   connectionState === "unconfigured"
-                    ? "Configura el servidor SMTP para despachar"
+                    ? "Configura el servidor SMTP para enviar"
                     : connectionState === "error"
                       ? "Sin conexión con el servidor SMTP"
                       : undefined
@@ -421,7 +439,7 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
                 ) : (
                   <PaperAirplaneIcon className="w-4 h-4 mr-2" />
                 )}
-                {isSending ? "ENVIANDO..." : "DESPACHAR"}
+                {isSending ? "ENVIANDO..." : "ENVIAR"}
               </Button>
             </div>
           </form>

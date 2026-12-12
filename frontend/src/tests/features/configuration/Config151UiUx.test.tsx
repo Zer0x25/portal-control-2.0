@@ -191,9 +191,49 @@ describe("spec 151 AC1-AC5: EmailCenter estados honestos y reglas", () => {
       />,
     );
 
-    expect(screen.queryByText("LISTO PARA DESPACHO")).not.toBeInTheDocument();
-    expect(screen.getByText(/CONFIGURA EL SMTP PARA DESPACHAR/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /DESPACHAR/i })).toBeDisabled();
+    expect(screen.queryByText(/LISTO PARA DESPACHAR|LISTO PARA ENVIAR/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/CONFIGURA EL SMTP PARA ENVIAR/i)).toBeInTheDocument();
+    // Header y footer: ambas acciones de envío nacen deshabilitadas sin SMTP.
+    screen.getAllByRole("button", { name: /^ENVIAR$/i }).forEach((button) => {
+      expect(button).toBeDisabled();
+    });
+  });
+
+  it("composer: con SMTP operativo hay botón ENVIAR en header y footer, ambos habilitados", () => {
+    render(
+      <EmailCenterView
+        emailRecipientsList={["admin@empresa.cl"]}
+        isEmailListLoading={false}
+        status={{ loading: false, success: true, message: "OK", state: "ok" }}
+        manualEmail={{ to: "", subject: "", message: "" }}
+        getManualEmailError={vi.fn()}
+        handleManualEmailChange={vi.fn()}
+        isSending={false}
+        isConfigModalOpen={false}
+        rules={emptyRules}
+        isLoadingRules={false}
+        rulesLoadError={null}
+        setIsConfigModalOpen={vi.fn()}
+        checkStatus={vi.fn()}
+        handleRuleChange={vi.fn()}
+        manualEmailFormProps={{
+          id: "test-email-form",
+          noValidate: true,
+          onSubmit: vi.fn(),
+          "data-app-form": "test-email-form",
+        }}
+        handleSaveRules={vi.fn()}
+        handleCloseConfigModal={vi.fn()}
+      />,
+    );
+
+    const sendButtons = screen.getAllByRole("button", { name: /^ENVIAR$/i });
+    expect(sendButtons).toHaveLength(2);
+    sendButtons.forEach((button) => expect(button).toBeEnabled());
+    // El del header enlaza al form (está fuera de él en el DOM).
+    expect(sendButtons[0]).toHaveAttribute("form", "test-email-form");
+    expect(screen.getByText(/Listo para enviar/i)).toBeInTheDocument();
+    expect(screen.queryByText("DRAFT COMPOSER")).not.toBeInTheDocument();
   });
 
   it("AC3/AC4: activar una regla no auto-asigna destinatario, error inline y dirty reportado", async () => {
