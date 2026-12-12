@@ -256,7 +256,12 @@ export const CorrectionRequestRecordSchema = z
 export const CorrectionRequestListResponseSchema = z
   .object({
     requests: z.array(
-      CorrectionRequestRecordSchema.extend({ lastModified: z.number(), syncStatus: z.string() }),
+      CorrectionRequestRecordSchema.extend({
+        lastModified: z.number(),
+        syncStatus: z.string(),
+        timeRecordDate: z.string().nullable(),
+        isRecordLocked: z.boolean(),
+      }),
     ),
     total: z.number().int(),
   })

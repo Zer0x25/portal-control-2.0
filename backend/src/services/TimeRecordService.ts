@@ -278,6 +278,14 @@ export class TimeRecordService {
     }
   }
 
+  /**
+   * Advisory lock contable (spec 150): serializa escritores de jornadas con el
+   * avance de `accounting_lock_date`. Orden uniforme: contable → empleado → fila.
+   */
+  static async lockAccountingPeriod(tx: Prisma.TransactionClient) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(17018, hashtext(${"accounting_lock_date"}))`;
+  }
+
   static async findLastPunch(employeeId: string) {
     return await prisma.timeRecord.findFirst({
       where: { employeeId, isDeleted: false },
@@ -448,7 +456,13 @@ export class TimeRecordService {
     });
 
     return await withDirectTransaction(async (tx) => {
+      // Re-chequeo bajo lock contable (spec 150): el pre-chequeo de la capa HTTP
+      // no basta, el cierre puede avanzar entre ambos.
+      await this.lockAccountingPeriod(tx);
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"punch:" + data.employeeId}))`;
+      if (await this.isRecordLocked(data.date, tx)) {
+        throw new AppError("El período está cerrado.", 403, "RECORD_LOCKED");
+      }
       if (!recordData.id && recordData.employeeId && recordData.date) {
         const existing = await tx.timeRecord.findFirst({
           where: {
@@ -555,6 +569,15 @@ export class TimeRecordService {
     }
 
     return await withDirectTransaction(async (tx) => {
+      // Spec 150: resolver anomalías tampoco muta períodos cerrados. Se relee la
+      // fila bajo el lock contable para decidir con la fecha vigente en la tx.
+      await this.lockAccountingPeriod(tx);
+      if (!isVirtual) {
+        const lockedRecord = await tx.timeRecord.findUnique({ where: { id } });
+        if (!lockedRecord) throw new Error("RECORD_NOT_FOUND");
+        record = lockedRecord;
+      }
+      if (await this.isRecordLocked(record.date, tx)) throw new Error("RECORD_LOCKED");
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"punch:" + record.employeeId}))`;
       let result;
 

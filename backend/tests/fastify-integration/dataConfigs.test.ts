@@ -11,6 +11,8 @@ import { companyPolicyStorage } from "../../src/services/companyPolicyStorage";
 import { ConfigService } from "../../src/services/ConfigService";
 import { configFlows } from "../../src/services/configFlows";
 import { closureValidationService } from "../../src/services/closureValidationService";
+import { phase2Service } from "../../src/services/seeder/Phase2Service";
+import { addBusinessDaysChile, getMonthEndBusinessDateChile } from "../../src/utils/timeUtils";
 import { assertConnectedToTestDb, resetIntegrationDb } from "../integration/_support/testDb";
 import { httpClient } from "./_support/http";
 let fastify: FastifyInstance, token: string, actorId: string;
@@ -579,6 +581,279 @@ describe("Spec020 data/configs on Fastify", () => {
     },
     20_000,
   );
+  it("expires pending corrections inside the automatic closure period (spec 149)", async () => {
+    const now = new Date();
+    let targetMonth = now.getMonth() + 1 - 2;
+    let targetYear = now.getFullYear();
+    if (targetMonth <= 0) {
+      targetMonth += 12;
+      targetYear -= 1;
+    }
+    const candidate = getMonthEndBusinessDateChile(targetYear, targetMonth);
+    // Ventana incremental corta para que validateManualClosure no escanee desde 2000.
+    await prismaDirect.systemConfig.create({
+      data: {
+        key: "accounting_lock_date",
+        value: JSON.stringify(addBusinessDaysChile(candidate, -40)),
+      },
+    });
+    async function seedPendingCorrection(suffix: string, date: string) {
+      await prismaDirect.employee.create({
+        data: {
+          id: `ac149-${suffix}-emp`,
+          name: `Employee ${suffix}`,
+          rut: `ac149-${suffix}-rut`,
+          position: "Operator",
+          area: "Ops",
+          workdayType: "Ordinaria",
+        },
+      });
+      const record = await prismaDirect.timeRecord.create({
+        data: {
+          id: `ac149-${suffix}-record`,
+          employeeId: `ac149-${suffix}-emp`,
+          employeeName: `Employee ${suffix}`,
+          date,
+          entrada: `${date}T08:00:00.000Z`,
+        },
+      });
+      const request = await prismaDirect.correctionRequest.create({
+        data: {
+          id: `ac149-${suffix}-request`,
+          employeeId: record.employeeId,
+          timeRecordId: record.id,
+          recordField: "entrada",
+          originalValue: `${date}T08:00:00.000Z`,
+          requestedValue: `${date}T07:55:00.000Z`,
+          reason: "Marcaje olvidado",
+        },
+      });
+      return { record, request };
+    }
+    const inside = await seedPendingCorrection("in", candidate);
+    const outside = await seedPendingCorrection("out", addBusinessDaysChile(candidate, 1));
+
+    const res = await http("POST", "/api/admin/trigger-accounting-autoclose", {});
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ applied: true, expiredPendingCorrections: 1 });
+
+    const expired = await prismaDirect.correctionRequest.findUniqueOrThrow({
+      where: { id: inside.request.id },
+    });
+    expect(expired.status).toBe("rejected");
+    expect(expired.resolvedBy).toBe("data-admin");
+    expect(expired.resolvedAt).not.toBeNull();
+    expect(expired.rejectionReason).toContain("cerrado contablemente");
+    expect(
+      (await prismaDirect.timeRecord.findUniqueOrThrow({ where: { id: inside.record.id } }))
+        .entrada,
+    ).toBe(`${candidate}T08:00:00.000Z`);
+
+    const stillPending = await prismaDirect.correctionRequest.findUniqueOrThrow({
+      where: { id: outside.request.id },
+    });
+    expect(stillPending.status).toBe("pending");
+    expect(stillPending.resolvedAt).toBeNull();
+
+    const audits = await prismaDirect.auditLog.findMany({
+      where: { action: "CORRECTION_REQUEST_STATUS_UPDATED" },
+    });
+    expect(audits).toHaveLength(1);
+    expect(audits[0].actorUsername).toBe("data-admin");
+    expect(audits[0].details).toMatchObject({
+      requestId: inside.request.id,
+      newStatus: "rejected",
+      previousStatus: "pending",
+    });
+
+    const summary = await prismaDirect.auditLog.findFirst({
+      where: {
+        action: {
+          in: ["CIERRE_CONTABLE_AUTOMATICO_APLICADO", "CIERRE_CONTABLE_AUTOMATICO_CON_ANOMALIAS"],
+        },
+      },
+    });
+    expect(summary).not.toBeNull();
+    expect(JSON.stringify(summary?.metadata)).toContain("expiredPendingCorrections");
+
+    expect(emit).toHaveBeenCalledWith(
+      "correctionRequest:updated",
+      expect.objectContaining({ id: inside.request.id, status: "rejected" }),
+    );
+  });
+  it("re-triggering the automatic closure heals pending corrections in an already closed period (spec 149)", async () => {
+    const now = new Date();
+    let targetMonth = now.getMonth() + 1 - 2;
+    let targetYear = now.getFullYear();
+    if (targetMonth <= 0) {
+      targetMonth += 12;
+      targetYear -= 1;
+    }
+    const candidate = getMonthEndBusinessDateChile(targetYear, targetMonth);
+    await prismaDirect.systemConfig.create({
+      data: { key: "accounting_lock_date", value: JSON.stringify(candidate) },
+    });
+    await prismaDirect.employee.create({
+      data: {
+        id: "ac149-heal-emp",
+        name: "Employee heal",
+        rut: "ac149-heal-rut",
+        position: "Operator",
+        area: "Ops",
+        workdayType: "Ordinaria",
+      },
+    });
+    const record = await prismaDirect.timeRecord.create({
+      data: {
+        id: "ac149-heal-record",
+        employeeId: "ac149-heal-emp",
+        employeeName: "Employee heal",
+        date: candidate,
+        entrada: `${candidate}T08:00:00.000Z`,
+      },
+    });
+    const request = await prismaDirect.correctionRequest.create({
+      data: {
+        id: "ac149-heal-request",
+        employeeId: record.employeeId,
+        timeRecordId: record.id,
+        recordField: "entrada",
+        originalValue: `${candidate}T08:00:00.000Z`,
+        requestedValue: `${candidate}T07:55:00.000Z`,
+        reason: "Marcaje olvidado",
+      },
+    });
+
+    const res = await http("POST", "/api/admin/trigger-accounting-autoclose", {});
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ applied: false, expiredPendingCorrections: 1 });
+
+    const healed = await prismaDirect.correctionRequest.findUniqueOrThrow({
+      where: { id: request.id },
+    });
+    expect(healed.status).toBe("rejected");
+    expect(healed.rejectionReason).toContain("cerrado contablemente");
+  });
+  it("seeder skips rolling-locked records and the post-seed sweep expires zombies (spec 149)", async () => {
+    const now = new Date();
+    let targetMonth = now.getMonth() + 1 - 2;
+    let targetYear = now.getFullYear();
+    if (targetMonth <= 0) {
+      targetMonth += 12;
+      targetYear -= 1;
+    }
+    // El candidato del cierre automático coincide con el último día bloqueado
+    // por el lock rolling (date < día 1 del mes anterior).
+    const candidate = getMonthEndBusinessDateChile(targetYear, targetMonth);
+    const openDate = addBusinessDaysChile(candidate, 1);
+    await prismaDirect.systemConfig.create({
+      data: {
+        key: "accounting_lock_date",
+        value: JSON.stringify(addBusinessDaysChile(candidate, -40)),
+      },
+    });
+    await prismaDirect.employee.create({
+      data: {
+        id: "ac149-seed-emp",
+        name: "Employee seed",
+        rut: "ac149-seed-rut",
+        position: "Operator",
+        area: "Ops",
+        workdayType: "Ordinaria",
+      },
+    });
+    async function seedRecord(suffix: string, date: string) {
+      return prismaDirect.timeRecord.create({
+        data: {
+          id: `ac149-seed-${suffix}-record`,
+          employeeId: "ac149-seed-emp",
+          employeeName: "Employee seed",
+          date,
+          phase: "Completado",
+          entrada: `${date}T08:00:00.000Z`,
+          salida: `${date}T17:00:00.000Z`,
+        },
+      });
+    }
+    const lockedRecord = await seedRecord("locked", candidate);
+    const openRecord = await seedRecord("open", openDate);
+    // Zombie preexistente en el período bloqueado (de una siembra anterior).
+    const zombie = await prismaDirect.correctionRequest.create({
+      data: {
+        id: "ac149-seed-zombie",
+        employeeId: "ac149-seed-emp",
+        timeRecordId: lockedRecord.id,
+        recordField: "entrada",
+        originalValue: `${candidate}T08:00:00.000Z`,
+        requestedValue: `${candidate}T07:55:00.000Z`,
+        reason: "Ajuste por validacion de reloj en terreno.",
+      },
+    });
+
+    await phase2Service.seedCorrectionRequests(
+      90,
+      1,
+      () => {},
+      () => {},
+    );
+
+    const seeded = await prismaDirect.correctionRequest.findMany({
+      where: { id: { not: zombie.id } },
+    });
+    expect(seeded).toHaveLength(1);
+    expect(seeded[0].timeRecordId).toBe(openRecord.id);
+    expect(seeded[0].status).toBe("pending");
+
+    const sweep = await closureValidationService.expireLockedPendingCorrections("SEEDER");
+    expect(sweep.expiredPendingCorrections).toBe(1);
+    expect(sweep.cutoffDate >= candidate).toBe(true);
+
+    const expiredZombie = await prismaDirect.correctionRequest.findUniqueOrThrow({
+      where: { id: zombie.id },
+    });
+    expect(expiredZombie.status).toBe("rejected");
+    expect(expiredZombie.resolvedBy).toBe("SEEDER");
+    expect(expiredZombie.rejectionReason).toContain("cerrado contablemente");
+
+    const stillPending = await prismaDirect.correctionRequest.findUniqueOrThrow({
+      where: { id: seeded[0].id },
+    });
+    expect(stillPending.status).toBe("pending");
+  });
+  it("returns the effective accounting cutoff and rejects backward lock moves (spec 150)", async () => {
+    const now = new Date();
+    let targetMonth = now.getMonth() + 1 - 2;
+    let targetYear = now.getFullYear();
+    if (targetMonth <= 0) {
+      targetMonth += 12;
+      targetYear -= 1;
+    }
+    const candidate = getMonthEndBusinessDateChile(targetYear, targetMonth);
+    const stored = addBusinessDaysChile(candidate, -40);
+    await prismaDirect.systemConfig.create({
+      data: { key: "accounting_lock_date", value: JSON.stringify(stored) },
+    });
+    const effective = await http("GET", "/api/configs/accounting_lock_date");
+    expect(effective.status).toBe(200);
+    expect(effective.body).toBe(candidate);
+
+    const backward = await http("POST", "/api/configs/accounting_lock_date", {
+      value: addBusinessDaysChile(stored, -1),
+    });
+    expect(backward.status).toBe(400);
+    expect(backward.body.code).toBe("LOCK_DATE_BACKWARD");
+    const cleared = await http("POST", "/api/configs/accounting_lock_date", { value: null });
+    expect(cleared.status).toBe(400);
+    expect(cleared.body.code).toBe("LOCK_DATE_BACKWARD");
+    expect(
+      (
+        await prismaDirect.systemConfig.findUniqueOrThrow({
+          where: { key: "accounting_lock_date" },
+        })
+      ).value,
+    ).toBe(JSON.stringify(stored));
+    expect(await prismaDirect.auditLog.count({ where: { action: "CONFIG_SET" } })).toBe(0);
+  });
   it("preserves nested secret redaction in generic config audits", async () => {
     const value = { nested: { password: "test-only-password", pin: "1234" }, visible: true };
     expect((await http("POST", "/api/configs/custom", { value })).status).toBe(200);

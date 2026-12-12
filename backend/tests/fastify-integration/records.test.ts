@@ -8,7 +8,7 @@ import { EmailService } from "../../src/services/EmailService";
 import { SocketService } from "../../src/services/socketService";
 import { TimeRecordService } from "../../src/services/TimeRecordService";
 import { timeRecordIntegrityService } from "../../src/services/timeRecordIntegrityService";
-import { getChileDateISO } from "../../src/utils/timeUtils";
+import { getChileDateISO, getRollingAccountingCutoffChile } from "../../src/utils/timeUtils";
 import { assertConnectedToTestDb, resetIntegrationDb } from "../integration/_support/testDb";
 import { httpClient } from "./_support/http";
 import { readFileSync } from "node:fs";
@@ -546,6 +546,138 @@ describe("Spec 014 records on Fastify", () => {
       403,
     );
     expect((await http("DELETE", `/api/records/${created.body.id}`)).status).toBe(403);
+  });
+  it("blocks anomaly resolution inside a locked period (spec 150)", async () => {
+    const created = await http("POST", "/api/records", write());
+    expect(created.status).toBe(200);
+    await prismaDirect.systemConfig.create({
+      data: { key: "accounting_lock_date", value: JSON.stringify(today()) },
+    });
+    const resolved = await http("POST", `/api/records/${created.body.id}/resolve-anomaly`, {
+      resolution: "PERMIT_MARK",
+    });
+    expect(resolved.status).toBe(403);
+    expect(
+      await prismaDirect.timeRecord.findUniqueOrThrow({ where: { id: created.body.id } }),
+    ).toMatchObject({ resolution: null });
+    const virtual = await http(
+      "POST",
+      `/api/records/MISSING-${employee.id}-${today()}/resolve-anomaly`,
+      { resolution: "ABSENCE_MARK" },
+    );
+    expect(virtual.status).toBe(403);
+  });
+  it("rechecks accounting closure inside the save transaction (spec 150)", async () => {
+    const original = TimeRecordService.isRecordLocked.bind(TimeRecordService);
+    let first = true;
+    vi.spyOn(TimeRecordService, "isRecordLocked").mockImplementation(async (date, tx) => {
+      const locked = await original(date, tx);
+      if (first && !tx) {
+        first = false;
+        await prismaDirect.systemConfig.create({
+          data: { key: "accounting_lock_date", value: JSON.stringify(today()) },
+        });
+      }
+      return locked;
+    });
+    const result = await http("POST", "/api/records", write());
+    expect(result.status).toBe(403);
+    expect(await prismaDirect.timeRecord.count()).toBe(0);
+  });
+  it("auto-close honors pauta threshold and skips locked periods (spec 150)", async () => {
+    await prismaDirect.shiftPattern.create({
+      data: {
+        id: "spec150-pattern",
+        name: "Spec150 12h",
+        cycleLengthDays: 7,
+        dailySchedules: JSON.stringify(
+          Array.from({ length: 7 }, (_, dayIndex) => ({
+            dayIndex,
+            startTime: "08:00",
+            endTime: "20:00",
+            isOffDay: false,
+            hasColacion: false,
+            colacionMinutes: 0,
+            hours: 12,
+          })),
+        ),
+        color: "#000000",
+        worksOnHolidays: false,
+      },
+    });
+    async function seedEmployee(suffix: string) {
+      const emp = await prismaDirect.employee.create({
+        data: {
+          id: `spec150-${suffix}`,
+          name: `Spec150 ${suffix}`,
+          rut: `spec150-${suffix}-rut`,
+          position: "Operator",
+          area: "Ops",
+          workdayType: "Ordinaria",
+          status: "Activo",
+        },
+      });
+      await prismaDirect.assignedShift.create({
+        data: {
+          id: `spec150-${suffix}-shift`,
+          employeeId: emp.id,
+          shiftPatternId: "spec150-pattern",
+          startDate: "2020-01-01",
+        },
+      });
+      return emp;
+    }
+    const emp15 = await seedEmployee("15h");
+    const emp17 = await seedEmployee("17h");
+    const empOld = await seedEmployee("old");
+    const entryAt = (hoursAgo: number) => new Date(Date.now() - hoursAgo * 3_600_000);
+    const laborando = (id: string, employeeId: string, empName: string, ts: Date) =>
+      prismaDirect.timeRecord.create({
+        data: {
+          id,
+          employeeId,
+          employeeName: empName,
+          date: getChileDateISO(ts),
+          entrada: ts.toISOString(),
+          phase: "Laborando",
+        },
+      });
+    const recent15 = await laborando("spec150-15-record", emp15.id, emp15.name, entryAt(15));
+    const recent17 = await laborando("spec150-17-record", emp17.id, emp17.name, entryAt(17));
+    const lockedDate = getRollingAccountingCutoffChile();
+    const old = await prismaDirect.timeRecord.create({
+      data: {
+        id: "spec150-old-record",
+        employeeId: empOld.id,
+        employeeName: empOld.name,
+        date: lockedDate,
+        entrada: `${lockedDate}T08:00:00.000Z`,
+        phase: "Laborando",
+      },
+    });
+
+    const res = await http("POST", "/api/records/auto-close", {});
+    expect(res.status).toBe(200);
+    expect(res.body.closedCount).toBe(1);
+    expect(
+      (await prismaDirect.timeRecord.findUniqueOrThrow({ where: { id: recent15.id } })).phase,
+    ).toBe("Laborando");
+    expect(
+      (await prismaDirect.timeRecord.findUniqueOrThrow({ where: { id: recent17.id } })).phase,
+    ).toBe("AnomaliaManual");
+    expect((await prismaDirect.timeRecord.findUniqueOrThrow({ where: { id: old.id } })).phase).toBe(
+      "Laborando",
+    );
+
+    // El punch tampoco muta la jornada bloqueada al descartarla por vencida.
+    const punch = await http("POST", "/api/records/punch", {
+      employeeId: empOld.id,
+      forcedType: "entrada",
+    });
+    expect(punch.status).toBe(200);
+    expect((await prismaDirect.timeRecord.findUniqueOrThrow({ where: { id: old.id } })).phase).toBe(
+      "Laborando",
+    );
   });
   it.each(["csv", "xml", "excel"] as const)(
     "exports scoped usable %s using real cursors",

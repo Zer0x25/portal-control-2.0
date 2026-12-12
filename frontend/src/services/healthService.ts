@@ -106,6 +106,7 @@ export interface AdminActionResult {
   message?: string;
   closedCount?: number;
   deletedCount?: number;
+  expiredPendingCorrections?: number;
 }
 
 export const healthService = {

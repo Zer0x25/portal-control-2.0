@@ -7,8 +7,12 @@ import { closureValidationService } from "./closureValidationService";
 import { SocketService } from "./socketService";
 import { safeJsonParse } from "../utils/configUtils";
 import { requestContext } from "../utils/context";
-import { toBusinessDateChile, getChileNow, getMonthEndBusinessDateChile } from "../utils/timeUtils";
-import { ClosureBlockedError } from "../utils/AppError";
+import {
+  toBusinessDateChile,
+  getChileNow,
+  getRollingAccountingCutoffChile,
+} from "../utils/timeUtils";
+import { AppError, ClosureBlockedError } from "../utils/AppError";
 import type { BlockingItems } from "./closureValidationService";
 import { roleHasPermission } from "../platform/fastify/permissions/catalog";
 
@@ -45,23 +49,26 @@ export class ConfigService {
     });
 
     if (!config) {
-      // Dynamic fallback for accounting_lock_date (Production resilience)
+      // Dynamic fallback for accounting_lock_date (Production resilience):
+      // sin fila, el corte efectivo es el rolling (fin del mes n-2, spec 150).
       if (key === "accounting_lock_date") {
-        const now = getChileNow();
-        // The previous calendar month is editable; the inclusive fallback is
-        // the last day of the month before it, matching isRecordLocked.
-        let targetMonth = now.getMonth() - 1;
-        let targetYear = now.getFullYear();
-        if (targetMonth <= 0) {
-          targetMonth += 12;
-          targetYear -= 1;
-        }
-        return getMonthEndBusinessDateChile(targetYear, targetMonth);
+        return getRollingAccountingCutoffChile(getChileNow());
       }
       return null;
     }
 
-    return safeJsonParse(config.value);
+    const parsed = safeJsonParse(config.value);
+    // Corte efectivo (spec 150): el lock guardado puede ir por detrás del
+    // rolling; lo que la UI muestra es el máximo de ambos.
+    if (
+      key === "accounting_lock_date" &&
+      typeof parsed === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(parsed)
+    ) {
+      const rolling = getRollingAccountingCutoffChile(getChileNow());
+      return parsed > rolling ? parsed : rolling;
+    }
+    return parsed;
   }
 
   /**
@@ -110,7 +117,25 @@ export class ConfigService {
           async (tx) => {
             // Serialize first writes too: a row lock cannot lock a missing key.
             await tx.$executeRaw`SELECT pg_advisory_xact_lock(17018, hashtext(${key}))`;
+            const oldConfig = await tx.systemConfig.findUnique({ where: { key } });
+            const previousValue = oldConfig ? safeJsonParse(oldConfig.value) : null;
             // 1. Domain Validation
+            if (
+              key === "accounting_lock_date" &&
+              typeof previousValue === "string" &&
+              /^\d{4}-\d{2}-\d{2}$/.test(previousValue)
+            ) {
+              // Spec 150: el lock no retrocede ni se limpia una vez fijado; la
+              // reinicialización solo ocurre por reset de mantención de la DB.
+              const nextValue = value === null || value === "null" ? "" : String(value);
+              if (nextValue < previousValue) {
+                throw new AppError(
+                  "La fecha de cierre contable no puede retroceder ni limpiarse una vez fijada.",
+                  400,
+                  "LOCK_DATE_BACKWARD",
+                );
+              }
+            }
             if (key === "accounting_lock_date" && value && value !== "null") {
               const today = toBusinessDateChile();
               if (String(value) > today) {
@@ -126,8 +151,6 @@ export class ConfigService {
               }
             }
 
-            const oldConfig = await tx.systemConfig.findUnique({ where: { key } });
-            const previousValue = oldConfig ? safeJsonParse(oldConfig.value) : null;
             const prepared = prepare ? prepare(value, previousValue) : value;
             const updated = await tx.systemConfig.upsert({
               where: { key },
