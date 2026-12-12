@@ -217,7 +217,6 @@ export const useEmailCenterController = (options: UseEmailCenterControllerOption
     rulesDirty,
     ruleErrors,
     setIsConfigModalOpen,
-    checkStatus,
     handleRuleChange,
     handleManualSend: manualEmailForm.submit,
     manualEmailFormProps: manualEmailForm.formProps,

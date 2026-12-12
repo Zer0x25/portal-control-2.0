@@ -139,7 +139,6 @@ describe("spec 151 AC1-AC5: EmailCenter estados honestos y reglas", () => {
         isLoadingRules={false}
         rulesLoadError={null}
         setIsConfigModalOpen={vi.fn()}
-        checkStatus={vi.fn()}
         handleRuleChange={vi.fn()}
         manualEmailFormProps={{
           id: "test-email-form",
@@ -178,7 +177,6 @@ describe("spec 151 AC1-AC5: EmailCenter estados honestos y reglas", () => {
         isLoadingRules={false}
         rulesLoadError={null}
         setIsConfigModalOpen={vi.fn()}
-        checkStatus={vi.fn()}
         handleRuleChange={vi.fn()}
         manualEmailFormProps={{
           id: "test-email-form",
@@ -214,7 +212,6 @@ describe("spec 151 AC1-AC5: EmailCenter estados honestos y reglas", () => {
         isLoadingRules={false}
         rulesLoadError={null}
         setIsConfigModalOpen={vi.fn()}
-        checkStatus={vi.fn()}
         handleRuleChange={vi.fn()}
         manualEmailFormProps={{
           id: "test-email-form",
@@ -299,7 +296,6 @@ describe("spec 151 AC1-AC5: EmailCenter estados honestos y reglas", () => {
         isLoadingRules={false}
         rulesLoadError={null}
         setIsConfigModalOpen={vi.fn()}
-        checkStatus={vi.fn()}
         handleRuleChange={vi.fn()}
         manualEmailFormProps={{
           id: "test-email-form",
@@ -332,7 +328,6 @@ describe("spec 151 AC1-AC5: EmailCenter estados honestos y reglas", () => {
         isLoadingRules={false}
         rulesLoadError={null}
         setIsConfigModalOpen={vi.fn()}
-        checkStatus={vi.fn()}
         handleRuleChange={vi.fn()}
         manualEmailFormProps={{
           id: "test-email-form",
@@ -373,6 +368,84 @@ describe("spec 151 AC1-AC5: EmailCenter estados honestos y reglas", () => {
     fireEvent.click(screen.getByText("Variables Globales"));
     fireEvent.click(await screen.findByRole("button", { name: /Descartar y cambiar/i }));
     expect(await screen.findByText("GLOBALS-CONTENT")).toBeInTheDocument();
+  });
+});
+
+describe("afinamiento email: sin Verificar manual, un solo Configurar SMTP y Guardar legible", () => {
+  const renderEmailCenter = (
+    overrides: Partial<React.ComponentProps<typeof EmailCenterView>> = {},
+  ) =>
+    render(
+      <EmailCenterView
+        emailRecipientsList={["admin@empresa.cl"]}
+        isEmailListLoading={false}
+        status={{ loading: false, success: true, message: "OK", state: "ok" }}
+        manualEmail={{ to: "", subject: "", message: "" }}
+        getManualEmailError={vi.fn()}
+        handleManualEmailChange={vi.fn()}
+        isSending={false}
+        isConfigModalOpen={false}
+        rules={emptyRules}
+        isLoadingRules={false}
+        rulesLoadError={null}
+        setIsConfigModalOpen={vi.fn()}
+        handleRuleChange={vi.fn()}
+        manualEmailFormProps={{
+          id: "test-email-form",
+          noValidate: true,
+          onSubmit: vi.fn(),
+          "data-app-form": "test-email-form",
+        }}
+        handleSaveRules={vi.fn()}
+        handleCloseConfigModal={vi.fn()}
+        {...overrides}
+      />,
+    );
+
+  it("sin botón Verificar (la verificación es automática) y un único Configurar SMTP en estado ok", () => {
+    const setIsConfigModalOpen = vi.fn();
+    renderEmailCenter({ setIsConfigModalOpen });
+
+    expect(screen.queryByRole("button", { name: /Verificar/i })).not.toBeInTheDocument();
+    const smtpButtons = screen.getAllByRole("button", { name: /Configurar SMTP/i });
+    expect(smtpButtons).toHaveLength(1);
+    fireEvent.click(smtpButtons[0]);
+    expect(setIsConfigModalOpen).toHaveBeenCalledWith(true);
+  });
+
+  it("sin configurar tampoco se duplica Configurar SMTP entre barra y banner", () => {
+    renderEmailCenter({
+      status: {
+        loading: false,
+        success: false,
+        message: "Servicio de correo no configurado.",
+        state: "unconfigured",
+      },
+    });
+
+    expect(screen.queryByRole("button", { name: /Verificar/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Configurar SMTP/i })).toHaveLength(1);
+  });
+
+  it("Guardar sin cambios: sólido y legible aun deshabilitado, con hint de estado", () => {
+    renderEmailCenter({ rulesDirty: false });
+
+    const saveButton = screen.getByRole("button", { name: /Guardar Configuraciones de Alerta/i });
+    expect(saveButton).toBeDisabled();
+    // Nada de botón fantasma: fondo sólido con texto blanco, como ENVIAR.
+    expect(saveButton.className).toContain("bg-(--sidebar-text-active)");
+    expect(saveButton.className).toContain("text-white");
+    expect(saveButton.className).not.toContain("disabled:opacity-40");
+    expect(screen.getByText(/Sin cambios pendientes/i)).toBeInTheDocument();
+  });
+
+  it("Guardar con cambios: habilitado, sólido y con hint de cambios sin guardar", () => {
+    renderEmailCenter({ rulesDirty: true });
+
+    const saveButton = screen.getByRole("button", { name: /Guardar Configuraciones de Alerta/i });
+    expect(saveButton).toBeEnabled();
+    expect(saveButton.className).toContain("bg-(--sidebar-text-active)");
+    expect(screen.getByText(/Tienes cambios sin guardar/i)).toBeInTheDocument();
   });
 });
 

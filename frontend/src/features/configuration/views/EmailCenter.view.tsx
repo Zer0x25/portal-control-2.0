@@ -118,7 +118,6 @@ export interface EmailCenterViewProps {
   rulesLoadError?: string | null;
   isSavingRules?: boolean;
   setIsConfigModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  checkStatus: () => Promise<void>;
   handleRuleChange: (
     ruleKey: keyof EmailNotificationRules,
     field: "enabled" | "recipient",
@@ -159,7 +158,6 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
   rulesLoadError = null,
   isSavingRules = false,
   setIsConfigModalOpen,
-  checkStatus,
   handleRuleChange,
   manualEmailFormProps,
   handleSaveRules,
@@ -220,28 +218,14 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
     },
   }[connectionState];
 
+  // Guardar reglas: mismo sólido que ENVIAR. Antes era un outline con
+  // opacity-40 al deshabilitar y quedaba casi invisible sobre la card.
+  const saveRulesButtonClass =
+    "w-full h-14 bg-(--sidebar-text-active) text-white shadow-lg shadow-(--sidebar-text-active)/20 border-none text-[11px] font-bold uppercase tracking-[0.2em] transition-all rounded-sm hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed";
+  const needsSmtpConfig = connectionState === "unconfigured" || connectionState === "error";
+
   return (
     <Container noPadding data-ui-protected className="space-y-6">
-      <div className="flex justify-end gap-2 mb-4">
-        <Button
-          variant="secondary"
-          onClick={() => setIsConfigModalOpen(true)}
-          className="h-10 px-4 bg-token-surface-card border-token-border-technical hover:bg-token-surface-active rounded-sm"
-        >
-          <CogIcon className="w-4 h-4 mr-2 text-(--sidebar-text-active)" />
-          <span className="text-[11px] font-bold uppercase tracking-widest">Configurar SMTP</span>
-        </Button>
-        <Button
-          variant="primary"
-          onClick={checkStatus}
-          disabled={status.loading}
-          className="h-10 px-4 bg-(--sidebar-text-active) text-white shadow-lg shadow-(--sidebar-text-active)/20 rounded-sm border-none"
-        >
-          <ArrowPathIcon className={`w-4 h-4 mr-2 ${status.loading ? "animate-spin" : ""}`} />
-          <span className="text-[11px] font-bold uppercase tracking-widest">Verificar</span>
-        </Button>
-      </div>
-
       <Card variant="premium" className="overflow-hidden border-token-border-technical" noPadding>
         <div className="p-6 md:p-8 flex items-center justify-between flex-wrap gap-6 bg-token-surface-stripe">
           <div className="flex items-center gap-6">
@@ -261,25 +245,32 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
             </div>
           </div>
 
-          {connectionState === "ok" && (
-            <div className="flex items-center gap-2 px-4 py-2 rounded-sm bg-(--status-success)/10 border border-(--status-success)/20 text-(--status-success) text-[10px] font-bold uppercase tracking-widest">
-              <div className="w-2 h-2 rounded-full bg-(--status-success) animate-pulse" />
-              Conectividad Certificada
-            </div>
-          )}
-
-          {(connectionState === "unconfigured" || connectionState === "error") && (
+          {/* Único acceso a la configuración SMTP, junto al estado que ya se
+              verificó automáticamente al cargar (y al cerrar el modal). */}
+          <div className="flex flex-wrap items-center gap-3">
+            {connectionState === "ok" && (
+              <div className="flex items-center gap-2 px-4 py-2 rounded-sm bg-(--status-success)/10 border border-(--status-success)/20 text-(--status-success) text-[10px] font-bold uppercase tracking-widest">
+                <div className="w-2 h-2 rounded-full bg-(--status-success) animate-pulse" />
+                Conectividad Certificada
+              </div>
+            )}
             <Button
-              variant="primary"
+              variant={needsSmtpConfig ? "primary" : "secondary"}
               onClick={() => setIsConfigModalOpen(true)}
-              className="h-10 px-4 bg-(--sidebar-text-active) text-white shadow-lg shadow-(--sidebar-text-active)/20 rounded-sm border-none"
+              className={
+                needsSmtpConfig
+                  ? "h-10 px-4 bg-(--sidebar-text-active) text-white shadow-lg shadow-(--sidebar-text-active)/20 rounded-sm border-none"
+                  : "h-10 px-4 bg-token-surface-card border-token-border-technical hover:bg-token-surface-active rounded-sm"
+              }
             >
-              <CogIcon className="w-4 h-4 mr-2" />
+              <CogIcon
+                className={`w-4 h-4 mr-2 ${needsSmtpConfig ? "" : "text-(--sidebar-text-active)"}`}
+              />
               <span className="text-[11px] font-bold uppercase tracking-widest">
                 Configurar SMTP
               </span>
             </Button>
-          )}
+          </div>
         </div>
       </Card>
 
@@ -493,11 +484,7 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
             <div className="flex-1 flex flex-col items-center justify-center gap-4 text-(--status-error) p-6 text-center">
               <ExclamationTriangleIcon className="w-10 h-10" />
               <p className="text-[11px] font-bold uppercase tracking-wider">{rulesLoadError}</p>
-              <Button
-                onClick={handleSaveRules}
-                disabled
-                className="w-full h-14 bg-token-surface-card border border-(--sidebar-text-active) text-(--sidebar-text-active) text-[11px] font-bold uppercase tracking-[0.2em] rounded-sm opacity-40"
-              >
+              <Button onClick={handleSaveRules} disabled className={saveRulesButtonClass}>
                 Guardar Configuraciones de Alerta
               </Button>
             </div>
@@ -536,10 +523,17 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
                   onClick={handleSaveRules}
                   disabled={isSavingRules || Boolean(rulesLoadError) || !rulesDirty}
                   loading={isSavingRules}
-                  className="w-full h-14 bg-token-surface-card border border-(--sidebar-text-active) text-(--sidebar-text-active) hover:bg-(--sidebar-text-active) hover:text-white text-[11px] font-bold uppercase tracking-[0.2em] transition-all rounded-sm disabled:opacity-40"
+                  className={saveRulesButtonClass}
                 >
                   {isSavingRules ? "Guardando..." : "Guardar Configuraciones de Alerta"}
                 </Button>
+                <p className="mt-2.5 text-center text-[10px] font-bold uppercase tracking-widest text-token-text-tertiary">
+                  {isSavingRules
+                    ? "Guardando configuraciones…"
+                    : rulesDirty
+                      ? "Tienes cambios sin guardar"
+                      : "Sin cambios pendientes por guardar"}
+                </p>
               </div>
             </div>
           )}

@@ -287,7 +287,6 @@ describe("useEmailCenterController & EmailCenterView", () => {
         rulesLoadError={null}
         isSavingRules={false}
         setIsConfigModalOpen={vi.fn()}
-        checkStatus={vi.fn()}
         handleRuleChange={vi.fn()}
         manualEmailFormProps={{
           id: "test-email-form",

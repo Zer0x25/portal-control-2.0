@@ -29,7 +29,6 @@ const meta = {
     rulesDirty: false,
     ruleErrors: {},
     setIsConfigModalOpen: () => undefined,
-    checkStatus: async () => undefined,
     handleRuleChange: () => undefined,
     manualEmailFormProps: {
       id: "email-center-story",
