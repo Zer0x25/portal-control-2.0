@@ -425,7 +425,7 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
 
           {/* Modularidad (Control Interno) */}
           {/* Modularidad (Control Interno) */}
-          <section className="space-y-6">
+          <section className="flex h-full flex-col gap-6">
             <div className="flex items-center gap-3">
               <div className="w-1 h-6 bg-token-status-warning rounded-sm"></div>
               <div>
@@ -438,7 +438,7 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
               </div>
             </div>
             <div
-              className={`bg-token-surface-card p-6 rounded-md border ${isControlInternoEnabled ? "border-token-border-technical/80 shadow-[0_0_15px_-5px_var(--token-border-technical)]" : "border-token-border-technical"} shadow-sm space-y-6 transition-all`}
+              className={`flex-1 bg-token-surface-card p-6 rounded-md border ${isControlInternoEnabled ? "border-token-border-technical/80 shadow-[0_0_15px_-5px_var(--token-border-technical)]" : "border-token-border-technical"} shadow-sm space-y-6 transition-all`}
             >
               <div className="flex items-center justify-between">
                 <div>
@@ -469,7 +469,7 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
           </section>
 
           {currentUser?.role === "Super_Administrador" && (
-            <section className="space-y-6 lg:col-span-2">
+            <section className="flex h-full flex-col gap-6">
               <div className="flex items-center gap-3">
                 <div className="w-1 h-6 bg-token-status-info rounded-sm"></div>
                 <div>
@@ -481,7 +481,7 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
                   </p>
                 </div>
               </div>
-              <div className="bg-token-surface-card p-6 rounded-md border border-token-border-technical shadow-sm space-y-6">
+              <div className="flex-1 bg-token-surface-card p-6 rounded-md border border-token-border-technical shadow-sm space-y-6">
                 <div className="space-y-3">
                   <label className="text-[10px] font-black uppercase tracking-widest text-token-text-secondary block">
                     Seleccionar PDF de reglamento
@@ -540,114 +540,119 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
                   </p>
                 </div>
               </div>
-              <div className="bg-token-surface-card p-6 rounded-md border border-token-border-technical shadow-sm space-y-6">
-                <div className="flex items-center gap-6">
-                  <div className="w-40 h-20 flex items-center justify-center rounded-sm border border-token-border-subtle bg-token-surface-stripe overflow-hidden shrink-0">
-                    {logoPreviewSrc ? (
-                      <img
-                        src={logoPreviewSrc}
-                        alt="Vista previa del logo"
-                        width={brandLogo?.width ?? 512}
-                        height={brandLogo?.height ?? 188}
-                        className="max-h-20 w-auto"
-                        decoding="async"
-                      />
-                    ) : (
-                      <span className="text-xxs font-black text-token-text-tertiary uppercase tracking-widest px-2 text-center">
-                        Logo por defecto
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[10px] font-bold text-token-text-secondary uppercase tracking-wide">
-                    {brandLogo
-                      ? `${brandLogo.source.kind === "upload" ? "Archivo subido" : "URL remota"} · ${brandLogo.width}×${brandLogo.height} px`
-                      : "Sin configuración: el login usa el logo empaquetado (512×188)."}
-                  </p>
-                </div>
-
-                <div className="space-y-3">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-token-text-secondary block">
-                    Subir imagen (PNG, JPG o WebP, máx. 5 MB)
-                  </label>
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={(event) => setLogoFile(event.target.files?.[0] ?? null)}
-                    aria-label="Subir imagen de logo"
-                    className="block w-full text-xs font-bold text-token-text-secondary file:mr-3 file:px-3 file:py-2 file:rounded-sm file:border file:border-token-border-technical file:bg-token-surface-stripe file:text-token-text-primary"
-                  />
-                  <div className="flex flex-wrap gap-3">
-                    <Button
-                      onClick={handleUploadLogo}
-                      disabled={!logoFile || isUploadingLogo}
-                      className="h-10 px-4 bg-token-accent-brand text-white font-black uppercase tracking-widest text-[10px] rounded-sm"
-                    >
-                      {isUploadingLogo ? "Subiendo..." : "Publicar logo"}
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-token-text-secondary block">
-                    O usar URL remota (HTTPS)
-                  </label>
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <Input
-                      value={logoUrlInput}
-                      onChange={(event) => setLogoUrlInput(event.target.value)}
-                      placeholder="https://cliente.cl/logo.png"
-                      className="flex-1"
-                    />
-                    <Button
-                      onClick={handleSaveLogoUrl}
-                      disabled={!logoUrlInput.trim() || isSavingLogo}
-                      className="h-10 px-4 font-black uppercase tracking-widest text-[10px] rounded-sm"
-                    >
-                      Guardar URL
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-token-text-secondary block">
-                    Tamaño (16–512 px)
-                  </label>
-                  <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
-                    <div className="sm:w-36 sm:shrink-0 w-full">
-                      <Input
-                        type="number"
-                        min={16}
-                        max={512}
-                        value={logoWidthInput}
-                        onChange={(event) => setLogoWidthInput(event.target.value)}
-                        placeholder="Ancho"
-                      />
+              <div className="bg-token-surface-card p-5 rounded-md border border-token-border-technical shadow-sm">
+                <div className="grid items-start gap-5 md:grid-cols-[220px_1fr]">
+                  <div className="space-y-2">
+                    <div className="flex h-24 items-center justify-center overflow-hidden rounded-sm border border-token-border-subtle bg-token-surface-stripe px-4">
+                      {logoPreviewSrc ? (
+                        <img
+                          src={logoPreviewSrc}
+                          alt="Vista previa del logo"
+                          width={brandLogo?.width ?? 512}
+                          height={brandLogo?.height ?? 188}
+                          className="max-h-16 w-auto max-w-full"
+                          decoding="async"
+                        />
+                      ) : (
+                        <span className="px-2 text-center text-xxs font-black uppercase tracking-widest text-token-text-tertiary">
+                          Logo por defecto
+                        </span>
+                      )}
                     </div>
-                    <div className="sm:w-36 sm:shrink-0 w-full">
-                      <Input
-                        type="number"
-                        min={16}
-                        max={512}
-                        value={logoHeightInput}
-                        onChange={(event) => setLogoHeightInput(event.target.value)}
-                        placeholder="Alto"
-                      />
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-token-text-secondary">
+                      {brandLogo
+                        ? `${brandLogo.source.kind === "upload" ? "Archivo subido" : "URL remota"} · ${brandLogo.width}×${brandLogo.height} px`
+                        : "El login usa el logo empaquetado (512×188)."}
+                    </p>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div className="space-y-2.5">
+                      <h5 className="text-[10px] font-black uppercase tracking-widest text-token-text-secondary">
+                        Origen del logo{" "}
+                        <span className="font-bold text-token-text-tertiary">
+                          PNG, JPG o WebP · máx. 5 MB · o una URL HTTPS
+                        </span>
+                      </h5>
+                      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={(event) => setLogoFile(event.target.files?.[0] ?? null)}
+                          aria-label="Subir imagen de logo"
+                          className="block min-w-0 flex-1 text-xs font-bold text-token-text-secondary file:mr-3 file:rounded-sm file:border file:border-token-border-technical file:bg-token-surface-stripe file:px-3 file:py-2 file:text-token-text-primary"
+                        />
+                        <Button
+                          onClick={handleUploadLogo}
+                          disabled={!logoFile || isUploadingLogo}
+                          className="h-10 shrink-0 rounded-sm bg-token-accent-brand px-4 text-[10px] font-black uppercase tracking-widest text-white"
+                        >
+                          {isUploadingLogo ? "Subiendo..." : "Publicar logo"}
+                        </Button>
+                      </div>
+                      <div className="flex flex-col gap-2.5 sm:flex-row">
+                        <Input
+                          value={logoUrlInput}
+                          onChange={(event) => setLogoUrlInput(event.target.value)}
+                          placeholder="https://cliente.cl/logo.png"
+                          aria-label="URL remota HTTPS del logo"
+                          className="flex-1"
+                        />
+                        <Button
+                          onClick={handleSaveLogoUrl}
+                          disabled={!logoUrlInput.trim() || isSavingLogo}
+                          className="h-10 shrink-0 rounded-sm px-4 text-[10px] font-black uppercase tracking-widest"
+                        >
+                          Guardar URL
+                        </Button>
+                      </div>
                     </div>
-                    <Button
-                      onClick={handleSaveLogoSize}
-                      disabled={!brandLogo || isSavingLogo}
-                      className="h-10 px-4 font-black uppercase tracking-widest text-[10px] rounded-sm"
-                    >
-                      Guardar tamaño
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={handleResetLogo}
-                      disabled={!brandLogo || isSavingLogo}
-                      className="h-10 px-4 font-black uppercase tracking-widest text-[10px] rounded-sm"
-                    >
-                      Restablecer
-                    </Button>
+
+                    <div className="space-y-2.5 border-t border-token-border-subtle pt-4">
+                      <h5 className="text-[10px] font-black uppercase tracking-widest text-token-text-secondary">
+                        Tamaño en el login{" "}
+                        <span className="font-bold text-token-text-tertiary">(16–512 px)</span>
+                      </h5>
+                      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
+                        <div className="w-full sm:w-32 sm:shrink-0">
+                          <Input
+                            type="number"
+                            min={16}
+                            max={512}
+                            value={logoWidthInput}
+                            onChange={(event) => setLogoWidthInput(event.target.value)}
+                            placeholder="Ancho"
+                            aria-label="Ancho del logo (px)"
+                          />
+                        </div>
+                        <div className="w-full sm:w-32 sm:shrink-0">
+                          <Input
+                            type="number"
+                            min={16}
+                            max={512}
+                            value={logoHeightInput}
+                            onChange={(event) => setLogoHeightInput(event.target.value)}
+                            placeholder="Alto"
+                            aria-label="Alto del logo (px)"
+                          />
+                        </div>
+                        <Button
+                          onClick={handleSaveLogoSize}
+                          disabled={!brandLogo || isSavingLogo}
+                          className="h-10 shrink-0 rounded-sm px-4 text-[10px] font-black uppercase tracking-widest"
+                        >
+                          Guardar tamaño
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          onClick={handleResetLogo}
+                          disabled={!brandLogo || isSavingLogo}
+                          className="h-10 shrink-0 rounded-sm px-4 text-[10px] font-black uppercase tracking-widest"
+                        >
+                          Restablecer
+                        </Button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>

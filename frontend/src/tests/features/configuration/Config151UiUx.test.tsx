@@ -615,6 +615,92 @@ describe("spec 151 AC10-AC12: modal SMTP", () => {
   });
 });
 
+describe("afinamiento variables: Reglamento junto a Modularidad y Marca/Logo compacta", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    updateConfigMock.mockResolvedValue(undefined);
+    vi.mocked(configService.get).mockImplementation(async (key: string) => {
+      if (key === "area_list") return ["Logística", "Otros"];
+      if (key === "workday_types") return ["Artículo 22", "Full-Time", "Part-Time"];
+      if (key === "email_recipients") return [];
+      if (key === "global_max_hours") return 44;
+      return null;
+    });
+  });
+
+  it("Reglamento ocupa la columna vecina de Modularidad (sin span completo) y ambas igualan altura", async () => {
+    const { result } = renderHook(() => useGlobalVariablesController(), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(result.current.areaList).toContain("Logística"));
+
+    render(<GlobalVariablesManagerView {...result.current} />);
+
+    const modularidad = screen.getByRole("heading", { name: "Modularidad" }).closest("section");
+    const reglamento = screen
+      .getByRole("heading", { name: "Reglamento Empresarial" })
+      .closest("section");
+    expect(modularidad).not.toBeNull();
+    expect(reglamento).not.toBeNull();
+    // Vecinas en el grid de 2 columnas: ninguna abarca la fila completa.
+    expect(modularidad?.className).not.toContain("lg:col-span-2");
+    expect(reglamento?.className).not.toContain("lg:col-span-2");
+    // Reglamento va inmediatamente después de Modularidad en el DOM/fila.
+    expect(
+      modularidad?.compareDocumentPosition(reglamento as HTMLElement) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // Cards de la misma fila con igual altura.
+    expect(modularidad?.className).toContain("h-full");
+    expect(reglamento?.className).toContain("h-full");
+  });
+
+  it("Marca/Logo: layout horizontal compacto, acciones agrupadas y funcionalidad intacta", async () => {
+    const { result } = renderHook(() => useGlobalVariablesController(), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(result.current.areaList).toContain("Logística"));
+
+    render(
+      <GlobalVariablesManagerView
+        {...result.current}
+        brandLogo={{
+          source: { kind: "url", ref: "https://cliente.cl/logo.png" },
+          width: 240,
+          height: 96,
+        }}
+        logoPreviewSrc="https://cliente.cl/logo.png"
+        logoWidthInput="240"
+        logoHeightInput="96"
+      />,
+    );
+
+    const marca = screen.getByRole("heading", { name: "Marca / Logo" }).closest("section");
+    expect(marca).not.toBeNull();
+
+    // Fuera los tres bloques repetidos con el mismo peso visual.
+    expect(screen.queryByText("Subir imagen (PNG, JPG o WebP, máx. 5 MB)")).not.toBeInTheDocument();
+    expect(screen.queryByText("O usar URL remota (HTTPS)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tamaño (16–512 px)")).not.toBeInTheDocument();
+    // Agrupados: origen (archivo o URL) y tamaño.
+    expect(screen.getByText("Origen del logo")).toBeInTheDocument();
+    expect(screen.getByText(/Tamaño en el login/)).toBeInTheDocument();
+
+    // Layout horizontal: preview a un costado y controles al otro.
+    expect(marca?.querySelector('[class*="md:grid-cols"]')).not.toBeNull();
+    const preview = screen.getByAltText("Vista previa del logo");
+    expect(preview.parentElement?.className).not.toContain("w-40");
+
+    // Toda la funcionalidad sigue disponible con sus etiquetas accesibles.
+    expect(screen.getByLabelText("Subir imagen de logo")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Publicar logo/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Guardar URL/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Guardar tamaño/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Restablecer/i })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("https://cliente.cl/logo.png")).toBeInTheDocument();
+  });
+});
+
 describe("spec 151 AC4/AC5: enlace a destinatarios con reglas sin guardar", () => {
   beforeEach(() => {
     vi.clearAllMocks();
