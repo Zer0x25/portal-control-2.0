@@ -18,6 +18,9 @@ import {
 import SmtpConfigModal from "../components/SmtpConfigModal.container";
 import Button from "../../../components/ui/Button";
 import FilterSelect from "../../../components/ui/FilterSelect";
+import Switch from "../../../components/ui/Switch";
+import ConfirmationModal from "../../../components/ui/ConfirmationModal";
+import { ROUTES } from "../../../constants";
 import type { EmailNotificationRules } from "../../../types";
 import type { SendTestEmailFormValues } from "../../../schemas/forms/smtp";
 
@@ -25,7 +28,11 @@ interface EmailServiceStatus {
   loading: boolean;
   success: boolean;
   message: string;
+  /** Spec 151 AC1: "unconfigured" se distingue de un error de conexión real. */
+  state?: "ok" | "unconfigured" | "error";
 }
+
+type EmailRuleKey = "autoCloseShift" | "latenessOver15" | "latenessOver60";
 
 interface RuleEditorProps {
   id: string;
@@ -34,6 +41,8 @@ interface RuleEditorProps {
   rule: { enabled: boolean; recipient: string };
   onFieldChange: (field: "enabled" | "recipient", value: boolean | string) => void;
   emailRecipientsList: string[];
+  /** Error de validación de esta regla, junto al selector (spec 151 AC3). */
+  error?: string;
 }
 
 const RuleEditor: React.FC<RuleEditorProps> = ({
@@ -43,31 +52,29 @@ const RuleEditor: React.FC<RuleEditorProps> = ({
   rule,
   onFieldChange,
   emailRecipientsList,
+  error,
 }) => {
   return (
     <div className="group relative p-6 rounded-sm bg-token-surface-card border border-token-border-technical hover:border-(--sidebar-text-active)/30 transition duration-300 shadow-sm">
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1">
-          <h4 className="text-[11px] font-bold text-token-text-primary uppercase tracking-widest mb-2 flex items-center gap-2">
+          <h3 className="text-[11px] font-bold text-token-text-primary uppercase tracking-widest mb-2 flex items-center gap-2">
             <BellIcon className="w-4 h-4 text-(--sidebar-text-active)" />
             {title}
-          </h4>
+          </h3>
           <p className="text-[10px] text-token-text-tertiary font-bold leading-relaxed uppercase tracking-tight opacity-70">
             {description}
           </p>
         </div>
 
-        <label htmlFor={id} className="relative inline-flex items-center cursor-pointer">
-          <input
-            id={id}
-            type="checkbox"
-            aria-label={`Habilitar regla: ${title}`}
-            className="sr-only peer"
-            checked={rule.enabled}
-            onChange={(e) => onFieldChange("enabled", e.target.checked)}
-          />
-          <div className="w-10 h-5 bg-token-surface-stripe peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-5 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-token-border-subtle after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-(--sidebar-text-active) shadow-inner"></div>
-        </label>
+        <Switch
+          id={id}
+          checked={rule.enabled}
+          aria-label={`Habilitar regla: ${title}`}
+          onChange={(value) => onFieldChange("enabled", value)}
+          size="sm"
+          className="shrink-0"
+        />
       </div>
 
       <div
@@ -80,6 +87,7 @@ const RuleEditor: React.FC<RuleEditorProps> = ({
               label="Destinatario del Reporte"
               icon={<EnvelopeIcon className="w-4 h-4" />}
               value={rule.recipient}
+              error={error}
               onChange={(e) => onFieldChange("recipient", e.target.value)}
               options={[
                 { value: "", label: "Seleccionar Correo..." },
@@ -110,7 +118,6 @@ export interface EmailCenterViewProps {
   rulesLoadError?: string | null;
   isSavingRules?: boolean;
   setIsConfigModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  checkStatus: () => Promise<void>;
   handleRuleChange: (
     ruleKey: keyof EmailNotificationRules,
     field: "enabled" | "recipient",
@@ -125,6 +132,16 @@ export interface EmailCenterViewProps {
   };
   handleSaveRules: () => Promise<void>;
   handleCloseConfigModal: () => void;
+  /** Hay reglas editadas sin guardar (spec 151 AC4). */
+  rulesDirty?: boolean;
+  /** Errores de validación por regla (spec 151 AC3). */
+  ruleErrors?: Partial<Record<EmailRuleKey, string>>;
+  /** Navega a la administración de destinatarios en Variables (spec 151 AC5). */
+  onManageRecipients?: () => void;
+  /** Confirmación de descarte al ir a destinatarios con reglas sin guardar (AC4). */
+  isManageDiscardOpen?: boolean;
+  onConfirmManageDiscard?: () => void;
+  onCancelManageDiscard?: () => void;
 }
 
 export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
@@ -141,64 +158,86 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
   rulesLoadError = null,
   isSavingRules = false,
   setIsConfigModalOpen,
-  checkStatus,
   handleRuleChange,
   manualEmailFormProps,
   handleSaveRules,
   handleCloseConfigModal,
+  rulesDirty = false,
+  ruleErrors,
+  onManageRecipients,
+  isManageDiscardOpen = false,
+  onConfirmManageDiscard,
+  onCancelManageDiscard,
 }) => {
   const toError = getManualEmailError("to");
   const subjectError = getManualEmailError("subject");
   const messageError = getManualEmailError("message");
 
+  // Spec 151 AC1/AC2: "sin configurar" no es un error de enlace, y el composer
+  // no puede decir "listo" mientras el envío está bloqueado por el estado.
+  const connectionState: "checking" | "ok" | "unconfigured" | "error" = status.loading
+    ? "checking"
+    : (status.state ??
+      (status.success ? "ok" : /no configurado/i.test(status.message) ? "unconfigured" : "error"));
+  const dispatchHintId = `${manualEmailFormProps.id}-dispatch-hint`;
+  const dispatchHint =
+    connectionState === "checking"
+      ? "Verificando conexión…"
+      : connectionState === "ok"
+        ? isSending
+          ? "Sincronizando…"
+          : "Listo para enviar"
+        : connectionState === "unconfigured"
+          ? "Configura el SMTP para enviar"
+          : "Sin conexión: revisa el servidor SMTP";
+  const banner = {
+    checking: {
+      iconBox: "bg-token-surface-stripe border-token-border-technical text-token-text-tertiary",
+      icon: <ArrowPathIcon className="w-8 h-8 animate-spin" />,
+      heading: "VALIDANDO...",
+      headingClass: "text-token-text-primary",
+    },
+    ok: {
+      iconBox: "bg-(--status-success)/10 border-(--status-success)/20 text-(--status-success)",
+      icon: <ShieldIcon className="w-8 h-8" />,
+      heading: "SERVICIO NOMINAL",
+      headingClass: "text-(--status-success)",
+    },
+    unconfigured: {
+      iconBox:
+        "bg-token-status-warning/10 border-token-status-warning/20 text-token-status-warning-text",
+      icon: <CogIcon className="w-8 h-8" />,
+      heading: "SIN CONFIGURAR",
+      headingClass: "text-token-status-warning-text",
+    },
+    error: {
+      iconBox: "bg-(--status-error)/10 border-(--status-error)/20 text-(--status-error)",
+      icon: <ExclamationTriangleIcon className="w-8 h-8" />,
+      heading: "ERROR DE ENLACE",
+      headingClass: "text-(--status-error)",
+    },
+  }[connectionState];
+
+  // Guardar reglas: mismo sólido que ENVIAR. Antes era un outline con
+  // opacity-40 al deshabilitar y quedaba casi invisible sobre la card.
+  const saveRulesButtonClass =
+    "w-full h-14 bg-(--sidebar-text-active) text-white shadow-lg shadow-(--sidebar-text-active)/20 border-none text-[11px] font-bold uppercase tracking-[0.2em] transition-all rounded-sm hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed";
+  const needsSmtpConfig = connectionState === "unconfigured" || connectionState === "error";
+
   return (
     <Container noPadding data-ui-protected className="space-y-6">
-      <div className="flex justify-end gap-2 mb-4">
-        <Button
-          variant="secondary"
-          onClick={() => setIsConfigModalOpen(true)}
-          className="h-10 px-4 bg-token-surface-card border-token-border-technical hover:bg-token-surface-active rounded-sm"
-        >
-          <CogIcon className="w-4 h-4 mr-2 text-(--sidebar-text-active)" />
-          <span className="text-[11px] font-bold uppercase tracking-widest">Configurar SMTP</span>
-        </Button>
-        <Button
-          variant="primary"
-          onClick={checkStatus}
-          disabled={status.loading}
-          className="h-10 px-4 bg-(--sidebar-text-active) text-white shadow-lg shadow-(--sidebar-text-active)/20 rounded-sm border-none"
-        >
-          <ArrowPathIcon className={`w-4 h-4 mr-2 ${status.loading ? "animate-spin" : ""}`} />
-          <span className="text-[11px] font-bold uppercase tracking-widest">Verificar</span>
-        </Button>
-      </div>
-
       <Card variant="premium" className="overflow-hidden border-token-border-technical" noPadding>
         <div className="p-6 md:p-8 flex items-center justify-between flex-wrap gap-6 bg-token-surface-stripe">
           <div className="flex items-center gap-6">
-            <div
-              className={`p-4 rounded-sm border ${status.success ? "bg-(--status-success)/10 border-(--status-success)/20 text-(--status-success)" : "bg-(--status-error)/10 border-(--status-error)/20 text-(--status-error)"}`}
-            >
-              {status.loading ? (
-                <ArrowPathIcon className="w-8 h-8 animate-spin" />
-              ) : status.success ? (
-                <ShieldIcon className="w-8 h-8" />
-              ) : (
-                <ExclamationTriangleIcon className="w-8 h-8" />
-              )}
-            </div>
+            <div className={`p-4 rounded-sm border ${banner.iconBox}`}>{banner.icon}</div>
             <div>
               <p className="text-[10px] font-bold uppercase tracking-widest text-token-text-tertiary mb-1">
                 Estado de Conexión
               </p>
               <h3
-                className={`text-2xl font-black uppercase tracking-tighter ${status.success ? "text-(--status-success)" : "text-(--status-error)"}`}
+                className={`text-2xl font-black uppercase tracking-tighter ${banner.headingClass}`}
               >
-                {status.loading
-                  ? "VALIDANDO..."
-                  : status.success
-                    ? "SERVICIO NOMINAL"
-                    : "ERROR DE ENLACE"}
+                {banner.heading}
               </h3>
               <p className="text-[11px] font-bold uppercase tracking-tight text-token-text-tertiary opacity-70">
                 {status.message}
@@ -206,12 +245,32 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
             </div>
           </div>
 
-          {status.success && (
-            <div className="flex items-center gap-2 px-4 py-2 rounded-sm bg-(--status-success)/10 border border-(--status-success)/20 text-(--status-success) text-[10px] font-bold uppercase tracking-widest">
-              <div className="w-2 h-2 rounded-full bg-(--status-success) animate-pulse" />
-              Conectividad Certificada
-            </div>
-          )}
+          {/* Único acceso a la configuración SMTP, junto al estado que ya se
+              verificó automáticamente al cargar (y al cerrar el modal). */}
+          <div className="flex flex-wrap items-center gap-3">
+            {connectionState === "ok" && (
+              <div className="flex items-center gap-2 px-4 py-2 rounded-sm bg-(--status-success)/10 border border-(--status-success)/20 text-(--status-success) text-[10px] font-bold uppercase tracking-widest">
+                <div className="w-2 h-2 rounded-full bg-(--status-success) animate-pulse" />
+                Conectividad Certificada
+              </div>
+            )}
+            <Button
+              variant={needsSmtpConfig ? "primary" : "secondary"}
+              onClick={() => setIsConfigModalOpen(true)}
+              className={
+                needsSmtpConfig
+                  ? "h-10 px-4 bg-(--sidebar-text-active) text-white shadow-lg shadow-(--sidebar-text-active)/20 rounded-sm border-none"
+                  : "h-10 px-4 bg-token-surface-card border-token-border-technical hover:bg-token-surface-active rounded-sm"
+              }
+            >
+              <CogIcon
+                className={`w-4 h-4 mr-2 ${needsSmtpConfig ? "" : "text-(--sidebar-text-active)"}`}
+              />
+              <span className="text-[11px] font-bold uppercase tracking-widest">
+                Configurar SMTP
+              </span>
+            </Button>
+          </div>
         </div>
       </Card>
 
@@ -231,15 +290,33 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
                   Nueva Comunicación
                 </h2>
                 <p className="text-xxs text-token-text-tertiary font-bold uppercase tracking-widest mt-0.5 opacity-60">
-                  DRAFT COMPOSER
+                  Correo de prueba
                 </p>
               </div>
             </div>
-            <div className="flex gap-1.5 opacity-30">
-              <div className="w-2 h-2 rounded-full bg-token-text-tertiary"></div>
-              <div className="w-2 h-2 rounded-full bg-token-text-tertiary"></div>
-              <div className="w-2 h-2 rounded-full bg-token-text-tertiary"></div>
-            </div>
+            {/* Acción visible sin scrollear: el form está debajo del header,
+                por eso enlaza con `form=` en vez de ser type=submit directo. */}
+            <Button
+              type="submit"
+              form={manualEmailFormProps.id}
+              disabled={isSending || connectionState !== "ok"}
+              aria-describedby={connectionState !== "ok" ? dispatchHintId : undefined}
+              title={
+                connectionState === "unconfigured"
+                  ? "Configura el servidor SMTP para enviar"
+                  : connectionState === "error"
+                    ? "Sin conexión con el servidor SMTP"
+                    : undefined
+              }
+              className="h-9 px-4 bg-(--sidebar-text-active) text-white font-bold uppercase text-[10px] tracking-[0.2em] shadow-lg shadow-(--sidebar-text-active)/20 rounded-sm disabled:opacity-30 border-none shrink-0"
+            >
+              {isSending ? (
+                <ArrowPathIcon className="w-4 h-4 animate-spin" />
+              ) : (
+                <PaperAirplaneIcon className="w-4 h-4 mr-2" />
+              )}
+              {isSending ? "ENVIANDO..." : "ENVIAR"}
+            </Button>
           </div>
 
           <form {...manualEmailFormProps} className="flex flex-col h-full bg-token-surface-stripe">
@@ -315,7 +392,7 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
                 aria-describedby={
                   messageError ? `${manualEmailFormProps.id}-message-error` : undefined
                 }
-                className="w-full h-full bg-transparent border-none outline-none text-[13px] font-bold uppercase tracking-tight leading-relaxed text-token-text-secondary placeholder:text-token-text-tertiary/40 focus:ring-0 resize-none"
+                className="w-full h-full bg-transparent border-none outline-none text-[13px] font-bold tracking-tight leading-relaxed text-token-text-secondary placeholder:text-token-text-tertiary/40 focus:ring-0 resize-none"
               />
               {messageError && (
                 <p
@@ -328,13 +405,24 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
             </div>
 
             <div className="px-8 py-6 bg-token-surface-header border-t border-token-border-technical flex items-center justify-between">
-              <p className="text-[10px] font-bold text-token-text-tertiary uppercase tracking-widest opacity-60">
-                {isSending ? "SINCRONIZANDO..." : "LISTO PARA DESPACHO"}
+              <p
+                id={dispatchHintId}
+                className="text-[10px] font-bold text-token-text-tertiary uppercase tracking-widest opacity-60"
+              >
+                {dispatchHint}
               </p>
 
               <Button
                 type="submit"
-                disabled={isSending || !status.success}
+                disabled={isSending || connectionState !== "ok"}
+                aria-describedby={connectionState !== "ok" ? dispatchHintId : undefined}
+                title={
+                  connectionState === "unconfigured"
+                    ? "Configura el servidor SMTP para enviar"
+                    : connectionState === "error"
+                      ? "Sin conexión con el servidor SMTP"
+                      : undefined
+                }
                 className="h-11 px-8 bg-(--sidebar-text-active) text-white font-bold uppercase text-[10px] tracking-[0.2em] shadow-lg shadow-(--sidebar-text-active)/20 rounded-sm disabled:opacity-30 border-none"
               >
                 {isSending ? (
@@ -342,7 +430,7 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
                 ) : (
                   <PaperAirplaneIcon className="w-4 h-4 mr-2" />
                 )}
-                {isSending ? "ENVIANDO..." : "DESPACHAR"}
+                {isSending ? "ENVIANDO..." : "ENVIAR"}
               </Button>
             </div>
           </form>
@@ -358,7 +446,32 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
             <h2 className="text-[12px] font-bold uppercase tracking-[0.2em] text-token-text-primary">
               Notificaciones Automáticas
             </h2>
+            {rulesDirty && (
+              <span className="px-2.5 py-1 rounded-sm bg-token-status-warning/10 border border-token-status-warning/30 text-token-status-warning-text typo-ui-badge font-black uppercase tracking-widest">
+                Sin guardar
+              </span>
+            )}
           </div>
+
+          {!isEmailListLoading && emailRecipientsList.length === 0 && (
+            <div className="mb-6 p-4 rounded-sm border border-token-border-technical bg-token-surface-stripe">
+              <p className="text-[11px] font-bold text-token-text-secondary leading-relaxed">
+                Las reglas envían sus alertas a la lista de destinatarios, que hoy está vacía.
+              </p>
+              <a
+                href={`${ROUTES.CONFIGURATION}?tab=variables`}
+                onClick={(event) => {
+                  if (!onManageRecipients) return;
+                  event.preventDefault();
+                  onManageRecipients();
+                }}
+                className="mt-2 inline-flex items-center gap-2 text-[11px] font-black uppercase tracking-widest text-token-accent-brand underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-token-border-focus rounded-sm"
+              >
+                <EnvelopeIcon className="w-4 h-4" />
+                Administrar destinatarios
+              </a>
+            </div>
+          )}
 
           {isLoadingRules || isEmailListLoading ? (
             <div className="flex-1 flex flex-col items-center justify-center gap-4 text-token-text-tertiary">
@@ -371,11 +484,7 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
             <div className="flex-1 flex flex-col items-center justify-center gap-4 text-(--status-error) p-6 text-center">
               <ExclamationTriangleIcon className="w-10 h-10" />
               <p className="text-[11px] font-bold uppercase tracking-wider">{rulesLoadError}</p>
-              <Button
-                onClick={handleSaveRules}
-                disabled
-                className="w-full h-14 bg-token-surface-card border border-(--sidebar-text-active) text-(--sidebar-text-active) text-[11px] font-bold uppercase tracking-[0.2em] rounded-sm opacity-40"
-              >
+              <Button onClick={handleSaveRules} disabled className={saveRulesButtonClass}>
                 Guardar Configuraciones de Alerta
               </Button>
             </div>
@@ -386,6 +495,7 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
                 title="Cierres Masivos de Turno"
                 description="Alerta sobre jornadas críticas detectadas (>14h)."
                 rule={rules.autoCloseShift}
+                error={ruleErrors?.autoCloseShift}
                 onFieldChange={(field, value) => handleRuleChange("autoCloseShift", field, value)}
                 emailRecipientsList={emailRecipientsList}
               />
@@ -394,6 +504,7 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
                 title="Desviación de Ingreso (>15m)"
                 description="Detecta retrasos moderados en el cronograma."
                 rule={rules.latenessOver15}
+                error={ruleErrors?.latenessOver15}
                 onFieldChange={(field, value) => handleRuleChange("latenessOver15", field, value)}
                 emailRecipientsList={emailRecipientsList}
               />
@@ -402,6 +513,7 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
                 title="Atrasos Críticos (>60m)"
                 description="Notificación de urgencia por ausencias prolongadas."
                 rule={rules.latenessOver60}
+                error={ruleErrors?.latenessOver60}
                 onFieldChange={(field, value) => handleRuleChange("latenessOver60", field, value)}
                 emailRecipientsList={emailRecipientsList}
               />
@@ -409,12 +521,19 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
               <div className="mt-8 pt-6 border-t border-token-border-technical">
                 <Button
                   onClick={handleSaveRules}
-                  disabled={isSavingRules || Boolean(rulesLoadError)}
+                  disabled={isSavingRules || Boolean(rulesLoadError) || !rulesDirty}
                   loading={isSavingRules}
-                  className="w-full h-14 bg-token-surface-card border border-(--sidebar-text-active) text-(--sidebar-text-active) hover:bg-(--sidebar-text-active) hover:text-white text-[11px] font-bold uppercase tracking-[0.2em] transition-all rounded-sm disabled:opacity-40"
+                  className={saveRulesButtonClass}
                 >
                   {isSavingRules ? "Guardando..." : "Guardar Configuraciones de Alerta"}
                 </Button>
+                <p className="mt-2.5 text-center text-[10px] font-bold uppercase tracking-widest text-token-text-tertiary">
+                  {isSavingRules
+                    ? "Guardando configuraciones…"
+                    : rulesDirty
+                      ? "Tienes cambios sin guardar"
+                      : "Sin cambios pendientes por guardar"}
+                </p>
               </div>
             </div>
           )}
@@ -422,6 +541,17 @@ export const EmailCenterView: React.FC<EmailCenterViewProps> = ({
       </div>
 
       <SmtpConfigModal isOpen={isConfigModalOpen} onClose={handleCloseConfigModal} />
+
+      <ConfirmationModal
+        isOpen={isManageDiscardOpen}
+        onClose={() => onCancelManageDiscard?.()}
+        onConfirm={() => onConfirmManageDiscard?.()}
+        title="Cambios sin guardar"
+        message="Tienes configuraciones de alerta sin guardar. Si vas a administrar destinatarios, esos cambios se perderán."
+        confirmText="Descartar y continuar"
+        cancelText="Seguir editando"
+        confirmVariant="danger"
+      />
     </Container>
   );
 };

@@ -42,7 +42,7 @@ describe("Configuration SubViews Coverage (Tanda 5)", () => {
   });
 
   it("renders EmailCenterView wrapped with canonical Container", () => {
-    const checkStatus = vi.fn();
+    const setIsConfigModalOpen = vi.fn();
     render(
       <EmailCenterView
         emailRecipientsList={["admin@portal.test"]}
@@ -61,8 +61,7 @@ describe("Configuration SubViews Coverage (Tanda 5)", () => {
         isLoadingRules={false}
         getManualEmailError={vi.fn()}
         handleManualEmailChange={vi.fn()}
-        setIsConfigModalOpen={vi.fn()}
-        checkStatus={checkStatus}
+        setIsConfigModalOpen={setIsConfigModalOpen}
         handleRuleChange={vi.fn()}
         manualEmailFormProps={{
           id: "app-form-email",
@@ -76,12 +75,13 @@ describe("Configuration SubViews Coverage (Tanda 5)", () => {
     );
 
     expect(screen.getByTestId("page-container")).toBeInTheDocument();
-    expect(screen.getByText("Configurar SMTP")).toBeInTheDocument();
-    expect(screen.getByText("Verificar")).toBeInTheDocument();
+    // La verificación es automática: sin botón Verificar manual y con un
+    // único acceso a Configurar SMTP junto al estado.
+    expect(screen.queryByRole("button", { name: /Verificar/i })).not.toBeInTheDocument();
     expect(screen.getByText("SERVICIO NOMINAL")).toBeInTheDocument();
 
-    const verifyButton = screen.getByRole("button", { name: /Verificar/i });
-    fireEvent.click(verifyButton);
-    expect(checkStatus).toHaveBeenCalled();
+    const smtpButton = screen.getByRole("button", { name: /Configurar SMTP/i });
+    fireEvent.click(smtpButton);
+    expect(setIsConfigModalOpen).toHaveBeenCalledWith(true);
   });
 });

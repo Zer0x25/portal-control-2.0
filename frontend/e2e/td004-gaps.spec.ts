@@ -74,12 +74,14 @@ test.describe.serial("TD-004: cierre de huecos e2e", () => {
       timeout: 15000,
     });
     await expect(page.getByPlaceholder("DESTINATARIO@DOMINIO.COM")).toBeVisible();
-    // Gate: sin SMTP verificado el Despachar queda deshabilitado.
-    const dispatch = page.getByRole("button", { name: /despachar|enviando/i });
+    // Gate: sin SMTP verificado el Enviar queda deshabilitado.
+    const dispatch = page.getByRole("button", { name: /enviar|enviando/i }).first();
     await expect(dispatch).toBeVisible();
-    // Verificar conexión muestra estado (nominal o error) sin enviar nada.
-    await page.getByRole("button", { name: /verificar/i }).click();
-    await expect(page.getByText(/servicio nominal|error de enlace/i).first()).toBeVisible({
+    // La verificación es automática al cargar (sin botón Verificar manual):
+    // el banner muestra el estado (nominal, sin configurar o error) solo.
+    await expect(
+      page.getByText(/servicio nominal|error de enlace|sin configurar/i).first(),
+    ).toBeVisible({
       timeout: 20000,
     });
     // Modal SMTP abre y cierra sin guardar (no muta config global).

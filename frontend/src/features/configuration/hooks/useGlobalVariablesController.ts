@@ -13,6 +13,20 @@ import {
 } from "../../../hooks/queries/useConfigQuery";
 import { useConfigMutations } from "../../../hooks/useConfigMutations";
 import type { BrandLogo as BrandLogoValue } from "../../../services/configService";
+import {
+  addAreaFormSchema,
+  addEmailRecipientFormSchema,
+  addWorkdayTypeFormSchema,
+  maxWeeklyHoursFormSchema,
+} from "../../../schemas/forms/globalVariables";
+
+/** Errores de validación junto a cada campo de Variables (spec 151 AC6). */
+export interface GlobalVariableFieldErrors {
+  maxHours?: string;
+  area?: string;
+  workdayType?: string;
+  emailRecipient?: string;
+}
 
 export const useGlobalVariablesController = () => {
   const { data: globalMaxWeeklyHours = 44, isLoading: isMaxHoursLoading } =
@@ -89,6 +103,13 @@ export const useGlobalVariablesController = () => {
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
 
   const [isSavingLogo, setIsSavingLogo] = useState(false);
+
+  // Spec 151 AC6: errores de campo (antes solo toast tras el click).
+  const [fieldErrors, setFieldErrors] = useState<GlobalVariableFieldErrors>({});
+
+  // Spec 151 AC9: apagar el módulo pide confirmación antes de persistir.
+  const [isControlInternoDisableConfirmOpen, setIsControlInternoDisableConfirmOpen] =
+    useState(false);
 
   useEffect(() => {
     if (!isLoading) {
@@ -227,11 +248,13 @@ export const useGlobalVariablesController = () => {
   };
 
   const handleSaveGlobalMaxHours = async () => {
-    const newMaxHours = parseInt(maxWeeklyHoursInputValue, 10);
-    if (isNaN(newMaxHours) || newMaxHours <= 0 || newMaxHours > 168) {
-      addToast("Por favor, ingrese un número válido de horas (ej. 1-168).", "error");
+    const parsed = maxWeeklyHoursFormSchema.safeParse({ value: maxWeeklyHoursInputValue });
+    if (!parsed.success) {
+      setFieldErrors((prev) => ({ ...prev, maxHours: parsed.error.issues[0]?.message }));
       return;
     }
+    setFieldErrors((prev) => ({ ...prev, maxHours: undefined }));
+    const newMaxHours = parseInt(parsed.data.value, 10);
     try {
       await updateConfig({ key: "global_max_hours", value: newMaxHours });
     } catch {
@@ -240,15 +263,17 @@ export const useGlobalVariablesController = () => {
   };
 
   const handleAddArea = async () => {
-    const trimmedArea = newAreaName.trim();
-    if (!trimmedArea) {
-      addToast("El nombre del área no puede estar vacío.", "warning");
+    const parsed = addAreaFormSchema.safeParse({ name: newAreaName });
+    if (!parsed.success) {
+      setFieldErrors((prev) => ({ ...prev, area: parsed.error.issues[0]?.message }));
       return;
     }
+    const trimmedArea = parsed.data.name;
     if (areaList.some((area: string) => area.toLowerCase() === trimmedArea.toLowerCase())) {
-      addToast("El área ya existe.", "warning");
+      setFieldErrors((prev) => ({ ...prev, area: "El área ya existe." }));
       return;
     }
+    setFieldErrors((prev) => ({ ...prev, area: undefined }));
     const newList = [...areaList, trimmedArea];
     try {
       await updateConfig({ key: "area_list", value: newList });
@@ -268,7 +293,8 @@ export const useGlobalVariablesController = () => {
   };
 
   const handleConfirmDeleteArea = async () => {
-    if (!areaToDelete) return;
+    // !== null (no truthy): una línea vacía legacy ("") también se borra.
+    if (areaToDelete === null) return;
     const newList = areaList.filter((area: string) => area !== areaToDelete);
     try {
       await updateConfig({ key: "area_list", value: newList });
@@ -279,15 +305,17 @@ export const useGlobalVariablesController = () => {
   };
 
   const handleAddWorkdayType = async () => {
-    const trimmedType = newWorkdayTypeName.trim();
-    if (!trimmedType) {
-      addToast("El tipo de jornada no puede estar vacío.", "warning");
+    const parsed = addWorkdayTypeFormSchema.safeParse({ name: newWorkdayTypeName });
+    if (!parsed.success) {
+      setFieldErrors((prev) => ({ ...prev, workdayType: parsed.error.issues[0]?.message }));
       return;
     }
+    const trimmedType = parsed.data.name;
     if (workdayTypeList.some((type: string) => type.toLowerCase() === trimmedType.toLowerCase())) {
-      addToast("El tipo de jornada ya existe.", "warning");
+      setFieldErrors((prev) => ({ ...prev, workdayType: "El tipo de jornada ya existe." }));
       return;
     }
+    setFieldErrors((prev) => ({ ...prev, workdayType: undefined }));
     const newList = [...workdayTypeList, trimmedType];
     try {
       await updateConfig({ key: "workday_types", value: newList });
@@ -310,7 +338,7 @@ export const useGlobalVariablesController = () => {
   };
 
   const handleConfirmDeleteWorkdayType = async () => {
-    if (!workdayTypeToDelete) return;
+    if (workdayTypeToDelete === null) return;
     const newList = workdayTypeList.filter((type: string) => type !== workdayTypeToDelete);
     try {
       await updateConfig({ key: "workday_types", value: newList });
@@ -321,25 +349,24 @@ export const useGlobalVariablesController = () => {
   };
 
   const handleAddEmailRecipient = async () => {
-    const trimmedEmail = newEmailRecipient.trim();
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    if (!trimmedEmail) {
-      addToast("El correo no puede estar vacío.", "warning");
+    const parsed = addEmailRecipientFormSchema.safeParse({ email: newEmailRecipient });
+    if (!parsed.success) {
+      setFieldErrors((prev) => ({ ...prev, emailRecipient: parsed.error.issues[0]?.message }));
       return;
     }
-    if (!emailRegex.test(trimmedEmail)) {
-      addToast("Por favor, ingrese un formato de correo válido.", "error");
-      return;
-    }
+    const trimmedEmail = parsed.data.email;
     if (
       emailRecipientsList.some(
         (email: string) => email.toLowerCase() === trimmedEmail.toLowerCase(),
       )
     ) {
-      addToast("Este correo electrónico ya está en la lista.", "warning");
+      setFieldErrors((prev) => ({
+        ...prev,
+        emailRecipient: "Este correo electrónico ya está en la lista.",
+      }));
       return;
     }
+    setFieldErrors((prev) => ({ ...prev, emailRecipient: undefined }));
     const newList = [...emailRecipientsList, trimmedEmail];
     try {
       await updateConfig({ key: "email_recipients", value: newList });
@@ -354,11 +381,56 @@ export const useGlobalVariablesController = () => {
   };
 
   const handleConfirmDeleteEmailRecipient = async () => {
-    if (!emailRecipientToDelete) return;
+    if (emailRecipientToDelete === null) return;
     const newList = emailRecipientsList.filter((email: string) => email !== emailRecipientToDelete);
     try {
       await updateConfig({ key: "email_recipients", value: newList });
       setEmailRecipientToDelete(null);
+    } catch {
+      // updateConfig ya muestra el toast de error.
+    }
+  };
+
+  // Escribir en un campo limpia su error inline (spec 151 AC6); los nombres
+  // públicos se conservan para la vista y los tests existentes.
+  const clearFieldError = (key: keyof GlobalVariableFieldErrors) => {
+    setFieldErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
+  };
+
+  const handleMaxWeeklyHoursInputChange = (value: string) => {
+    setMaxWeeklyHoursInputValue(value);
+    clearFieldError("maxHours");
+  };
+
+  const handleNewAreaNameChange = (value: string) => {
+    setNewAreaName(value);
+    clearFieldError("area");
+  };
+
+  const handleNewWorkdayTypeNameChange = (value: string) => {
+    setNewWorkdayTypeName(value);
+    clearFieldError("workdayType");
+  };
+
+  const handleNewEmailRecipientChange = (value: string) => {
+    setNewEmailRecipient(value);
+    clearFieldError("emailRecipient");
+  };
+
+  // Spec 151 AC9: encender es inmediato; apagar pide confirmación porque
+  // deshabilita Libro de Novedades, Medidores y Comunicaciones.
+  const handleToggleControlInterno = (next: boolean) => {
+    if (!next) {
+      setIsControlInternoDisableConfirmOpen(true);
+      return;
+    }
+    updateConfig({ key: "is_control_interno_enabled", value: true }).catch(() => undefined);
+  };
+
+  const handleConfirmDisableControlInterno = async () => {
+    setIsControlInternoDisableConfirmOpen(false);
+    try {
+      await updateConfig({ key: "is_control_interno_enabled", value: false });
     } catch {
       // updateConfig ya muestra el toast de error.
     }
@@ -392,17 +464,22 @@ export const useGlobalVariablesController = () => {
     emailRecipientsList,
     isLoading,
     maxWeeklyHoursInputValue,
-    setMaxWeeklyHoursInputValue,
+    setMaxWeeklyHoursInputValue: handleMaxWeeklyHoursInputChange,
     newAreaName,
-    setNewAreaName,
+    setNewAreaName: handleNewAreaNameChange,
     areaToDelete,
     setAreaToDelete,
     newWorkdayTypeName,
-    setNewWorkdayTypeName,
+    setNewWorkdayTypeName: handleNewWorkdayTypeNameChange,
     workdayTypeToDelete,
     setWorkdayTypeToDelete,
     newEmailRecipient,
-    setNewEmailRecipient,
+    setNewEmailRecipient: handleNewEmailRecipientChange,
+    fieldErrors,
+    handleToggleControlInterno,
+    isControlInternoDisableConfirmOpen,
+    setIsControlInternoDisableConfirmOpen,
+    handleConfirmDisableControlInterno,
     emailRecipientToDelete,
     setEmailRecipientToDelete,
     policyFile,

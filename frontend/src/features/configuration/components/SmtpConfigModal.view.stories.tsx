@@ -70,3 +70,20 @@ export const LoadingProfile: Story = {
     isLoading: true,
   },
 };
+
+/** Spec 151 AC11: con cambios sin guardar, el aviso de descarte está disponible. */
+export const WithUnsavedChanges: Story = {
+  args: {
+    isDirty: true,
+  },
+};
+
+/** Spec 151 AC11: confirmación al cerrar con cambios sin guardar. */
+export const DiscardConfirmation: Story = {
+  args: {
+    isDirty: true,
+    isDiscardConfirmOpen: true,
+    onConfirmDiscard: () => undefined,
+    onCancelDiscard: () => undefined,
+  },
+};

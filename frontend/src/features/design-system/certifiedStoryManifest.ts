@@ -1309,7 +1309,6 @@ export const CERTIFIED_DESIGN_SYSTEM_STORIES = [
       "token-surface-card",
       "token-surface-hover",
       "token-surface-stripe",
-      "token-surface-technical",
       "token-text-onAccent",
       "token-text-primary",
       "token-text-secondary",
@@ -1334,6 +1333,10 @@ export const CERTIFIED_DESIGN_SYSTEM_STORIES = [
       "isVerifying",
       "isSubmitting",
       "formProps",
+      "isDirty?",
+      "isDiscardConfirmOpen?",
+      "onConfirmDiscard?",
+      "onCancelDiscard?",
     ],
   },
   {

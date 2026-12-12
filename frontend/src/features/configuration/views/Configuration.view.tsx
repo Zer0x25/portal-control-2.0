@@ -11,6 +11,7 @@ import {
 import LazySectionFallback from "../../../components/ui/LazySectionFallback";
 import Container from "../../../components/ui/Container";
 import TabNav from "../../../components/ui/TabNav";
+import ConfirmationModal from "../../../components/ui/ConfirmationModal";
 
 const GlobalVariablesView = React.lazy(() => import("../components/GlobalVariablesView"));
 const EmailCenterView = React.lazy(() => import("../containers/EmailCenter.container"));
@@ -22,6 +23,12 @@ export type ConfigurationTabId = "variables" | "email" | "scheduled-reports" | "
 export interface ConfigurationViewProps {
   activeTab: ConfigurationTabId;
   handleTabChange: (tabId: ConfigurationTabId) => void;
+  /** Reporta reglas de correo sin guardar desde el Centro de Correos (spec 151 AC4). */
+  onEmailRulesDirtyChange?: (dirty: boolean) => void;
+  /** Tab destino esperando confirmación de descarte, si existe (spec 151 AC4). */
+  pendingTab?: ConfigurationTabId | null;
+  onConfirmDiscardTab?: () => void;
+  onCancelDiscardTab?: () => void;
 }
 
 const tabs: Array<{
@@ -41,6 +48,10 @@ const tabs: Array<{
 export const ConfigurationView: React.FC<ConfigurationViewProps> = ({
   activeTab,
   handleTabChange,
+  onEmailRulesDirtyChange,
+  pendingTab = null,
+  onConfirmDiscardTab,
+  onCancelDiscardTab,
 }) => {
   return (
     <Container noPadding data-ui-protected className="space-y-6 animate-in fade-in duration-500">
@@ -74,13 +85,26 @@ export const ConfigurationView: React.FC<ConfigurationViewProps> = ({
           <div key={activeTab} className="animate-in fade-in slide-in-from-top-2">
             <Suspense fallback={<LazySectionFallback rows={5} className="py-6" />}>
               {activeTab === "variables" && <GlobalVariablesView />}
-              {activeTab === "email" && <EmailCenterView />}
+              {activeTab === "email" && (
+                <EmailCenterView onRulesDirtyChange={onEmailRulesDirtyChange} />
+              )}
               {activeTab === "scheduled-reports" && <ScheduledReportsView />}
               {activeTab === "master-data" && <MasterDataExportView />}
             </Suspense>
           </div>
         </div>
       </div>
+
+      <ConfirmationModal
+        isOpen={pendingTab !== null}
+        onClose={() => onCancelDiscardTab?.()}
+        onConfirm={() => onConfirmDiscardTab?.()}
+        title="Cambios sin guardar"
+        message="Tienes configuraciones de alerta sin guardar en el Centro de Correos. Si cambias de sección, esos cambios se perderán."
+        confirmText="Descartar y cambiar"
+        cancelText="Seguir editando"
+        confirmVariant="danger"
+      />
     </Container>
   );
 };

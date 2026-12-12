@@ -235,6 +235,10 @@ describe("useSmtpConfigController (spec 036 T10c)", () => {
       useSmtpConfigController({ isOpen: true, onClose: vi.fn() }),
     );
 
+    // Spec 151 AC11: la carga inicial fija el snapshot limpio; la UI no muestra
+    // el formulario hasta que termina, así que se espera ese momento.
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
     await act(async () => {
       result.current.handleFieldChange("host", "smtp.example.com");
       result.current.handleFieldChange("user", "user@example.com");
@@ -262,6 +266,10 @@ describe("useSmtpConfigController (spec 036 T10c)", () => {
       useSmtpConfigController({ isOpen: true, onClose: vi.fn() }),
     );
 
+    // Spec 151 AC11: la carga inicial fija el snapshot limpio; la UI no muestra
+    // el formulario hasta que termina, así que se espera ese momento.
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
     await act(async () => {
       result.current.handleFieldChange("fromName", "");
       result.current.submit();
@@ -279,6 +287,10 @@ describe("useSmtpConfigController (spec 036 T10c)", () => {
     const { result } = renderHook(() =>
       useSmtpConfigController({ isOpen: true, onClose: vi.fn() }),
     );
+
+    // Spec 151 AC11: la carga inicial fija el snapshot limpio; la UI no muestra
+    // el formulario hasta que termina, así que se espera ese momento.
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     await act(async () => {
       result.current.handleFieldChange("host", "smtp.example.com");
@@ -300,6 +312,10 @@ describe("useSmtpConfigController (spec 036 T10c)", () => {
       useSmtpConfigController({ isOpen: true, onClose: vi.fn() }),
     );
 
+    // Spec 151 AC11: la carga inicial fija el snapshot limpio; la UI no muestra
+    // el formulario hasta que termina, así que se espera ese momento.
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
     await act(async () => {
       result.current.applyPreset("google");
     });
@@ -319,6 +335,10 @@ describe("useSmtpConfigController (spec 036 T10c)", () => {
       useSmtpConfigController({ isOpen: true, onClose: vi.fn() }),
     );
 
+    // Spec 151 AC11: la carga inicial fija el snapshot limpio; la UI no muestra
+    // el formulario hasta que termina, así que se espera ese momento.
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
     await act(async () => {
       result.current.selectSlot(2);
     });
@@ -334,6 +354,10 @@ describe("useSmtpConfigController (spec 036 T10c)", () => {
     const { result } = renderHook(() =>
       useSmtpConfigController({ isOpen: true, onClose: vi.fn() }),
     );
+
+    // Spec 151 AC11: la carga inicial fija el snapshot limpio; la UI no muestra
+    // el formulario hasta que termina, así que se espera ese momento.
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     await act(async () => {
       result.current.handleFieldChange("host", "smtp.example.com");
@@ -351,6 +375,10 @@ describe("useSmtpConfigController (spec 036 T10c)", () => {
     const { result } = renderHook(() =>
       useSmtpConfigController({ isOpen: true, onClose: vi.fn() }),
     );
+
+    // Spec 151 AC11: la carga inicial fija el snapshot limpio; la UI no muestra
+    // el formulario hasta que termina, así que se espera ese momento.
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     await act(async () => {
       result.current.handleFieldChange("secure", true);

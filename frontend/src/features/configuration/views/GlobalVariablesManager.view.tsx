@@ -10,19 +10,29 @@ import {
   EnvelopeIcon,
   DocumentArrowUpIcon,
   DocumentTextIcon,
+  ShieldIcon,
 } from "../../../components/ui/icons/index";
 import Card from "../../../components/ui/Card";
+import Skeleton from "../../../components/ui/Skeleton";
 import type { GlobalVariablesManagerController } from "../hooks/useGlobalVariablesController";
 
 const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (controller) => {
   const {
     isControlInternoEnabled,
     brandLogo,
-    updateConfig,
     currentUser,
     areaList,
     workdayTypeList,
     emailRecipientsList,
+    isMaxHoursLoading,
+    isAreasLoading,
+    isWorkdayTypesLoading,
+    isEmailsLoading,
+    fieldErrors,
+    handleToggleControlInterno,
+    isControlInternoDisableConfirmOpen,
+    setIsControlInternoDisableConfirmOpen,
+    handleConfirmDisableControlInterno,
     maxWeeklyHoursInputValue,
     setMaxWeeklyHoursInputValue,
     newAreaName,
@@ -111,22 +121,36 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
               </div>
             </div>
             <div className="bg-token-surface-card p-6 rounded-md border border-token-border-technical shadow-sm space-y-6">
-              <Input
-                label="MÁXIMO SEMANAL PERMITIDO"
-                id="globalMaxWeeklyHours"
-                type="number"
-                value={maxWeeklyHoursInputValue}
-                onChange={(e) => setMaxWeeklyHoursInputValue(e.target.value)}
-                min="1"
-                max="168"
-                className="font-black text-sm uppercase tracking-tight"
-              />
-              <Button
-                onClick={handleSaveGlobalMaxHours}
-                className="w-full h-11 rounded-md bg-token-accent-brand text-white font-black uppercase tracking-widest text-[10px] shadow-lg shadow-token-accent-brand/20 hover:shadow-token-accent-brand/30"
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void handleSaveGlobalMaxHours();
+                }}
+                className="space-y-6"
               >
-                ACTUALIZAR LÓGICA DE JORNADA
-              </Button>
+                {isMaxHoursLoading ? (
+                  <Skeleton className="h-[52px] w-full" />
+                ) : (
+                  <Input
+                    label="MÁXIMO SEMANAL PERMITIDO"
+                    id="globalMaxWeeklyHours"
+                    type="number"
+                    value={maxWeeklyHoursInputValue}
+                    onChange={(e) => setMaxWeeklyHoursInputValue(e.target.value)}
+                    error={fieldErrors.maxHours}
+                    min="1"
+                    max="168"
+                    className="font-black text-sm tracking-tight"
+                  />
+                )}
+                <Button
+                  type="submit"
+                  disabled={isMaxHoursLoading}
+                  className="w-full h-11 rounded-md bg-token-accent-brand text-white font-black uppercase tracking-widest text-[10px] shadow-lg shadow-token-accent-brand/20 hover:shadow-token-accent-brand/30"
+                >
+                  ACTUALIZAR LÓGICA DE JORNADA
+                </Button>
+              </form>
             </div>
           </section>
 
@@ -145,27 +169,41 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
               </div>
             </div>
             <div className="bg-token-surface-card p-6 rounded-md border border-token-border-technical shadow-sm space-y-6">
-              <div className="flex items-end gap-3 flex-col sm:flex-row">
-                <div className="flex-1 w-full">
-                  <Input
-                    label="NUEVO DEPTO/ÁREA"
-                    id="newAreaName"
-                    value={newAreaName}
-                    onChange={(e) => setNewAreaName(e.target.value)}
-                    placeholder="Ej Logística"
-                    className="font-black text-xs uppercase tracking-tight"
-                  />
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void handleAddArea();
+                }}
+              >
+                <div className="flex items-end gap-3 flex-col sm:flex-row">
+                  <div className="flex-1 w-full">
+                    <Input
+                      label="NUEVO DEPTO/ÁREA"
+                      id="newAreaName"
+                      value={newAreaName}
+                      onChange={(e) => setNewAreaName(e.target.value)}
+                      error={fieldErrors.area}
+                      placeholder="Ej Logística"
+                      className="font-black text-xs tracking-tight"
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    aria-label="Agregar nuevo departamento o área"
+                    className="flex h-[52px] w-full shrink-0 items-center justify-center gap-2 rounded-md bg-token-accent-brand px-5 text-white shadow-lg shadow-token-accent-brand/20 sm:w-auto"
+                  >
+                    <PlusCircleIcon className="h-7 w-7" />
+                    Agregar
+                  </Button>
                 </div>
-                <Button
-                  onClick={handleAddArea}
-                  aria-label="Agregar nuevo departamento o área"
-                  className="w-full sm:w-14 h-11 rounded-md flex items-center justify-center bg-token-accent-brand text-white shadow-lg shadow-token-accent-brand/20 p-0 shrink-0"
-                >
-                  <PlusCircleIcon className="w-6 h-6" />
-                </Button>
-              </div>
+              </form>
               <div className="mt-4 bg-token-surface-stripe rounded-md border border-token-border-subtle max-h-64 overflow-y-auto no-scrollbar shadow-inner">
-                {areaList.length > 0 ? (
+                {isAreasLoading ? (
+                  <div className="p-6 space-y-3" aria-label="Cargando departamentos">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                  </div>
+                ) : areaList.length > 0 ? (
                   <ul className="divide-y divide-token-border-subtle">
                     {areaList.map((area: string) => (
                       <li
@@ -174,18 +212,26 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
                       >
                         <div className="flex items-center gap-4">
                           <div className="w-1.5 h-1.5 rounded-full bg-token-status-success/40 group-hover/item:bg-token-status-success transition-colors" />
-                          <span className="text-[11px] font-black uppercase text-token-text-secondary tracking-tight">
+                          <span className="text-[11px] font-black text-token-text-secondary tracking-tight">
                             {area}
                           </span>
                         </div>
-                        {area !== "Otros" && (
+                        {area !== "Otros" ? (
                           <button
                             aria-label={`Eliminar área ${area}`}
-                            className="p-2 rounded-md bg-token-status-error/10 text-token-status-error-text hover:bg-token-status-error hover:text-token-text-onAccent transition-all opacity-0 group-hover/item:opacity-100 group-focus-within/item:opacity-100 focus-visible:opacity-100 border border-token-status-error/20"
+                            className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-md bg-token-status-error/10 text-token-status-error-text hover:bg-token-status-error hover:text-token-text-onAccent transition-all border border-token-status-error/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-token-border-focus"
                             onClick={() => handleDeleteArea(area)}
                           >
                             <DeleteIcon className="w-4 h-4" />
                           </button>
+                        ) : (
+                          <span
+                            className="inline-flex items-center gap-1.5 typo-ui-badge font-black uppercase tracking-widest text-token-text-tertiary"
+                            aria-label="Otros: protegido del sistema, no se puede eliminar"
+                          >
+                            <ShieldIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                            Protegido
+                          </span>
                         )}
                       </li>
                     ))}
@@ -216,27 +262,41 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
               </div>
             </div>
             <div className="bg-token-surface-card p-6 rounded-md border border-token-border-technical shadow-sm space-y-6">
-              <div className="flex items-end gap-3 flex-col sm:flex-row">
-                <div className="flex-1 w-full">
-                  <Input
-                    label="NUEVO PROTOCOLO/TIPO"
-                    id="newWorkdayTypeName"
-                    value={newWorkdayTypeName}
-                    onChange={(e) => setNewWorkdayTypeName(e.target.value)}
-                    placeholder="Ej Full-Time"
-                    className="font-black text-xs uppercase tracking-tight"
-                  />
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void handleAddWorkdayType();
+                }}
+              >
+                <div className="flex items-end gap-3 flex-col sm:flex-row">
+                  <div className="flex-1 w-full">
+                    <Input
+                      label="NUEVO PROTOCOLO/TIPO"
+                      id="newWorkdayTypeName"
+                      value={newWorkdayTypeName}
+                      onChange={(e) => setNewWorkdayTypeName(e.target.value)}
+                      error={fieldErrors.workdayType}
+                      placeholder="Ej Full-Time"
+                      className="font-black text-xs tracking-tight"
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    aria-label="Agregar nuevo protocolo o tipo de jornada"
+                    className="flex h-[52px] w-full shrink-0 items-center justify-center gap-2 rounded-md bg-token-status-colacion px-5 text-token-text-onAccent shadow-lg shadow-token-status-colacion/20 sm:w-auto"
+                  >
+                    <PlusCircleIcon className="h-7 w-7" />
+                    Agregar
+                  </Button>
                 </div>
-                <Button
-                  onClick={handleAddWorkdayType}
-                  aria-label="Agregar nuevo protocolo o tipo de jornada"
-                  className="w-full sm:w-14 h-11 rounded-md flex items-center justify-center bg-token-status-colacion text-token-text-onAccent shadow-lg shadow-token-status-colacion/20 p-0 shrink-0"
-                >
-                  <PlusCircleIcon className="w-6 h-6" />
-                </Button>
-              </div>
+              </form>
               <div className="mt-4 bg-token-surface-stripe rounded-md border border-token-border-subtle max-h-64 overflow-y-auto no-scrollbar shadow-inner">
-                {workdayTypeList.length > 0 ? (
+                {isWorkdayTypesLoading ? (
+                  <div className="p-6 space-y-3" aria-label="Cargando protocolos de jornada">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                  </div>
+                ) : workdayTypeList.length > 0 ? (
                   <ul className="divide-y divide-token-border-subtle">
                     {workdayTypeList.map((type: string) => (
                       <li
@@ -245,18 +305,26 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
                       >
                         <div className="flex items-center gap-4">
                           <div className="w-1.5 h-1.5 rounded-full bg-token-status-colacion/40 group-hover/item:bg-token-status-colacion transition-colors" />
-                          <span className="text-[11px] font-black uppercase text-token-text-secondary tracking-tight">
+                          <span className="text-[11px] font-black text-token-text-secondary tracking-tight">
                             {type}
                           </span>
                         </div>
-                        {!["Artículo 22", "Full-Time", "Part-Time"].includes(type) && (
+                        {!["Artículo 22", "Full-Time", "Part-Time"].includes(type) ? (
                           <button
                             aria-label={`Eliminar protocolo ${type}`}
-                            className="p-2 rounded-md bg-token-status-error/10 text-token-status-error-text hover:bg-token-status-error hover:text-token-text-onAccent transition-all opacity-0 group-hover/item:opacity-100 group-focus-within/item:opacity-100 focus-visible:opacity-100 border border-token-status-error/20"
+                            className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-md bg-token-status-error/10 text-token-status-error-text hover:bg-token-status-error hover:text-token-text-onAccent transition-all border border-token-status-error/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-token-border-focus"
                             onClick={() => handleDeleteWorkdayType(type)}
                           >
                             <DeleteIcon className="w-4 h-4" />
                           </button>
+                        ) : (
+                          <span
+                            className="inline-flex items-center gap-1.5 typo-ui-badge font-black uppercase tracking-widest text-token-text-tertiary"
+                            aria-label={`${type}: protegido del sistema, no se puede eliminar`}
+                          >
+                            <ShieldIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                            Protegido
+                          </span>
                         )}
                       </li>
                     ))}
@@ -274,7 +342,7 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
 
           {/* Correos */}
           {/* Correos */}
-          <section className="space-y-6">
+          <section id="alertas-email" tabIndex={-1} className="space-y-6 focus:outline-none">
             <div className="flex items-center gap-3">
               <div className="w-1 h-6 bg-token-status-error rounded-sm"></div>
               <div>
@@ -287,28 +355,42 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
               </div>
             </div>
             <div className="bg-token-surface-card p-6 rounded-md border border-token-border-technical shadow-sm space-y-6">
-              <div className="flex items-end gap-3 flex-col sm:flex-row">
-                <div className="flex-1 w-full">
-                  <Input
-                    label="REGISTRAR NUEVO RECEPTOR"
-                    id="newEmailRecipient"
-                    type="email"
-                    value={newEmailRecipient}
-                    onChange={(e) => setNewEmailRecipient(e.target.value)}
-                    placeholder="ejemplo@corporativo.cl"
-                    className="font-black text-xs lowercase tracking-tight"
-                  />
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void handleAddEmailRecipient();
+                }}
+              >
+                <div className="flex items-end gap-3 flex-col sm:flex-row">
+                  <div className="flex-1 w-full">
+                    <Input
+                      label="REGISTRAR NUEVO RECEPTOR"
+                      id="newEmailRecipient"
+                      type="email"
+                      value={newEmailRecipient}
+                      onChange={(e) => setNewEmailRecipient(e.target.value)}
+                      error={fieldErrors.emailRecipient}
+                      placeholder="ejemplo@corporativo.cl"
+                      className="font-black text-xs tracking-tight"
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    aria-label="Registrar nuevo receptor de correo"
+                    className="flex h-[52px] w-full shrink-0 items-center justify-center gap-2 rounded-md bg-token-status-error px-5 text-token-text-onAccent shadow-lg shadow-token-status-error/20 sm:w-auto"
+                  >
+                    <EnvelopeIcon className="h-6 w-6" />
+                    Agregar
+                  </Button>
                 </div>
-                <Button
-                  onClick={handleAddEmailRecipient}
-                  aria-label="Registrar nuevo receptor de correo"
-                  className="w-full sm:w-14 h-11 rounded-md flex items-center justify-center bg-token-status-error text-token-text-onAccent shadow-lg shadow-token-status-error/20 p-0 shrink-0"
-                >
-                  <EnvelopeIcon className="w-5 h-5" />
-                </Button>
-              </div>
+              </form>
               <div className="mt-4 bg-token-surface-stripe rounded-md border border-token-border-subtle max-h-64 overflow-y-auto no-scrollbar shadow-inner">
-                {emailRecipientsList.length > 0 ? (
+                {isEmailsLoading ? (
+                  <div className="p-6 space-y-3" aria-label="Cargando destinatarios de correo">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                  </div>
+                ) : emailRecipientsList.length > 0 ? (
                   <ul className="divide-y divide-token-border-subtle">
                     {emailRecipientsList.map((email: string) => (
                       <li
@@ -319,13 +401,13 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
                           <div className="w-8 h-8 rounded-md bg-token-status-error/10 flex items-center justify-center border border-token-status-error/20 transition-transform group-hover/item:scale-110">
                             <EnvelopeIcon className="w-4 h-4 text-token-status-error-text" />
                           </div>
-                          <span className="text-[11px] font-black lowercase text-token-text-secondary tracking-tight">
+                          <span className="text-[11px] font-black text-token-text-secondary tracking-tight">
                             {email}
                           </span>
                         </div>
                         <button
                           aria-label={`Eliminar receptor ${email}`}
-                          className="p-2 rounded-md bg-token-status-error/10 text-token-status-error-text hover:bg-token-status-error hover:text-token-text-onAccent transition-all opacity-0 group-hover/item:opacity-100 group-focus-within/item:opacity-100 focus-visible:opacity-100 border border-token-status-error/20"
+                          className="min-w-10 min-h-10 inline-flex items-center justify-center rounded-md bg-token-status-error/10 text-token-status-error-text hover:bg-token-status-error hover:text-token-text-onAccent transition-all border border-token-status-error/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-token-border-focus"
                           onClick={() => handleDeleteEmailRecipient(email)}
                         >
                           <DeleteIcon className="w-4 h-4" />
@@ -346,7 +428,7 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
 
           {/* Modularidad (Control Interno) */}
           {/* Modularidad (Control Interno) */}
-          <section className="space-y-6">
+          <section className="flex h-full flex-col gap-6">
             <div className="flex items-center gap-3">
               <div className="w-1 h-6 bg-token-status-warning rounded-sm"></div>
               <div>
@@ -359,7 +441,7 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
               </div>
             </div>
             <div
-              className={`bg-token-surface-card p-6 rounded-md border ${isControlInternoEnabled ? "border-token-border-technical/80 shadow-[0_0_15px_-5px_var(--token-border-technical)]" : "border-token-border-technical"} shadow-sm space-y-6 transition-all`}
+              className={`flex-1 bg-token-surface-card p-6 rounded-md border ${isControlInternoEnabled ? "border-token-border-technical/80 shadow-[0_0_15px_-5px_var(--token-border-technical)]" : "border-token-border-technical"} shadow-sm space-y-6 transition-all`}
             >
               <div className="flex items-center justify-between">
                 <div>
@@ -374,12 +456,7 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
                 <Switch
                   checked={isControlInternoEnabled}
                   aria-label="Habilitar módulo Control Interno"
-                  onChange={(val) => {
-                    updateConfig({
-                      key: "is_control_interno_enabled",
-                      value: val,
-                    }).catch(() => undefined);
-                  }}
+                  onChange={(val) => handleToggleControlInterno(val)}
                   size="md"
                 />
               </div>
@@ -395,7 +472,7 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
           </section>
 
           {currentUser?.role === "Super_Administrador" && (
-            <section className="space-y-6 lg:col-span-2">
+            <section className="flex h-full flex-col gap-6">
               <div className="flex items-center gap-3">
                 <div className="w-1 h-6 bg-token-status-info rounded-sm"></div>
                 <div>
@@ -407,7 +484,7 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
                   </p>
                 </div>
               </div>
-              <div className="bg-token-surface-card p-6 rounded-md border border-token-border-technical shadow-sm space-y-6">
+              <div className="flex-1 bg-token-surface-card p-6 rounded-md border border-token-border-technical shadow-sm space-y-6">
                 <div className="space-y-3">
                   <label className="text-[10px] font-black uppercase tracking-widest text-token-text-secondary block">
                     Seleccionar PDF de reglamento
@@ -466,112 +543,119 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
                   </p>
                 </div>
               </div>
-              <div className="bg-token-surface-card p-6 rounded-md border border-token-border-technical shadow-sm space-y-6">
-                <div className="flex items-center gap-6">
-                  <div className="w-40 h-20 flex items-center justify-center rounded-sm border border-token-border-subtle bg-token-surface-stripe overflow-hidden shrink-0">
-                    {logoPreviewSrc ? (
-                      <img
-                        src={logoPreviewSrc}
-                        alt="Vista previa del logo"
-                        width={brandLogo?.width ?? 512}
-                        height={brandLogo?.height ?? 188}
-                        className="max-h-20 w-auto"
-                        decoding="async"
-                      />
-                    ) : (
-                      <span className="text-xxs font-black text-token-text-tertiary uppercase tracking-widest px-2 text-center">
-                        Logo por defecto
-                      </span>
-                    )}
+              <div className="bg-token-surface-card p-5 rounded-md border border-token-border-technical shadow-sm">
+                <div className="grid items-start gap-5 md:grid-cols-[220px_1fr]">
+                  <div className="space-y-2">
+                    <div className="flex h-24 items-center justify-center overflow-hidden rounded-sm border border-token-border-subtle bg-token-surface-stripe px-4">
+                      {logoPreviewSrc ? (
+                        <img
+                          src={logoPreviewSrc}
+                          alt="Vista previa del logo"
+                          width={brandLogo?.width ?? 512}
+                          height={brandLogo?.height ?? 188}
+                          className="max-h-16 w-auto max-w-full"
+                          decoding="async"
+                        />
+                      ) : (
+                        <span className="px-2 text-center text-xxs font-black uppercase tracking-widest text-token-text-tertiary">
+                          Logo por defecto
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-token-text-secondary">
+                      {brandLogo
+                        ? `${brandLogo.source.kind === "upload" ? "Archivo subido" : "URL remota"} · ${brandLogo.width}×${brandLogo.height} px`
+                        : "El login usa el logo empaquetado (512×188)."}
+                    </p>
                   </div>
-                  <p className="text-[10px] font-bold text-token-text-secondary uppercase tracking-wide">
-                    {brandLogo
-                      ? `${brandLogo.source.kind === "upload" ? "Archivo subido" : "URL remota"} · ${brandLogo.width}×${brandLogo.height} px`
-                      : "Sin configuración: el login usa el logo empaquetado (512×188)."}
-                  </p>
-                </div>
 
-                <div className="space-y-3">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-token-text-secondary block">
-                    Subir imagen (PNG, JPG o WebP, máx. 5 MB)
-                  </label>
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={(event) => setLogoFile(event.target.files?.[0] ?? null)}
-                    aria-label="Subir imagen de logo"
-                    className="block w-full text-xs font-bold text-token-text-secondary file:mr-3 file:px-3 file:py-2 file:rounded-sm file:border file:border-token-border-technical file:bg-token-surface-stripe file:text-token-text-primary"
-                  />
-                  <div className="flex flex-wrap gap-3">
-                    <Button
-                      onClick={handleUploadLogo}
-                      disabled={!logoFile || isUploadingLogo}
-                      className="h-10 px-4 bg-token-accent-brand text-white font-black uppercase tracking-widest text-[10px] rounded-sm"
-                    >
-                      {isUploadingLogo ? "Subiendo..." : "Publicar logo"}
-                    </Button>
-                  </div>
-                </div>
+                  <div className="space-y-4">
+                    <div className="space-y-2.5">
+                      <h5 className="text-[10px] font-black uppercase tracking-widest text-token-text-secondary">
+                        Origen del logo{" "}
+                        <span className="font-bold text-token-text-tertiary">
+                          PNG, JPG o WebP · máx. 5 MB · o una URL HTTPS
+                        </span>
+                      </h5>
+                      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={(event) => setLogoFile(event.target.files?.[0] ?? null)}
+                          aria-label="Subir imagen de logo"
+                          className="block min-w-0 flex-1 text-xs font-bold text-token-text-secondary file:mr-3 file:rounded-sm file:border file:border-token-border-technical file:bg-token-surface-stripe file:px-3 file:py-2 file:text-token-text-primary"
+                        />
+                        <Button
+                          onClick={handleUploadLogo}
+                          disabled={!logoFile || isUploadingLogo}
+                          className="h-10 shrink-0 rounded-sm bg-token-accent-brand px-4 text-[10px] font-black uppercase tracking-widest text-white"
+                        >
+                          {isUploadingLogo ? "Subiendo..." : "Publicar logo"}
+                        </Button>
+                      </div>
+                      <div className="flex flex-col gap-2.5 sm:flex-row">
+                        <Input
+                          value={logoUrlInput}
+                          onChange={(event) => setLogoUrlInput(event.target.value)}
+                          placeholder="https://cliente.cl/logo.png"
+                          aria-label="URL remota HTTPS del logo"
+                          className="flex-1"
+                        />
+                        <Button
+                          onClick={handleSaveLogoUrl}
+                          disabled={!logoUrlInput.trim() || isSavingLogo}
+                          className="h-10 shrink-0 rounded-sm px-4 text-[10px] font-black uppercase tracking-widest"
+                        >
+                          Guardar URL
+                        </Button>
+                      </div>
+                    </div>
 
-                <div className="space-y-3">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-token-text-secondary block">
-                    O usar URL remota (HTTPS)
-                  </label>
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <Input
-                      value={logoUrlInput}
-                      onChange={(event) => setLogoUrlInput(event.target.value)}
-                      placeholder="https://cliente.cl/logo.png"
-                      className="flex-1"
-                    />
-                    <Button
-                      onClick={handleSaveLogoUrl}
-                      disabled={!logoUrlInput.trim() || isSavingLogo}
-                      className="h-10 px-4 font-black uppercase tracking-widest text-[10px] rounded-sm"
-                    >
-                      Guardar URL
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-token-text-secondary block">
-                    Tamaño (16–512 px)
-                  </label>
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <Input
-                      type="number"
-                      min={16}
-                      max={512}
-                      value={logoWidthInput}
-                      onChange={(event) => setLogoWidthInput(event.target.value)}
-                      placeholder="Ancho"
-                      className="sm:w-36"
-                    />
-                    <Input
-                      type="number"
-                      min={16}
-                      max={512}
-                      value={logoHeightInput}
-                      onChange={(event) => setLogoHeightInput(event.target.value)}
-                      placeholder="Alto"
-                      className="sm:w-36"
-                    />
-                    <Button
-                      onClick={handleSaveLogoSize}
-                      disabled={!brandLogo || isSavingLogo}
-                      className="h-10 px-4 font-black uppercase tracking-widest text-[10px] rounded-sm"
-                    >
-                      Guardar tamaño
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={handleResetLogo}
-                      disabled={!brandLogo || isSavingLogo}
-                      className="h-10 px-4 font-black uppercase tracking-widest text-[10px] rounded-sm"
-                    >
-                      Restablecer
-                    </Button>
+                    <div className="space-y-2.5 border-t border-token-border-subtle pt-4">
+                      <h5 className="text-[10px] font-black uppercase tracking-widest text-token-text-secondary">
+                        Tamaño en el login{" "}
+                        <span className="font-bold text-token-text-tertiary">(16–512 px)</span>
+                      </h5>
+                      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
+                        <div className="w-full sm:w-32 sm:shrink-0">
+                          <Input
+                            type="number"
+                            min={16}
+                            max={512}
+                            value={logoWidthInput}
+                            onChange={(event) => setLogoWidthInput(event.target.value)}
+                            placeholder="Ancho"
+                            aria-label="Ancho del logo (px)"
+                          />
+                        </div>
+                        <div className="w-full sm:w-32 sm:shrink-0">
+                          <Input
+                            type="number"
+                            min={16}
+                            max={512}
+                            value={logoHeightInput}
+                            onChange={(event) => setLogoHeightInput(event.target.value)}
+                            placeholder="Alto"
+                            aria-label="Alto del logo (px)"
+                          />
+                        </div>
+                        <Button
+                          onClick={handleSaveLogoSize}
+                          disabled={!brandLogo || isSavingLogo}
+                          className="h-10 shrink-0 rounded-sm px-4 text-[10px] font-black uppercase tracking-widest"
+                        >
+                          Guardar tamaño
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          onClick={handleResetLogo}
+                          disabled={!brandLogo || isSavingLogo}
+                          className="h-10 shrink-0 rounded-sm px-4 text-[10px] font-black uppercase tracking-widest"
+                        >
+                          Restablecer
+                        </Button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -580,33 +664,45 @@ const GlobalVariablesManagerView: FC<GlobalVariablesManagerController> = (contro
         </div>
       </Card>
 
+      {/* isOpen con !== null: una línea vacía legacy ("") también debe
+          poder abrir su confirmación de borrado. */}
       <ConfirmationModal
-        isOpen={!!emailRecipientToDelete}
+        isOpen={emailRecipientToDelete !== null}
         onClose={() => setEmailRecipientToDelete(null)}
         onConfirm={handleConfirmDeleteEmailRecipient}
         title="Eliminar Notificación"
-        message={`¿Estás seguro de que deseas retirar a '${emailRecipientToDelete}' de la lista de envíos automáticos?`}
+        message={`¿Estás seguro de que deseas retirar a '${emailRecipientToDelete || "(línea vacía)"}' de la lista de envíos automáticos?`}
         confirmText="Confirmar Retiro"
         confirmVariant="danger"
       />
 
       <ConfirmationModal
-        isOpen={!!areaToDelete}
+        isOpen={areaToDelete !== null}
         onClose={() => setAreaToDelete(null)}
         onConfirm={handleConfirmDeleteArea}
         title="Eliminar Departamento"
-        message={`¿Estás seguro de que deseas eliminar el área '${areaToDelete}'? Esta acción no se puede deshacer.`}
+        message={`¿Estás seguro de que deseas eliminar el área '${areaToDelete || "(línea vacía)"}'? Esta acción no se puede deshacer.`}
         confirmText="Eliminar Área"
         confirmVariant="danger"
       />
 
       <ConfirmationModal
-        isOpen={!!workdayTypeToDelete}
+        isOpen={workdayTypeToDelete !== null}
         onClose={() => setWorkdayTypeToDelete(null)}
         onConfirm={handleConfirmDeleteWorkdayType}
         title="Eliminar Tipo Contrato"
-        message={`¿Estás seguro de que deseas eliminar la jornada '${workdayTypeToDelete}'?`}
+        message={`¿Estás seguro de que deseas eliminar la jornada '${workdayTypeToDelete || "(línea vacía)"}'?`}
         confirmText="Eliminar Tipo"
+        confirmVariant="danger"
+      />
+
+      <ConfirmationModal
+        isOpen={isControlInternoDisableConfirmOpen}
+        onClose={() => setIsControlInternoDisableConfirmOpen(false)}
+        onConfirm={handleConfirmDisableControlInterno}
+        title="Desactivar Control Interno"
+        message="Se desactivarán el Libro de Novedades, los Medidores y las Comunicaciones para todos los usuarios. ¿Continuar?"
+        confirmText="Desactivar módulo"
         confirmVariant="danger"
       />
     </div>

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useToasts } from "../../../hooks/useToasts";
-import { emailService } from "../../../services/emailService";
+import { emailService, type EmailConnectionState } from "../../../services/emailService";
 import { EmailNotificationRules } from "../../../types";
 import { useEmailRecipientsListQuery } from "../../../hooks/queries/useConfigQuery";
 import { useAppForm } from "../../../hooks/useAppForm";
@@ -21,16 +21,33 @@ import { emailRulesFormSchema, sendTestEmailFormSchema } from "../../../schemas/
  *
  * El payload no cambia: `{to, subject, message}` (spec 036 T13).
  */
-export const useEmailCenterController = () => {
+export interface UseEmailCenterControllerOptions {
+  /**
+   * Avisa al contenedor de Configuración si hay reglas sin guardar (spec 151
+   * AC4), para cortar el cambio de tab con confirmación de descarte.
+   */
+  onRulesDirtyChange?: (dirty: boolean) => void;
+}
+
+export type EmailRuleErrors = Partial<Record<keyof EmailNotificationRules, string>>;
+
+export const useEmailCenterController = (options: UseEmailCenterControllerOptions = {}) => {
   const { addToast } = useToasts();
   const { data: emailRecipientsList = [], isLoading: isEmailListLoading } =
     useEmailRecipientsListQuery();
+
+  const onRulesDirtyChangeRef = useRef(options.onRulesDirtyChange);
+
+  useEffect(() => {
+    onRulesDirtyChangeRef.current = options.onRulesDirtyChange;
+  }, [options.onRulesDirtyChange]);
 
   const [status, setStatus] = useState<{
     loading: boolean;
     success: boolean;
     message: string;
-  }>({ loading: true, success: false, message: "Verificando..." });
+    state: EmailConnectionState;
+  }>({ loading: true, success: false, message: "Verificando...", state: "error" });
   const [isSending, setIsSending] = useState(false);
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
 
@@ -42,6 +59,24 @@ export const useEmailCenterController = () => {
   const [isLoadingRules, setIsLoadingRules] = useState(true);
   const [rulesLoadError, setRulesLoadError] = useState<string | null>(null);
   const [isSavingRules, setIsSavingRules] = useState(false);
+  /** Snapshot de las reglas tal como están en el servidor (spec 151 AC4). */
+  const [savedRulesSnapshot, setSavedRulesSnapshot] = useState<EmailNotificationRules | null>(null);
+  /** Errores de validación por regla, junto a la regla (spec 151 AC3). */
+  const [ruleErrors, setRuleErrors] = useState<EmailRuleErrors>({});
+
+  const rulesDirty =
+    savedRulesSnapshot !== null && JSON.stringify(rules) !== JSON.stringify(savedRulesSnapshot);
+
+  useEffect(() => {
+    onRulesDirtyChangeRef.current?.(rulesDirty);
+  }, [rulesDirty]);
+
+  useEffect(
+    () => () => {
+      onRulesDirtyChangeRef.current?.(false);
+    },
+    [],
+  );
 
   /** Formulario del correo de prueba. */
   const manualEmailForm = useAppForm({
@@ -69,12 +104,17 @@ export const useEmailCenterController = () => {
 
   // The same status action is returned to callers and used by the mount effect.
   const checkStatus = useCallback(async () => {
-    setStatus({ loading: true, success: false, message: "Verificando..." });
+    setStatus({ loading: true, success: false, message: "Verificando...", state: "error" });
     const result = await emailService.verifyStatus();
     setStatus({
       loading: false,
       success: result.success,
       message: result.message,
+      // El servicio tipifica el estado (spec 151 AC1); el fallback por mensaje
+      // cubre mocks/services anteriores que solo devuelven {success,message}.
+      state:
+        result.state ??
+        (result.success ? "ok" : /no configurado/i.test(result.message) ? "unconfigured" : "error"),
     });
   }, []);
 
@@ -86,6 +126,7 @@ export const useEmailCenterController = () => {
       try {
         const storedRules = await emailService.getRules();
         setRules(storedRules);
+        setSavedRulesSnapshot(storedRules);
       } catch (error) {
         const message =
           error instanceof Error
@@ -105,20 +146,13 @@ export const useEmailCenterController = () => {
     field: "enabled" | "recipient",
     value: boolean | string,
   ) => {
-    setRules((prevRules) => {
-      const newRules = { ...prevRules };
-      const updatedRule = { ...newRules[ruleKey], [field]: value };
-      if (
-        field === "enabled" &&
-        value === true &&
-        !updatedRule.recipient &&
-        emailRecipientsList.length > 0
-      ) {
-        updatedRule.recipient = emailRecipientsList[0];
-      }
-      newRules[ruleKey] = updatedRule;
-      return newRules;
-    });
+    // Spec 151 AC3: activar una regla ya no auto-asigna el primer destinatario
+    // en silencio; el usuario lo elige en el selector de la regla.
+    setRuleErrors((prev) => (prev[ruleKey] ? { ...prev, [ruleKey]: undefined } : prev));
+    setRules((prevRules) => ({
+      ...prevRules,
+      [ruleKey]: { ...prevRules[ruleKey], [field]: value },
+    }));
   };
 
   const handleSaveRules = async () => {
@@ -128,16 +162,31 @@ export const useEmailCenterController = () => {
     }
     const parsed = emailRulesFormSchema.safeParse(rules);
     if (!parsed.success) {
-      addToast(
-        parsed.error.issues[0]?.message || "Las reglas de notificación no son válidas.",
-        "error",
+      // Spec 151 AC3: el error va junto a la regla, no como toast genérico.
+      const errors: EmailRuleErrors = {};
+      for (const issue of parsed.error.issues) {
+        const ruleKey = issue.path[0];
+        if (
+          typeof ruleKey === "string" &&
+          ruleKey in rules &&
+          !errors[ruleKey as keyof EmailNotificationRules]
+        ) {
+          errors[ruleKey as keyof EmailNotificationRules] = issue.message;
+        }
+      }
+      setRuleErrors(
+        Object.keys(errors).length > 0
+          ? errors
+          : { autoCloseShift: "Las reglas de notificación no son válidas." },
       );
       return;
     }
+    setRuleErrors({});
     setIsSavingRules(true);
     try {
       const result = await emailService.saveRules(parsed.data);
       if (result.success) {
+        setSavedRulesSnapshot(parsed.data);
         addToast("Configuración de reglas guardada.", "success");
       } else {
         addToast(result.message, "error");
@@ -165,8 +214,9 @@ export const useEmailCenterController = () => {
     isLoadingRules,
     rulesLoadError,
     isSavingRules,
+    rulesDirty,
+    ruleErrors,
     setIsConfigModalOpen,
-    checkStatus,
     handleRuleChange,
     handleManualSend: manualEmailForm.submit,
     manualEmailFormProps: manualEmailForm.formProps,

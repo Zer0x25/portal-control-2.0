@@ -23,7 +23,7 @@ const SmtpConfigModalContainer: React.FC<SmtpConfigModalContainerProps> = ({ isO
   return (
     <SmtpConfigModalView
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={controller.requestClose}
       values={controller.values}
       getError={controller.getError}
       handleFieldChange={controller.handleFieldChange}
@@ -37,6 +37,10 @@ const SmtpConfigModalContainer: React.FC<SmtpConfigModalContainerProps> = ({ isO
       isVerifying={controller.isVerifying}
       isSubmitting={controller.isSubmitting}
       formProps={controller.formProps}
+      isDirty={controller.isDirty}
+      isDiscardConfirmOpen={controller.isDiscardConfirmOpen}
+      onConfirmDiscard={controller.confirmDiscardClose}
+      onCancelDiscard={controller.cancelDiscardClose}
     />
   );
 };
