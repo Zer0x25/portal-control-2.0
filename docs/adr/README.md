@@ -82,3 +82,4 @@ Reglas:
   | [0042](0042-wiki-sin-deriva.md) | Aceptado | Wiki sin deriva (gate PR + PR automático) |
   | [0043](0043-ci-requerido-stack-guard.md) | Aceptado | CI requerido (agregador), filtro stack y guard anti-deriva |
   | [0044](0044-github-security-hardening.md) | Propuesto | Github Security Hardening |
+  | [0045](0045-auditoria-generacion-hardening.md) | Propuesto | Auditoria Generacion Hardening |
