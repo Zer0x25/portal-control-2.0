@@ -1,5 +1,18 @@
 # Changelog
 
+## [8.53.0](https://github.com/Zer0x25/portal-control-2.0/compare/v8.52.0...v8.53.0) (2026-12-13)
+
+
+### Features
+
+* **ci:** gate anti-deriva y PR automatico de la wiki (spec 152) ([a29fda2](https://github.com/Zer0x25/portal-control-2.0/commit/a29fda29f9623a261648019f464519f2795ae504))
+
+
+### Bug Fixes
+
+* **ci:** ancla anti-deriva first-parent con trailer Wiki-not-required ([c7c0b72](https://github.com/Zer0x25/portal-control-2.0/commit/c7c0b720bb0a85723c9410fceb416ff21020aff4))
+* **ci:** ancla anti-deriva first-parent con trailer Wiki-not-required ([2a93d79](https://github.com/Zer0x25/portal-control-2.0/commit/2a93d79c7e272c9f3b4bfe1e156572ead84e0fd5))
+
 ## [8.52.0](https://github.com/Zer0x25/portal-control-2.0/compare/v8.51.0...v8.52.0) (2026-12-12)
 
 
