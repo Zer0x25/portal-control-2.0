@@ -2,6 +2,7 @@ import prisma, { withDirectTransaction } from "./db";
 import { auditService } from "./auditService";
 import { logger } from "../utils/logger";
 import { deriveLegacyStatus } from "../domain/dayState";
+import { integrityStatusService } from "./integrityStatusService";
 
 /** Columns inspected when auditing the digital seal. */
 type SealViolation = {
@@ -146,6 +147,23 @@ export class SecurityAuditService {
     } else {
       logger.info(`Integridad verificada para ${result.checkedCount} registros.`, {
         checkedCount: result.checkedCount,
+      });
+    }
+
+    // Cadena de la propia auditoría (spec 157): misma corrida de verificación.
+    const chain = await auditService.verifyAuditChain();
+    integrityStatusService.markAuditChainRun(chain);
+    if (!chain.ok) {
+      logger.error("Cadena de auditoría rota", undefined, {
+        brokenAt: chain.brokenAt,
+        reason: chain.reason,
+        checked: chain.checked,
+        anchors: chain.anchors,
+      });
+    } else {
+      logger.info(`Cadena de auditoría verificada para ${chain.checked} registros.`, {
+        checked: chain.checked,
+        anchors: chain.anchors,
       });
     }
   }

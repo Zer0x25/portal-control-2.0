@@ -199,6 +199,26 @@ describe("Spec022 audit on Fastify", () => {
     expect(rows[0].details).toMatchObject({ format: "json" });
     expect(typeof (rows[0].details as { count?: unknown } | null)?.count).toBe("number");
   });
+  it("hash chain covers manual inserts and detects tampering (spec 157)", async () => {
+    expect((await http("POST", "/api/audit-logs", manual)).status).toBe(201);
+    const row = await prismaDirect.auditLog.findFirstOrThrow({
+      where: { action: "MANUAL" },
+      orderBy: { timestamp: "desc" },
+    });
+    expect(row.integrityHash).toHaveLength(64);
+    expect(row.integrityAlgo).toBe("SHA256-CHAIN");
+
+    const intact = await auditService.verifyAuditChain();
+    expect(intact.ok).toBe(true);
+    expect(intact.checked).toBeGreaterThanOrEqual(1);
+
+    await prismaDirect.auditLog.update({
+      where: { id: row.id },
+      data: { details: { tampered: true } },
+    });
+    const broken = await auditService.verifyAuditChain();
+    expect(broken).toMatchObject({ ok: false, brokenAt: row.id, reason: "hash_mismatch" });
+  });
   it("rejects incomplete manual schema before creating a log", async () => {
     expect((await http("POST", "/api/audit-logs", { action: "MANUAL" })).status).toBe(400);
     expect(await prismaDirect.auditLog.count({ where: { action: "MANUAL" } })).toBe(0);

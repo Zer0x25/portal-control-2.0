@@ -211,22 +211,28 @@ model ShiftReport {
 }
 
 model AuditLog {
-  id            String   @id @default(uuid())
-  timestamp     DateTime @default(now())
-  actorUsername String?  @map("actor_username")
-  action        String
-  category      String?
-  severity      String?
-  outcome       String?
-  ipAddress     String?  @map("ip_address")
-  details       Json?
-  metadata      Json?
+  id                String   @id @default(uuid())
+  timestamp         DateTime @default(now())
+  actorUsername     String?  @map("actor_username")
+  action            String
+  category          String?
+  severity          String?
+  outcome           String?
+  ipAddress         String?  @map("ip_address")
+  details           Json?
+  metadata          Json?
+  integrityHash     String?  @map("integrity_hash")
+  integrityPrevHash String?  @map("integrity_prev_hash")
+  integrityAlgo     String   @default("SHA256-CHAIN") @map("integrity_algo")
+  integrityVersion  Int      @default(1) @map("integrity_version")
 
   @@index([timestamp])
   @@index([category])
   @@index([severity, action])
   @@index([actorUsername])
   @@index([action, timestamp(sort: Desc)], map: "audit_logs_action_timestamp_idx")
+  @@index([integrityHash, timestamp], map: "audit_logs_integrity_hash_idx")
+  @@index([integrityPrevHash, timestamp], map: "audit_logs_integrity_prev_idx")
   @@map("audit_logs")
 }
 

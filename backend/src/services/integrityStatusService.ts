@@ -19,6 +19,14 @@ type IntegrityRunSnapshot = {
     lastAlertAt: string | null;
     suppressedCount: number;
   };
+  auditChain: {
+    lastRunAt: string | null;
+    ok: boolean | null;
+    checked: number;
+    anchors: number;
+    brokenAt: string | null;
+    reason: string | null;
+  };
 };
 
 const state: IntegrityRunSnapshot = {
@@ -40,6 +48,14 @@ const state: IntegrityRunSnapshot = {
     lastAlertAt: null,
     suppressedCount: 0,
   },
+  auditChain: {
+    lastRunAt: null,
+    ok: null,
+    checked: 0,
+    anchors: 0,
+    brokenAt: null,
+    reason: null,
+  },
 };
 
 export const integrityStatusService = {
@@ -55,6 +71,23 @@ export const integrityStatusService = {
     state.bulkModeLastRun = input.bulkMode;
     state.lastBrokenByReason = input.byReason;
     state.status = input.brokenCount > 0 ? "degraded" : "ok";
+  },
+
+  markAuditChainRun(input: {
+    ok: boolean;
+    checked: number;
+    anchors: number;
+    brokenAt: string | null;
+    reason: string;
+  }) {
+    state.auditChain = {
+      lastRunAt: new Date().toISOString(),
+      ok: input.ok,
+      checked: input.checked,
+      anchors: input.anchors,
+      brokenAt: input.brokenAt,
+      reason: input.reason,
+    };
   },
 
   markBackfillRun(input: { processed: number; errors: number }) {
@@ -86,6 +119,7 @@ export const integrityStatusService = {
       ...state,
       lastBrokenByReason: { ...state.lastBrokenByReason },
       bulkAlert: { ...state.bulkAlert },
+      auditChain: { ...state.auditChain },
     };
   },
 };
