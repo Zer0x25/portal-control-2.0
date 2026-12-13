@@ -1,6 +1,6 @@
 # Spec 153: CI requerido, filtro stack y guard anti-deriva
 
-- Estado: Borrador
+- Estado: Implementado
 - Autor: zer0x
 - Fecha: 2026-12-13
 - ADR relacionado: `docs/adr/0043-ci-requerido-stack-guard.md`
@@ -82,7 +82,7 @@ gate`, `changes`, algún `Verify` que corrió o `Stack config` falló o
       fue cancelado; pasa si los que corrieron están en verde y el resto
       quedó `skipped` por área sin cambios (incluido gates en rojo con
       verify saltados).
-- [ ] AC2: La ruleset `main protection` exige `Wiki drift gate` y
+- [x] AC2: La ruleset `main protection` exige `Wiki drift gate` y
       `CI requerido` (verificado vía API tras el cambio); su única
       bypass list es la GitHub App de pinneo (AC8), sin otros actores.
 - [x] AC3: Un PR que toca `compose*.yaml`, `nginx/**`, `docker-bake.hcl` o
