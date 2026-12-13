@@ -1,4 +1,5 @@
 import type { Prisma } from "../../generated/prisma/client";
+import type { AuditCategory } from "../auditCategories";
 import type prisma from "../db";
 import { NotFoundError, ValidationError } from "../../utils/AppError";
 import {
@@ -12,7 +13,7 @@ import type { PermissionRouteEntry } from "../../platform/fastify/permissions/ro
 export interface PermissionMatrixAuditEntry {
   actorUsername: string;
   action: string;
-  category: string;
+  category: AuditCategory;
   severity: string;
   details: Record<string, unknown>;
 }

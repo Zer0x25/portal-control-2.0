@@ -1,4 +1,5 @@
 import { toPublicUser, type UserProjection, type PublicUser } from "./publicUser";
+import type { AuditCategory } from "../../../services/auditCategories";
 export interface CreateUserDto {
   id?: string;
   username: string;
@@ -60,7 +61,7 @@ export interface UserFlowDependencies {
   audit(entry: {
     actorUsername: string;
     action: string;
-    category: string;
+    category: AuditCategory;
     severity?: "INFO" | "WARNING";
     details: Record<string, unknown>;
   }): Promise<void>;

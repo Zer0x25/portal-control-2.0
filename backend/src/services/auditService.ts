@@ -5,11 +5,12 @@ import { SocketService } from "./socketService";
 import { AppError } from "../utils/AppError";
 import { toCaughtError } from "../utils/caughtError";
 import { endOfBusinessDayCL, isBusinessDateCL, parseBusinessDateCL } from "../utils/timePolicy";
+import { AUDIT_RETENTION_POLICY, toAuditCategory, type AuditCategory } from "./auditCategories";
 
 interface AuditLogEntry {
   actorUsername: string;
   action: string;
-  category: string;
+  category: AuditCategory;
   severity?: string;
   outcome?: string;
   details?: Record<string, unknown>;
@@ -102,7 +103,7 @@ export const auditService = {
     await this.log({
       actorUsername,
       action: "UNHANDLED_ERROR",
-      category,
+      category: toAuditCategory(category),
       severity: statusCode >= 500 ? "CRITICAL" : "ERROR",
       outcome: "FAILURE",
       details: {
@@ -303,11 +304,19 @@ export const auditService = {
     const cutoffDate = new Date();
     cutoffDate.setMonth(cutoffDate.getMonth() - months);
 
+    // Piso legal (spec 155): CTRL_HOURS nunca se borra con menos de lo que
+    // define la política de retención, aunque el criterio pedido sea menor.
+    const legalCutoff = new Date();
+    legalCutoff.setMonth(legalCutoff.getMonth() - AUDIT_RETENTION_POLICY.legalMonths);
+    const ctrlCutoff = cutoffDate > legalCutoff ? legalCutoff : cutoffDate;
+
     const result = await prisma.auditLog.deleteMany({
       where: {
-        timestamp: {
-          lt: cutoffDate,
-        },
+        OR: [
+          { category: { not: "CTRL_HOURS" }, timestamp: { lt: cutoffDate } },
+          { category: null, timestamp: { lt: cutoffDate } },
+          { category: "CTRL_HOURS", timestamp: { lt: ctrlCutoff } },
+        ],
       },
     });
 

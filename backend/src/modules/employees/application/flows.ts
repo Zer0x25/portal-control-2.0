@@ -120,7 +120,7 @@ export function createEmployeeFlows(deps: EmployeeFlowDependencies) {
           await deps.audit({
             actorUsername,
             action: "EMPLEADO_PIN_ACTUALIZADO",
-            category: "SEGURIDAD",
+            category: "SECURITY",
             severity: "CRITICAL",
             details: {
               employeeId: txResult.row.id,

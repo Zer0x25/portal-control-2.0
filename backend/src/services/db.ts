@@ -3,6 +3,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { requestContext } from "../utils/context";
 import { SocketService } from "./socketService";
+import type { AuditCategory } from "./auditCategories";
 import { logger } from "../utils/logger";
 
 const prismaLogConfig: Prisma.PrismaClientOptions["log"] = ["error", "warn"];
@@ -157,7 +158,7 @@ function createExtendedClient(client: PrismaClient) {
                 // Audit after success (Application Level)
                 // WE DIRECTLY USE client to avoid circular dependency with auditService
                 if (!ignoredModels.includes(model)) {
-                  let category = "DATA";
+                  let category: AuditCategory = "DATA";
                   if (model === "User") category = "USER_MGMT";
                   if (["TimeRecord", "AssignedShift", "ShiftPattern"].includes(model))
                     category = "CTRL_HOURS";

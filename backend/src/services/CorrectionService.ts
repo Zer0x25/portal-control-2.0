@@ -1,4 +1,5 @@
 import prisma, { withDirectTransaction } from "./db";
+import type { AuditCategory } from "./auditCategories";
 import { ACCOUNTING_TRANSACTION_OPTIONS } from "./accountingTransaction";
 import { SocketService } from "./socketService";
 import { OvertimeValidationService } from "./OvertimeValidationService";
@@ -51,7 +52,7 @@ function requireLinkedEmployee(user: { role: string; employeeId?: string }) {
 type AuditEntry = {
   actorUsername: string;
   action: string;
-  category: string;
+  category: AuditCategory;
   severity?: string;
   outcome?: string;
   details?: Record<string, unknown>;

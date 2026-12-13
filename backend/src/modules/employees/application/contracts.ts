@@ -1,3 +1,5 @@
+import type { AuditCategory } from "../../../services/auditCategories";
+
 export type EmployeeStatus = "Activo" | "Archivado";
 export interface EmployeeRow {
   id: string;
@@ -100,7 +102,7 @@ export interface EmployeeFlowDependencies {
   audit(entry: {
     actorUsername: string;
     action: string;
-    category: string;
+    category: AuditCategory;
     severity: "INFO" | "WARNING" | "CRITICAL";
     details: Record<string, unknown>;
   }): Promise<void>;

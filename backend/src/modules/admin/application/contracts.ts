@@ -1,3 +1,5 @@
+import type { AuditCategory } from "../../../services/auditCategories";
+
 export interface AdminActor {
   id?: string;
   username?: string;
@@ -26,7 +28,7 @@ export interface AdminDependencies {
   audit(entry: {
     actorUsername: string;
     action: string;
-    category: string;
+    category: AuditCategory;
     severity: string;
     details: Record<string, unknown>;
   }): Promise<void>;
