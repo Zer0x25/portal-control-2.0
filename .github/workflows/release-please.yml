@@ -39,10 +39,15 @@ jobs:
     name: Deploy Release
     needs: release-please
     if: ${{ needs.release-please.outputs.releases_created == 'true' }}
+    # id-token/attestations: el job publish-arm64 de deploy.yml los pide
+    # para firmar provenance/SBOM (spec 154); sin concederlos acá, GitHub
+    # falla el arranque del workflow llamado completo.
     permissions:
       contents: write
       packages: write
       actions: read
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/deploy.yml
     with:
       tag_name: ${{ needs.release-please.outputs.tag_name }}

@@ -164,6 +164,10 @@ Desde la spec 154 / [ADR-0044](https://github.com/Zer0x25/portal-control-2.0/blo
 
 **Automatic dependency submission** está activado en Settings → Security and quality → Advanced Security (toggle de UI sin endpoint en la API de Free): genera snapshots del dependency graph en cada push a `main` para que `dependency-review` compare. Validity checks y non-provider patterns no se ofrecen en plan Free.
 
+Los workflows llamados por `uses:` heredan el techo de permisos del job llamador: si un job anidado pide `id-token: write` o `attestations: write` (como `publish-arm64` en `deploy.yml` para firmar provenance/SBOM), el llamador debe concederlos en sus `permissions`; si no, GitHub aborta el workflow completo con `startup_failure` en vez de degradar permisos.
+
+GitHub bloquea `pull_request_target` por defecto en repos públicos (policy vigente desde 2026-12-02): hace falta una Actions policy que lo permita. Hay exactamente una, acotada a `.github/workflows/labeler.yml`, creada vía API (`POST /repos/:owner/:repo/actions/policies`): ningún otro workflow puede usar ese evento.
+
 ## Rollback
 
 1. Identificar el último tag sano y sus digests.
