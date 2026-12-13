@@ -47,19 +47,19 @@ jobs:
       FRONTEND_IMAGE: portal-frontend:${{ github.run_id }}
       GATEWAY_IMAGE: portal-gateway:${{ github.run_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ inputs.tag_name && inputs.tag_name != 'latest' && inputs.tag_name || github.ref }}
           persist-credentials: false
       - name: Resolve source
         id: source
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Build release images in parallel
-        uses: docker/bake-action@v6
+        uses: docker/bake-action@5be5f02ff8819ecd3092ea6b2e6261c31774f2b4 # v6
         env:
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
         with:
@@ -72,7 +72,7 @@ jobs:
           docker save "$BACKEND_IMAGE" "$FRONTEND_IMAGE" "$GATEWAY_IMAGE" | gzip -1 > release-images.tar.gz
       - name: Save candidates for validation and failed-job retries
         id: candidates
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-candidates-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -101,17 +101,17 @@ jobs:
       COMPOSE_PROJECT_NAME: release-${{ github.run_id }}-${{ github.run_attempt }}
       COMPOSE_ENV_FILES: .env.staging
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.build.outputs.source_sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Restore built candidates
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           artifact-ids: ${{ needs.build.outputs.artifact_id }}
           merge-multiple: true
@@ -129,7 +129,7 @@ jobs:
         working-directory: frontend
         run: npm ci --no-audit --no-fund --prefer-offline --loglevel=error
       - name: Cache Chromium
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
@@ -156,7 +156,7 @@ jobs:
           E2E_ADMIN_PASSWORD: "999.666"
           PLAYWRIGHT_HTML_REPORT: playwright-report/visual
         run: npx playwright test --project=visual --no-deps --retries=0 --max-failures=1 --output=test-results/visual
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -169,7 +169,7 @@ jobs:
           node scripts/release-images.cjs publish-amd64
       - name: Save amd64 manifest for multi-arch merge
         id: manifest
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: amd64-images-${{ github.run_id }}-${{ github.run_attempt }}
           path: release-images.json
@@ -177,7 +177,7 @@ jobs:
           if-no-files-found: error
       - name: Save test reports and image manifest
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-validation-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -207,20 +207,20 @@ jobs:
     outputs:
       manifest_artifact_id: ${{ steps.manifest.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.build.outputs.source_sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
       - name: Restore amd64 manifest
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           artifact-ids: ${{ needs.release.outputs.manifest_artifact_id }}
           merge-multiple: true
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -228,7 +228,7 @@ jobs:
       - name: Resolve lowercase image owner
         run: echo "IMAGE_OWNER_LOWER=${IMAGE_OWNER,,}" >> "$GITHUB_ENV"
       - name: Build and push ARM64 images
-        uses: docker/bake-action@v6
+        uses: docker/bake-action@5be5f02ff8819ecd3092ea6b2e6261c31774f2b4 # v6
         env:
           BACKEND_IMAGE: ghcr.io/${{ env.IMAGE_OWNER_LOWER }}/portal-control-2-0-backend:sha-${{ needs.build.outputs.source_sha }}-arm64
           FRONTEND_IMAGE: ghcr.io/${{ env.IMAGE_OWNER_LOWER }}/portal-control-2-0-frontend:sha-${{ needs.build.outputs.source_sha }}-arm64
@@ -268,19 +268,19 @@ jobs:
             }
           '
       - name: Attest backend provenance
-        uses: actions/attest-build-provenance@v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-name: ${{ steps.digests.outputs.backend_name }}
           subject-digest: ${{ steps.digests.outputs.backend_digest }}
           push-to-registry: true
       - name: Attest frontend provenance
-        uses: actions/attest-build-provenance@v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-name: ${{ steps.digests.outputs.frontend_name }}
           subject-digest: ${{ steps.digests.outputs.frontend_digest }}
           push-to-registry: true
       - name: Attest gateway provenance
-        uses: actions/attest-build-provenance@v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-name: ${{ steps.digests.outputs.gateway_name }}
           subject-digest: ${{ steps.digests.outputs.gateway_digest }}
@@ -288,14 +288,14 @@ jobs:
       - name: Generate backend SBOM
         if: always()
         id: sbom-backend
-        uses: anchore/sbom-action@v0.24.4
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: ${{ steps.digests.outputs.backend_name }}@${{ steps.digests.outputs.backend_digest }}
           format: spdx-json
           output-file: sbom-backend.spdx.json
           upload-artifact: false
       - name: Attest backend SBOM
-        uses: actions/attest-sbom@v4
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4
         with:
           subject-name: ${{ steps.digests.outputs.backend_name }}
           subject-digest: ${{ steps.digests.outputs.backend_digest }}
@@ -304,14 +304,14 @@ jobs:
       - name: Generate frontend SBOM
         if: always()
         id: sbom-frontend
-        uses: anchore/sbom-action@v0.24.4
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: ${{ steps.digests.outputs.frontend_name }}@${{ steps.digests.outputs.frontend_digest }}
           format: spdx-json
           output-file: sbom-frontend.spdx.json
           upload-artifact: false
       - name: Attest frontend SBOM
-        uses: actions/attest-sbom@v4
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4
         with:
           subject-name: ${{ steps.digests.outputs.frontend_name }}
           subject-digest: ${{ steps.digests.outputs.frontend_digest }}
@@ -320,14 +320,14 @@ jobs:
       - name: Generate gateway SBOM
         if: always()
         id: sbom-gateway
-        uses: anchore/sbom-action@v0.24.4
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: ${{ steps.digests.outputs.gateway_name }}@${{ steps.digests.outputs.gateway_digest }}
           format: spdx-json
           output-file: sbom-gateway.spdx.json
           upload-artifact: false
       - name: Attest gateway SBOM
-        uses: actions/attest-sbom@v4
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4
         with:
           subject-name: ${{ steps.digests.outputs.gateway_name }}
           subject-digest: ${{ steps.digests.outputs.gateway_digest }}
@@ -335,7 +335,7 @@ jobs:
           push-to-registry: true
       - name: Save published manifest for pinning
         id: manifest
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: published-images-${{ github.run_id }}-${{ github.run_attempt }}
           path: release-images.json
@@ -359,17 +359,17 @@ jobs:
     steps:
       - name: Mint pinning app token
         id: app-token
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
         with:
           app-id: ${{ secrets.PIN_APP_ID }}
           private-key: ${{ secrets.PIN_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-metadata: read
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: main
           token: ${{ steps.app-token.outputs.token }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           artifact-ids: ${{ needs.publish-arm64.outputs.manifest_artifact_id }}
           merge-multiple: true

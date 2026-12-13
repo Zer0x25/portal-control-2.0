@@ -1,0 +1,21 @@
+name: portal-control
+
+# Triage de alertas (dic 2026): el escaneo cubre código productivo
+# (backend/src, frontend/src, workflows). Tests, e2e, scripts CLI locales y
+# herramientas de carga producían ~30 alertas de baja señal (Math.random en
+# datos de prueba, accesos a archivos del propio operador, etc.) que
+# ocultaban las de src/. Las alertas restantes en src/ que son falsos
+# positivos por diseño se descartan puntualmente con motivo en GitHub.
+paths-ignore:
+  - "frontend/e2e/**"
+  - "frontend/src/tests/**"
+  - "backend/tests/**"
+  - "backend/load/**"
+  - "backend/scripts/**"
+  - "frontend/scripts/**"
+  - "scripts/**"
+  - "**/*.test.ts"
+  - "**/*.test.tsx"
+  - "**/*.spec.ts"
+  - "**/*.stories.ts"
+  - "**/*.stories.tsx"

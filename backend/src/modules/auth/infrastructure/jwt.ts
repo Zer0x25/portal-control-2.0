@@ -34,7 +34,12 @@ export function verifyAccessToken(token: string, secret: string): AuthUser {
 
 export function resolveAccessToken(authorization: string | undefined): string | undefined {
   if (!authorization) return undefined;
-  const match = /^Bearer\s+(.+)$/i.exec(authorization.trim());
-  const token = match?.[1]?.trim();
+  // Sin regex con backtracking sobre input del cliente (alerta
+  // js/polynomial-redos de CodeQL): primer whitespace por búsqueda lineal.
+  const trimmed = authorization.trim();
+  const separatorIndex = trimmed.search(/\s/);
+  if (separatorIndex === -1) return undefined;
+  if (trimmed.slice(0, separatorIndex).toLowerCase() !== "bearer") return undefined;
+  const token = trimmed.slice(separatorIndex).trim();
   return token || undefined;
 }

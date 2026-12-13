@@ -105,6 +105,13 @@ describe("Shared authentication with real JWT verification", () => {
       expect(resolveAccessToken("Token my-jwt-token")).toBeUndefined();
       expect(resolveAccessToken("Bearer   ")).toBeUndefined();
       expect(resolveAccessToken(undefined)).toBeUndefined();
+      // Equivalencia con el parser regex anterior y resistencia a inputs
+      // adversariales (muchos espacios tras el esquema).
+      expect(resolveAccessToken("Bearer\tmy-jwt-token")).toBe("my-jwt-token");
+      expect(resolveAccessToken("Bearer    my-jwt-token  ")).toBe("my-jwt-token");
+      expect(resolveAccessToken(`Bearer${" ".repeat(5000)}my-jwt-token`)).toBe("my-jwt-token");
+      expect(resolveAccessToken("Bearermy-jwt-token")).toBeUndefined();
+      expect(resolveAccessToken("Bearer")).toBeUndefined();
     });
 
     it.each([
