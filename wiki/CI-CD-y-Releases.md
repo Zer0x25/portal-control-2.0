@@ -41,10 +41,13 @@ El job `Gates (agentic, spec, docs)` corre siempre y valida:
 
 `dorny/paths-filter` decide qué jobs pesados corren:
 
-| Área     | Rutas que la activan                                                                 |
-| :------- | :----------------------------------------------------------------------------------- |
-| Backend  | `backend/**`, `scripts/**`, `.github/workflows/ci.yml`                               |
-| Frontend | `frontend/**`, `scripts/**`, `backend/docs/swagger.json`, `.github/workflows/ci.yml` |
+| Área     | Rutas que la activan                                                                                              |
+| :------- | :---------------------------------------------------------------------------------------------------------------- |
+| Backend  | `backend/**`, `scripts/lint-budget.cjs`, `.github/workflows/ci.yml`                                               |
+| Frontend | `frontend/**`, `scripts/lint-budget.cjs`, `backend/docs/swagger.json`, `.github/workflows/ci.yml`                 |
+| Stack    | `compose*.yaml`, `docker-bake.hcl`, `nginx/**`, Dockerfiles de backend/frontend, `.env.staging.example`, `ci.yml` |
+
+Solo `scripts/lint-budget.cjs` (leído por ambos paquetes) dispara los verify; el resto de `scripts/` ya está cubierto por los tests del job `Gates` (spec 153).
 
 Así, un cambio solo de documentación no ejecuta las suites de backend ni frontend.
 
@@ -58,6 +61,16 @@ Corre en PR cuando cambia el backend:
 
 La suite HTTP verifica el manifiesto de rutas, la validación de mutaciones, la autenticación y la correspondencia con OpenAPI.
 
+### Validación del stack
+
+Corre en PR cuando cambia el área `stack` (job `Stack config`), sin construir imágenes de aplicación:
+
+1. `docker compose config -q` de `compose.yaml` (producción, con env dummy de CI) y de la combinación staging + `compose.images.yaml` + `compose.fastify-staging.yaml`, más `compose.db.dev.yaml`.
+2. `docker buildx bake -f docker-bake.hcl --print backend frontend gateway`.
+3. `nginx -t` del gateway con los upstream `backend`/`frontend` resolubles vía `--add-host`.
+
+El e2e completo contra el stack sigue siendo exclusivo del pipeline de release.
+
 ### Verificación de frontend
 
 Corre en PR cuando cambia el frontend:
@@ -65,6 +78,10 @@ Corre en PR cuando cambia el frontend:
 1. `npm ci`.
 2. `validate:ci:coverage`: formato, lint budget, tipos, tests, manifiesto del catálogo, tokens, auditoría del design system, build de Storybook, build de producción, runtime de Storybook y bundle budget.
 3. Playwright queda instalado para las suites que lo requieran.
+
+### Check requerido (`CI requerido`)
+
+La ruleset `main protection` exige el job `Wiki drift gate` y el check agregador `CI requerido` (spec 153 / [ADR-0043](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0043-ci-requerido-stack-guard.md)). El agregador corre al final del PR y resume los resultados de `changes`, `Gates`, `Wiki drift gate`, ambos verify y `Stack config`: pasa si todo lo que corrió está en verde (`skipped` por área sin cambios no bloquea) y falla si cualquier necesario terminó en rojo o cancelado — incluido el caso en que la detección de cambios falle y los verify se salten. Así ningún PR mergea con la batería pesada en rojo aunque el workflow sume jobs nuevos mañana, siempre que se agreguen a su lista `needs`.
 
 ## Deploy de un release
 
@@ -127,6 +144,8 @@ La publicación anterior no basta: si un cambio no toca `wiki/`, la wiki publica
 
 El ancla del reporte de deriva es el último merge (cadena first-parent de `main`) que tocó `wiki/`, o cuyo mensaje lleva el trailer `Wiki-not-required:` — ese trailer se deja en el merge commit de un PR bypaseado (`gh pr merge --body "Wiki-not-required: <motivo>"`) para que la red de seguridad no vuelva a reportar ese cambio como deriva. Usar first-parent evita contar como deriva los commits de una misma rama cuyo merge sí actualizó la wiki.
 
+La red de seguridad nunca sobrescribe trabajo humano: si la rama `chore/wiki-drift-auto` ya tiene commits de autor no-bot fuera de `main` (la prosa pusheada para que CI corriera en el PR), el workflow aborta con warning y deja rama y PR intactos (spec 153).
+
 ## Rollback
 
 1. Identificar el último tag sano y sus digests.
@@ -139,7 +158,7 @@ El ancla del reporte de deriva es el último merge (cadena first-parent de `main
 
 - [ ] El PR tiene título Conventional Commit y sin emojis.
 - [ ] `npm run preflight -- --pr` pasa en local.
-- [ ] Los gates de CI están verdes.
+- [ ] Los gates de CI están verdes y el check `CI requerido` pasó.
 - [ ] Si cambió un contrato, Swagger y SDK están actualizados.
 - [ ] Si cambió un flujo, `docs/flows/` está actualizado.
 - [ ] Si cambió la operación o el onboarding, `wiki/` está actualizado (el gate anti-deriva lo exige en cambios relevantes; si no aplica, label `wiki-not-required`).
@@ -152,6 +171,7 @@ El ancla del reporte de deriva es el último merge (cadena first-parent de `main
 - [ADR-0016: E2E contra staging local](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0016-e2e-staging-local.md)
 - [ADR-0035: wiki publicada desde wiki/](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0035-wiki-publicada-desde-wiki.md)
 - [ADR-0042: wiki sin deriva](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0042-wiki-sin-deriva.md)
+- [ADR-0043: CI requerido, filtro stack y guard anti-deriva](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0043-ci-requerido-stack-guard.md)
 - [Workflow CI](https://github.com/Zer0x25/portal-control-2.0/blob/main/.github/workflows/ci.yml)
 - [Workflow CD](https://github.com/Zer0x25/portal-control-2.0/blob/main/.github/workflows/deploy.yml)
 - [Pruebas y Calidad](Pruebas-y-Calidad.md) y [Despliegue y Operación](Despliegue-y-Operacion.md)

@@ -8,7 +8,8 @@ name: Wiki Drift
 # relevantes sin tocar wiki/, abre o actualiza UN PR borrador
 # (chore/wiki-drift-auto) con las secciones generadas al dia y el reporte
 # de deriva como cuerpo. Nunca mergea solo: la prosa la completa un humano
-# en la rama y el PR se revisa como cualquier otro.
+# en la rama y el PR se revisa como cualquier otro. Si esa rama ya tiene
+# prosa humana pusheada, el guard de abajo no la sobrescribe (spec 153).
 #
 # Nota: los eventos disparados por GITHUB_TOKEN no ejecutan otros workflows;
 # en este PR borrador correra CI apenas un humano pushee un commit.
@@ -83,8 +84,22 @@ jobs:
           fi
 
       - name: Preparar rama y commit
+        id: prepare
         if: steps.decide.outputs.open == 'true'
         run: |
+          # Guard (spec 153): la rama remota puede tener commits humanos si
+          # un humano pusheo su prosa para que CI corriera en el PR creado
+          # por GITHUB_TOKEN. Sin esto, el force-push de abajo borraria ese
+          # trabajo. Commits del propio bot no cuentan como trabajo humano.
+          if git fetch origin "$BRANCH" 2>/dev/null; then
+            HUMAN_COMMITS=$(git log --format='%an|%ae' "HEAD..FETCH_HEAD" | grep -v '^github-actions\[bot\]|' | wc -l)
+            if [ "$HUMAN_COMMITS" -gt 0 ]; then
+              echo "::warning::La rama $BRANCH tiene $HUMAN_COMMITS commit(s) humano(s) fuera de main: no se sobrescribe. Revisa el PR de deriva manualmente."
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
@@ -97,7 +112,7 @@ jobs:
           git push --force --set-upstream origin "$BRANCH"
 
       - name: Abrir o actualizar PR borrador
-        if: steps.decide.outputs.open == 'true'
+        if: steps.decide.outputs.open == 'true' && steps.prepare.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
