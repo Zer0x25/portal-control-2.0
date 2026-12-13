@@ -1,0 +1,24 @@
+# Dependabot acotado (spec 154 / ADR-0044): solo acciones de GitHub,
+# mensual y en un único PR agrupado. Las dependencias npm siguen manuales
+# por ADR-0014 (el ruido de PRs no compensa frente a `npm outdated` +
+# pre-push). Las alertas de vulnerabilidades de Dependabot están activas
+# a nivel repo y no dependen de este archivo.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      day: "first"
+    open-pull-requests-limit: 2
+    groups:
+      actions:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+          - "major"
+    labels:
+      - "dependencies"
+      - "ci"

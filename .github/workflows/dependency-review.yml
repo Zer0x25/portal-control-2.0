@@ -1,0 +1,35 @@
+name: Dependency Review
+
+# Bloquea PRs que introducen dependencias con vulnerabilidades conocidas
+# de severidad moderate o mayor (spec 154 / ADR-0044). Compara el
+# dependency graph entre base y head; requiere snapshots del dependency
+# graph en la rama base (automatic dependency submission).
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: dependency-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: Dependency review
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: moderate
+          comment-summary-in-pr: always
+          retry-on-snapshot-warnings: true
+          retry-on-snapshot-warnings-timeout: 600

@@ -1,0 +1,55 @@
+name: CodeQL
+
+# Análisis semántico de seguridad (spec 154 / ADR-0044). Complementa los
+# guardrails por grep del job gates de ci.yml con detección de inyecciones,
+# XSS, prototype pollution y afines en JS/TS, más findings en los propios
+# workflows. Gratis en repos públicos (plan Free).
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  schedule:
+    # Lunes 07:00 UTC: barrido completo aunque no haya PRs abiertos.
+    - cron: "0 7 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: javascript-typescript
+            build-mode: none
+          - language: actions
+            build-mode: none
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: security-extended
+
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"

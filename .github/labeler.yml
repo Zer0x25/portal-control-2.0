@@ -1,0 +1,48 @@
+# Mapa path → label para actions/labeler (spec 154).
+# Los nombres deben existir como labels del repo (ver labels backend,
+# frontend, stack, ci, docs, dependencies).
+backend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "backend/**"
+
+frontend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "frontend/**"
+
+stack:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "compose.yaml"
+          - "compose.staging.yaml"
+          - "compose.images.yaml"
+          - "compose.db.dev.yaml"
+          - "compose.fastify-staging.yaml"
+          - "docker-bake.hcl"
+          - "nginx/**"
+          - "**/Dockerfile"
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/workflows/**"
+          - ".github/dependabot.yml"
+          - ".github/labeler.yml"
+          - "scripts/**"
+
+docs:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "docs/**"
+          - "wiki/**"
+          - "specs/**"
+          - "AGENTS.md"
+          - "README.md"
+          - "SECURITY.md"
+
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "**/package.json"
+          - "**/package-lock.json"

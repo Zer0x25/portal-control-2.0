@@ -1,0 +1,27 @@
+name: Nightly CI
+
+# Corrida completa diaria sobre main (spec 154 / ADR-0044): el push a main
+# solo paga los gates livianos por diseño (ADR-0013) porque el PR ya validó
+# la batería pesada. Este nightly la repite forzando las tres áreas vía
+# workflow_call, para detectar drift de runners/dependencias entre releases.
+on:
+  schedule:
+    # 07:00 UTC ≈ 04:00 en Chile (UTC-3): fuera de horario, sin competir
+    # con los PRs del día.
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: nightly-ci
+  cancel-in-progress: false
+
+jobs:
+  full:
+    name: Full CI (nightly)
+    uses: ./.github/workflows/ci.yml
+    with:
+      full: true

@@ -81,3 +81,4 @@ Reglas:
   | [0041](0041-marcacion-multitramo-fase-c.md) | Propuesto | Marcacion Multitramo Fase C |
   | [0042](0042-wiki-sin-deriva.md) | Aceptado | Wiki sin deriva (gate PR + PR automático) |
   | [0043](0043-ci-requerido-stack-guard.md) | Aceptado | CI requerido (agregador), filtro stack y guard anti-deriva |
+  | [0044](0044-github-security-hardening.md) | Propuesto | Github Security Hardening |
