@@ -199,6 +199,40 @@ describe("Spec022 audit on Fastify", () => {
     expect(rows[0].details).toMatchObject({ format: "json" });
     expect(typeof (rows[0].details as { count?: unknown } | null)?.count).toBe("number");
   });
+  it("trigger stores only changed fields on UPDATE (spec 157)", async () => {
+    const emp = await prismaDirect.employee.create({
+      data: {
+        id: "trig-emp-1",
+        name: "Trigger Test",
+        rut: "11.111.111-1",
+        position: "Viejo",
+        area: "Area A",
+        workdayType: "5x2",
+        pin: "1111",
+      },
+    });
+
+    await prismaDirect.employee.update({ where: { id: emp.id }, data: { position: "Nuevo" } });
+    const afterPosition = await prismaDirect.auditLog.findFirstOrThrow({
+      where: { action: "employees_UPDATED_RAW" },
+      orderBy: { timestamp: "desc" },
+    });
+    expect(afterPosition.details).toMatchObject({
+      changedFields: ["position"],
+      old: { position: "Viejo" },
+      new: { position: "Nuevo" },
+    });
+
+    await prismaDirect.employee.update({ where: { id: emp.id }, data: { pin: "2222" } });
+    const afterPin = await prismaDirect.auditLog.findFirstOrThrow({
+      where: {
+        action: "employees_UPDATED_RAW",
+        details: { path: ["changedFields"], array_contains: ["pin"] },
+      },
+    });
+    expect(afterPin.details).toMatchObject({ changedFields: ["pin"], old: {}, new: {} });
+    expect(JSON.stringify(afterPin.details)).not.toContain("2222");
+  });
   it("hash chain covers manual inserts and detects tampering (spec 157)", async () => {
     expect((await http("POST", "/api/audit-logs", manual)).status).toBe(201);
     const row = await prismaDirect.auditLog.findFirstOrThrow({
