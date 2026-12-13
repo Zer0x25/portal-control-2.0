@@ -178,10 +178,8 @@ function createExtendedClient(client: PrismaClient) {
                 // WE DIRECTLY USE client to avoid circular dependency with auditService
                 if (auditAutoModels.includes(model) && !ignoredModels.includes(model)) {
                   let category: AuditCategory = "DATA";
-                  if (model === "User") category = "USER_MGMT";
                   if (["TimeRecord", "AssignedShift", "ShiftPattern"].includes(model))
                     category = "CTRL_HOURS";
-                  if (model === "Holiday") category = "CONFIG";
 
                   const details = {
                     model,
