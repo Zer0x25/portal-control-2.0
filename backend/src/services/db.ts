@@ -109,6 +109,25 @@ export const auditIgnoredModels: readonly string[] = [
   "MonthlyEmployeeStats",
 ];
 
+/**
+ * Únicos modelos con auto-auditoría de la extensión (spec 156, ADR-0046):
+ * red de seguridad sobre el dominio central (integridad horaria, personas,
+ * turnos, correcciones, ausencias, reportes) donde un writer extendido sin
+ * audit manual no debe quedar sin rastro — caso real: `ShiftPattern`, cuyo
+ * `logShiftPatternChange` no tiene callers. Todo lo demás audita manual o es
+ * bookkeeping (`auditIgnoredModels` manda: nunca audita).
+ */
+export const auditAutoModels: readonly string[] = [
+  "TimeRecord",
+  "Employee",
+  "ShiftPattern",
+  "AssignedShift",
+  "CorrectionRequest",
+  "LeaveRecord",
+  "ShiftReport",
+  "MeterReading",
+];
+
 function createExtendedClient(client: PrismaClient) {
   return client.$extends({
     query: {
@@ -157,7 +176,7 @@ function createExtendedClient(client: PrismaClient) {
 
                 // Audit after success (Application Level)
                 // WE DIRECTLY USE client to avoid circular dependency with auditService
-                if (!ignoredModels.includes(model)) {
+                if (auditAutoModels.includes(model) && !ignoredModels.includes(model)) {
                   let category: AuditCategory = "DATA";
                   if (model === "User") category = "USER_MGMT";
                   if (["TimeRecord", "AssignedShift", "ShiftPattern"].includes(model))
