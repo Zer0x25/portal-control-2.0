@@ -25,10 +25,14 @@ Las rutas `/api/admin/*` y `/api/maintenance/*` exigen `Super_Administrador`. La
 ## Auditoría
 
 - `AuditLog` guarda timestamp, actor, acción, categoría, severidad, resultado, IP y detalles JSON.
-- Se alimenta por tres vías: aplicación (`auditService`), extensión Prisma y triggers PostgreSQL (`SYSTEM_DB_TRIGGER`).
+- Se alimenta por tres vías: aplicación (`auditService`), extensión Prisma y triggers PostgreSQL (`SYSTEM_DB_TRIGGER`), con **fuente única por evento**: los flujos que ya auditan manual con detalle rico corren bajo `skipTrigger`/`withoutTriggers` para no duplicar filas con la extensión ni con los triggers.
+- La extensión Prisma solo auto-audita una allowlist de dominio (`TimeRecord`, `Employee`, `ShiftPattern`, `AssignedShift`, `CorrectionRequest`, `LeaveRecord`, `ShiftReport`, `MeterReading`); todo lo demás audita manual o no audita. El bookkeeping interno nunca genera filas: `PermissionUsage` (su volcado cada 60 s disparaba el evento de socket, un refetch de `/api/audit-logs` y un nuevo registro en bucle), `Session`, `MonthlyEmployeeStats`, `AuditLog` y seeds.
+- Las categorías de auditoría son un conjunto cerrado (`AUTH`, `OPERATIONS`, `USER_MGMT`, `DATA`, `CONFIG`, `SECURITY`, `SHIFT_MGMT`, `CTRL_HOURS`, `CTRL_INTERNO_DB`, `SYSTEM`, `API`, `SYSTEM_ERROR`, `AUTH_ERROR`; definido en `backend/src/utils/auditCategories.ts`).
+- Las denegaciones del guard de permisos (403 o MFA exigido) quedan auditadas como `PERMISSION_DENIED` (`SECURITY`/`WARNING`/`BLOCKED`, solo usuarios autenticados) y exportar el log genera `AUDIT_EXPORT` con actor, formato y filtros (`SECURITY`/`WARNING`).
+- El evento de socket `auditLog:created` transporta la categoría y el frontend solo invalida los indicadores de marcajes ante filas `CTRL_HOURS`.
 - `GET /api/audit-logs` filtra por fecha, actor, categoría, severidad y texto.
 - `GET /api/audit-logs/export` exporta el resultado filtrado.
-- `POST /api/audit-logs/cleanup` rota logs antiguos por meses.
+- `POST /api/audit-logs/cleanup` rota logs antiguos por meses según la política de retención por categoría (spec 155): `CTRL_HOURS` tiene piso legal de 60 meses aunque se pida una ventana menor; categorías administrativas 3 meses, de infraestructura 2 meses, catch-all de 3 meses para categorías desconocidas o nulas.
 - Los cambios de turnos, patrones, usuarios, configuración y registros de tiempo quedan auditados.
 - Los errores HTTP 5xx también se registran con `requestId`.
 
