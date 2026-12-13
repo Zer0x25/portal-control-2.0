@@ -179,6 +179,12 @@ jobs:
       - name: Check wiki structure
         run: npm run wiki:check
 
+      - name: Validate wiki drift tooling
+        run: node --test scripts/wiki-drift.test.cjs
+
+      - name: Check generated wiki sections are fresh
+        run: npm run wiki:generated:check
+
       # `npx --yes` descarga prettier en cada corrida (~15 s). El cache de npm
       # conserva el tarball entre corridas; el job no instala dependencias.
       - name: Cache prettier download
@@ -191,6 +197,34 @@ jobs:
 
       - name: Check Prettier formatting (docs/adr, specs, .agents, wiki, AGENTS.md)
         run: npx --yes prettier@3.9.9 --check "docs/adr/*.md" "specs/**/*.md" ".agents/**/*.md" "wiki/**/*.md" "AGENTS.md"
+
+  # Anti-deriva de la wiki (spec 152 / ADR-0042): un PR que toca archivos
+  # relevantes sin tocar wiki/ falla y lista las paginas a revisar. Bypass
+  # auditable: label `wiki-not-required` (WIKI_DRIFT_BYPASS=1 via env).
+  wiki-drift:
+    name: Wiki drift gate
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Check wiki drift
+        env:
+          WIKI_DRIFT_BYPASS: ${{ contains(github.event.pull_request.labels.*.name, 'wiki-not-required') && '1' || '0' }}
+        run: node scripts/wiki-drift.cjs --base "origin/${{ github.base_ref }}" --head HEAD
 
   verify-backend:
     name: Verify backend
