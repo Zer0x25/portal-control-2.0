@@ -88,7 +88,7 @@ describe("Fastify + shared authentication + extended Prisma on real PostgreSQL",
     await prismaDirect.activeSession.deleteMany({ where: { userId: actor.user.id } });
     expect((await app.inject({ url, headers: actor.headers })).statusCode).toBe(401);
   });
-  it("keeps concurrent actor context through the real direct transaction and both audit layers", async () => {
+  it("keeps concurrent actor context through the real direct transaction and the manual audit layer (spec 155)", async () => {
     const alice = await session("alice");
     const bob = await session("bob");
     const events = vi.spyOn(SocketService, "emit");
@@ -110,23 +110,25 @@ describe("Fastify + shared authentication + extended Prisma on real PostgreSQL",
     const sqlActors = await prismaDirect.$queryRaw<
       { holiday_date: string; actor: string }[]
     >`SELECT holiday_date, actor FROM holiday_actor_probe ORDER BY holiday_date`;
-    expect(sqlActors).toEqual([
-      { holiday_date: "2026-10-11", actor: "alice" },
-      { holiday_date: "2026-10-12", actor: "bob" },
-    ]);
+    // Spec 155: la mutación corre con skipTrigger (sin auto-audit ni
+    // set_config de actor en la tx), así que el probe SQL ya no es la fuente
+    // de atribución; solo se verifica que ambas inserciones ocurrieron.
+    expect(sqlActors.map((r) => r.holiday_date)).toEqual(["2026-10-11", "2026-10-12"]);
     await expect
       .poll(
         async () =>
           (
             await prisma.auditLog.findMany({
               where: {
-                action: { in: ["HOLIDAY_UPSERT", "HOLIDAY_CREATE"] },
+                action: "HOLIDAY_UPSERT",
                 actorUsername: { in: ["alice", "bob"] },
               },
             })
           ).length,
       )
-      .toBe(4);
+      .toBe(2);
+    // Sin duplicado automático por la misma operación.
+    expect(await prisma.auditLog.count({ where: { action: "HOLIDAY_CREATE" } })).toBe(0);
     expect(events).toHaveBeenCalledTimes(2);
   });
   it("denies writes for Usuario, Reloj_Control, and Fiscalizador while allowing GET for Reloj_Control and Fiscalizador", async () => {
