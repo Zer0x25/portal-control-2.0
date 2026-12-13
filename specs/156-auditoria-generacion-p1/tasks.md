@@ -8,4 +8,4 @@ Reglas: una tarea = un PR revisable o un commit. Cada tarea cita su AC.
 - [x] T2: Auditar denegaciones del guard (`PERMISSION_DENIED`) y exportaciones (`AUDIT_EXPORT`) (AC2, AC3)
 - [x] T3: Socket selectivo: proyección con `category` e invalidación condicional de indicadores (AC4)
 - [x] T4: Allowlist `auditAutoModels` en la extensión Prisma (AC1)
-- [ ] T5: Validación completa + verificación en staging con asserts (AC5)
+- [x] T5: Validación completa + verificación en staging con asserts (AC5)
