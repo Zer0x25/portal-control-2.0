@@ -5,7 +5,7 @@ import {
   AUDIT_RETENTION_POLICY,
   isAuditCategory,
   toAuditCategory,
-} from "../../src/services/auditCategories";
+} from "../../src/utils/auditCategories";
 
 describe("auditCategories taxonomy (spec 155)", () => {
   it("defines a closed, duplicate-free canonical category list", () => {

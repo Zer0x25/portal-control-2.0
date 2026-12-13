@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { ulid } from "ulid";
 import { SocketService } from "./socketService";
 import { auditService } from "./auditService";
+import { toAuditCategory } from "../utils/auditCategories";
 import { UserRole, Prisma } from "../generated/prisma/client";
 import { ForbiddenError, NotFoundError } from "../utils/AppError";
 import { requestContext } from "../utils/context";
@@ -300,7 +301,7 @@ export class UserService {
     id: ulid,
     withoutTriggers: (run) =>
       requestContext.run({ ...requestContext.getStore(), skipTrigger: true }, run),
-    audit: (entry) => auditService.log(entry),
+    audit: (entry) => auditService.log({ ...entry, category: toAuditCategory(entry.category) }),
     emit: (user) => SocketService.emit("user:updated", user),
     forbidden: (message) => new ForbiddenError(message),
   } satisfies UserFlowDependencies);

@@ -30,7 +30,7 @@ categorías sin regla de purga (`SHIFT_MGMT`, `SYSTEM_ERROR`).
    `auditIgnoredModels` y nunca generan auditoría automática. Los jobs de
    mantenimiento corren bajo `skipTrigger`.
 2. **Taxonomía cerrada y única.** `AUDIT_CATEGORIES`
-   (`backend/src/services/auditCategories.ts`) es la lista canónica de
+   (`backend/src/utils/auditCategories.ts`) es la lista canónica de
    categorías de escritura; deriva el tipo `AuditCategory` usado por
    `auditService` y la extensión. `SEGURIDAD` queda como alias legado solo
    para lectura/purga histórica. Las acciones son constantes estilo
@@ -74,6 +74,6 @@ Negativas / costos aceptados:
 ## Referencias
 
 - `specs/155-auditoria-generacion-hardening/spec.md` — criterios AC1–AC7.
-- `backend/src/services/auditCategories.ts` — taxonomía y retención.
+- `backend/src/utils/auditCategories.ts` — taxonomía y retención.
 - `backend/src/services/db.ts` — `auditIgnoredModels` y auto-auditoría.
 - ADR-0037 (spec 128) — origen del tracker de uso de permisos.

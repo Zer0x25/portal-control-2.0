@@ -5,7 +5,11 @@ import { SocketService } from "./socketService";
 import { AppError } from "../utils/AppError";
 import { toCaughtError } from "../utils/caughtError";
 import { endOfBusinessDayCL, isBusinessDateCL, parseBusinessDateCL } from "../utils/timePolicy";
-import { AUDIT_RETENTION_POLICY, toAuditCategory, type AuditCategory } from "./auditCategories";
+import {
+  AUDIT_RETENTION_POLICY,
+  toAuditCategory,
+  type AuditCategory,
+} from "../utils/auditCategories";
 import { logger } from "../utils/logger";
 
 let auditWriteFailures = 0;

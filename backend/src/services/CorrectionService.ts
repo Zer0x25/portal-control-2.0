@@ -1,5 +1,5 @@
 import prisma, { withDirectTransaction } from "./db";
-import type { AuditCategory } from "./auditCategories";
+import type { AuditCategory } from "../utils/auditCategories";
 import { ACCOUNTING_TRANSACTION_OPTIONS } from "./accountingTransaction";
 import { SocketService } from "./socketService";
 import { OvertimeValidationService } from "./OvertimeValidationService";

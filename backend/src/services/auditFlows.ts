@@ -4,7 +4,7 @@ import { securityAuditService } from "./securityAuditService";
 import { integrityStatusService } from "./integrityStatusService";
 import { streamAuditExport } from "./auditExport";
 import { logger } from "../utils/logger";
-import { toAuditCategory } from "./auditCategories";
+import { toAuditCategory } from "../utils/auditCategories";
 export const auditFlows = createAuditFlows({
   list: (filters) => auditService.getLogs(filters),
   // La categoría viene de HTTP (string libre): se normaliza a la taxonomía cerrada.

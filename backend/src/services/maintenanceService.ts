@@ -1,6 +1,6 @@
 import prisma, { withDirectTransaction } from "./db";
 import { subMonths } from "date-fns";
-import { ALL_KNOWN_AUDIT_CATEGORIES, AUDIT_RETENTION_POLICY } from "./auditCategories";
+import { ALL_KNOWN_AUDIT_CATEGORIES, AUDIT_RETENTION_POLICY } from "../utils/auditCategories";
 import { ulid } from "ulid";
 import { AuthService } from "./AuthService";
 import { ForbiddenError, ConflictError } from "../utils/AppError";

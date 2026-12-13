@@ -5,6 +5,7 @@ import { AuthService } from "./AuthService";
 import { getChileDateISO } from "../utils/timeUtils";
 import { requestContext } from "../utils/context";
 import { auditService } from "./auditService";
+import { toAuditCategory } from "../utils/auditCategories";
 import { SocketService } from "./socketService";
 export const recordFlows = createRecordFlows({
   service: {
@@ -30,6 +31,6 @@ export const recordFlows = createRecordFlows({
   businessDate: getChileDateISO,
   withoutTriggers: (run) =>
     requestContext.run({ ...requestContext.getStore(), skipTrigger: true }, run),
-  audit: (entry) => auditService.log(entry),
+  audit: (entry) => auditService.log({ ...entry, category: toAuditCategory(entry.category) }),
   emit: (event, payload) => SocketService.emit(event, payload),
 });

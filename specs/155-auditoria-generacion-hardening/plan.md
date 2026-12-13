@@ -13,7 +13,7 @@ Spec: `./spec.md`. Constitución: `../constitution.md`.
    `MonthlyEmployeeStats` entran a `auditIgnoredModels` (sesiones legadas y
    caché estadística derivada: bookkeeping).
 2. **Taxonomía y retención (AC3, AC4):** nueva constante
-   `backend/src/services/auditCategories.ts` con `AUDIT_CATEGORIES`, alias
+   `backend/src/utils/auditCategories.ts` con `AUDIT_CATEGORIES`, alias
    legado `SEGURIDAD`, y la política de retención declarativa. La usan la
    extensión Prisma (categoría por modelo tipada), `auditService`, y
    `maintenanceService` (buckets + catch-all desconocido/`null` >3 meses).
@@ -37,7 +37,7 @@ Spec: `./spec.md`. Constitución: `../constitution.md`.
 | Archivo                                                          | Cambio                                                                  |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | `backend/src/services/db.ts`                                     | `Session`/`MonthlyEmployeeStats` ignorados; categoría tipada            |
-| `backend/src/services/auditCategories.ts`                        | Nueva: taxonomía canónica + política de retención                       |
+| `backend/src/utils/auditCategories.ts`                           | Nueva: taxonomía canónica + política de retención                       |
 | `backend/src/services/auditService.ts`                           | `logger` + contador de fallos; piso 5 años en `cleanup`; tipo categoría |
 | `backend/src/services/maintenanceService.ts`                     | Retención desde política única + catch-all, bajo `skipTrigger`          |
 | `backend/src/modules/users/application/flows.ts`                 | Dep `withoutTriggers` alrededor de create/update/delete                 |

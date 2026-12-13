@@ -1,5 +1,5 @@
 import type { Prisma } from "../../generated/prisma/client";
-import type { AuditCategory } from "../auditCategories";
+import type { AuditCategory } from "../../utils/auditCategories";
 import type prisma from "../db";
 import { NotFoundError, ValidationError } from "../../utils/AppError";
 import {

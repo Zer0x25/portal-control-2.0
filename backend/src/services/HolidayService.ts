@@ -2,6 +2,7 @@ import prisma from "./db";
 import { ulid } from "ulid";
 import { SocketService } from "./socketService";
 import { auditService } from "./auditService";
+import { toAuditCategory } from "../utils/auditCategories";
 import { toBusinessDateChile } from "../utils/timeUtils";
 import {
   createGetHolidays,
@@ -84,7 +85,7 @@ export class HolidayService {
       ),
       id: () => ulid(),
       year: () => new Date().getFullYear(),
-      audit: (entry) => auditService.log(entry),
+      audit: (entry) => auditService.log({ ...entry, category: toAuditCategory(entry.category) }),
       emit: (payload) => SocketService.emit("holiday:updated", payload),
     });
   }

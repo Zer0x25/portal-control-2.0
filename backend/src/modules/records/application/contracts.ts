@@ -1,5 +1,3 @@
-import type { AuditCategory } from "../../../services/auditCategories";
-
 export const MAX_BULK_TIME_RECORDS = 500;
 export type AnomalyResolution =
   "ABSENCE_MARK" | "SHIFT_HOURS_ACK" | "PERMIT_MARK" | "DAY_OFF_MARK" | "VACATION_MARK";
@@ -129,7 +127,7 @@ export interface RecordFlowDependencies<
   audit(entry: {
     actorUsername: string;
     action: string;
-    category: AuditCategory;
+    category: string;
     severity: "INFO" | "WARNING";
     outcome?: string;
     details: Record<string, unknown>;

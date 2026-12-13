@@ -3,7 +3,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { requestContext } from "../utils/context";
 import { SocketService } from "./socketService";
-import type { AuditCategory } from "./auditCategories";
+import type { AuditCategory } from "../utils/auditCategories";
 import { logger } from "../utils/logger";
 
 const prismaLogConfig: Prisma.PrismaClientOptions["log"] = ["error", "warn"];

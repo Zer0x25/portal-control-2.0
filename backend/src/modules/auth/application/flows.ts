@@ -1,4 +1,3 @@
-import type { AuditCategory } from "../../../services/auditCategories";
 import {
   AuthError,
   ForbiddenError,
@@ -67,7 +66,7 @@ export interface AuthFlowDependencies {
   audit(entry: {
     actorUsername: string;
     action: string;
-    category: AuditCategory;
+    category: string;
     severity: "INFO" | "WARNING";
     outcome: "SUCCESS" | "FAILURE";
     details?: Record<string, unknown>;
