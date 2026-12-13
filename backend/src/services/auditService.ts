@@ -6,6 +6,14 @@ import { AppError } from "../utils/AppError";
 import { toCaughtError } from "../utils/caughtError";
 import { endOfBusinessDayCL, isBusinessDateCL, parseBusinessDateCL } from "../utils/timePolicy";
 import { AUDIT_RETENTION_POLICY, toAuditCategory, type AuditCategory } from "./auditCategories";
+import { logger } from "../utils/logger";
+
+let auditWriteFailures = 0;
+
+/** Fallos de escritura de auditoría manual acumulados en este proceso (spec 155). */
+export function getAuditWriteFailureCount(): number {
+  return auditWriteFailures;
+}
 
 interface AuditLogEntry {
   actorUsername: string;
@@ -82,8 +90,9 @@ export const auditService = {
         metadata: safe.metadata,
       });
     } catch (error) {
-      console.error("Error creating audit log:", error);
-      // Don't throw - audit logging should not break main flow
+      // No propagar: la auditoría nunca debe romper el flujo principal.
+      auditWriteFailures += 1;
+      logger.error("Error creating audit log", error, { action: entry.action });
     }
   },
 

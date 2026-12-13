@@ -226,6 +226,7 @@ model AuditLog {
   @@index([category])
   @@index([severity, action])
   @@index([actorUsername])
+  @@index([action, timestamp(sort: Desc)], map: "audit_logs_action_timestamp_idx")
   @@map("audit_logs")
 }
 
