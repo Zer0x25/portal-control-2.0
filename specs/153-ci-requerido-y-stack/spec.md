@@ -99,7 +99,7 @@ gate`, `changes`, algún `Verify` que corrió o `Stack config` falló o
       contratos: en push a `main` el agregador y stack no corren (solo
       gates, como ADR-0013), confirmado por las condiciones `if` de los
       jobs nuevos.
-- [ ] AC8: `pin-stack-images` ya no pushea a `main`: crea una rama por
+- [x] AC8: `pin-stack-images` ya no pushea a `main`: crea una rama por
       release con el `compose.yaml` pineado y abre el PR de pinneo con
       label `wiki-not-required`; si no hay diff de digests no abre nada.
       Verificado con `actionlint` y leyendo el job (el primer uso real es

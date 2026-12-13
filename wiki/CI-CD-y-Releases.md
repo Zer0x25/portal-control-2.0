@@ -87,12 +87,12 @@ La ruleset `main protection` exige el job `Wiki drift gate` y el check agregador
 
 `deploy.yml` trabaja con imágenes inmutables y un staging aislado:
 
-| Etapa              | Qué hace                                                                                 |
-| :----------------- | :--------------------------------------------------------------------------------------- |
-| `build`            | Construye backend, frontend y gateway para `amd64` una sola vez y archiva los candidatos |
-| `test-and-publish` | Carga exactamente esos candidatos, levanta un stack aislado y corre el gate funcional    |
-| `publish-arm64`    | Construye `arm64` y publica los manifiestos multi-arch en GHCR                           |
-| `pin-stack-images` | Fija los digests publicados en `compose.yaml` y commitea con `[skip ci]`                 |
+| Etapa              | Qué hace                                                                                         |
+| :----------------- | :----------------------------------------------------------------------------------------------- |
+| `build`            | Construye backend, frontend y gateway para `amd64` una sola vez y archiva los candidatos         |
+| `test-and-publish` | Carga exactamente esos candidatos, levanta un stack aislado y corre el gate funcional            |
+| `publish-arm64`    | Construye `arm64` y publica los manifiestos multi-arch en GHCR                                   |
+| `pin-stack-images` | Fija los digests publicados en `compose.yaml` y abre un PR de pinneo (label `wiki-not-required`) |
 
 Reglas del pipeline:
 
@@ -100,7 +100,7 @@ Reglas del pipeline:
 - El gate funcional es bloqueante; la regresión visual es diagnóstica y no bloquea el release.
 - El staging usa `compose.staging.yaml` + `compose.images.yaml`, credenciales efímeras y un único puerto local.
 - Las imágenes se referencian por `@sha256`, nunca por tag mutable.
-- `pin-stack-images` solo escribe si el digest cambió; el commit usa `chore(deploy): pin validated image digests [skip ci]`.
+- `pin-stack-images` solo actúa si algún digest cambió y abre un PR `chore(deploy): pin validated image digests` desde una rama única por release (spec 153): el push directo a `main` lo rechaza la ruleset (GH013, release `v8.53.0`). Al mergear ese PR se deja el trailer `Wiki-not-required:` en el merge commit.
 - El deploy no corre en cada push a `main`: solo con tag o disparo manual.
 
 ### Disparo manual

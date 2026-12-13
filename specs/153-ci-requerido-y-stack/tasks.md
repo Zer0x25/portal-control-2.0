@@ -11,4 +11,4 @@ Reglas: una tarea = un PR revisable o un commit. Cada tarea cita su AC.
 - [x] T5: validaciones locales (actionlint si disponible, spec/docs/wiki checks, Prettier) (AC6)
 - [ ] T6: sumar `CI requerido` a la ruleset `main protection` con el CI del PR en verde y verificar por API (AC2)
 - [ ] T7: abrir PR, esperar CI completo y mergear a `main`
-- [ ] T8: rediseñar `pin-stack-images` a PR por release en `deploy.yml` (AC8)
+- [x] T8: rediseñar `pin-stack-images` a PR por release en `deploy.yml` (AC8)
