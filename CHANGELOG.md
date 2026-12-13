@@ -1,5 +1,13 @@
 # Changelog
 
+## [8.53.2](https://github.com/Zer0x25/portal-control-2.0/compare/v8.53.1...v8.53.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* **ci:** conceder id-token y attestations al llamar deploy.yml ([64a0774](https://github.com/Zer0x25/portal-control-2.0/commit/64a077498c420ee4cf6bc45a819b614bd40dba21))
+* **ci:** conceder id-token y attestations al llamar deploy.yml ([d8e6ee6](https://github.com/Zer0x25/portal-control-2.0/commit/d8e6ee6c5fcf05b3aa36189fb4a1ea67ae7d66c2))
+
 ## [8.53.1](https://github.com/Zer0x25/portal-control-2.0/compare/v8.53.0...v8.53.1) (2026-12-13)
 
 
