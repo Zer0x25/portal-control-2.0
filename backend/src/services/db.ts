@@ -90,6 +90,21 @@ export async function withDirectTransaction<T>(
   }, options);
 }
 
+/**
+ * Modelos de bookkeeping interno cuyas mutaciones no generan AuditLog ni
+ * evento socket. `PermissionUsage` (spec 128) se vuelca cada 60 s: auditarlo
+ * emitía `auditLog:created`, el frontend refetcheaba `/api/audit-logs` y el
+ * guard volvía a registrar `audit.read` en un bucle.
+ */
+export const auditIgnoredModels: readonly string[] = [
+  "AuditLog",
+  "ActiveSession",
+  "SystemConfig",
+  "SeedingJob",
+  "SeedingJobLog",
+  "PermissionUsage",
+];
+
 function createExtendedClient(client: PrismaClient) {
   return client.$extends({
     query: {
@@ -113,13 +128,7 @@ function createExtendedClient(client: PrismaClient) {
           const context = requestContext.getStore();
           const username = context?.username || "SYSTEM";
 
-          const ignoredModels = [
-            "AuditLog",
-            "ActiveSession",
-            "SystemConfig",
-            "SeedingJob",
-            "SeedingJobLog",
-          ];
+          const ignoredModels = auditIgnoredModels;
 
           if (isMutation && !context?.skipTrigger) {
             // Use the direct connection for transaction-scoped audit variables and interactive safety.

@@ -4,6 +4,7 @@ import {
   resolvePoolMax,
   withDirectTransaction,
   prismaDirect,
+  auditIgnoredModels,
 } from "../../src/services/db";
 import { requestContext } from "../../src/utils/context";
 
@@ -59,6 +60,31 @@ describe("db connection and pool configuration (anti-regression)", () => {
     it("guarantees a minimum pool size of 1", () => {
       expect(resolvePoolMax("0")).toBe(10); // "0" evaluates falsy in || defaultValue -> 10
       expect(resolvePoolMax("-5")).toBe(1); // Math.max(-5, 1) -> 1
+    });
+  });
+
+  describe("auditIgnoredModels", () => {
+    it("excludes PermissionUsage so its 60s flush does not emit PERMISSIONUSAGE_UPSERT audits", () => {
+      // Regression: auditar el upsert emitía `auditLog:created`, el frontend
+      // refetcheaba /api/audit-logs y el guard volvía a registrar `audit.read`.
+      expect(auditIgnoredModels).toContain("PermissionUsage");
+    });
+
+    it("keeps the pre-existing internal models excluded", () => {
+      for (const model of [
+        "AuditLog",
+        "ActiveSession",
+        "SystemConfig",
+        "SeedingJob",
+        "SeedingJobLog",
+      ]) {
+        expect(auditIgnoredModels).toContain(model);
+      }
+    });
+
+    it("does not exclude domain models that must stay audited", () => {
+      expect(auditIgnoredModels).not.toContain("Holiday");
+      expect(auditIgnoredModels).not.toContain("User");
     });
   });
 
