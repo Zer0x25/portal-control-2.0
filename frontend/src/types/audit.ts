@@ -1,6 +1,6 @@
 import { Syncable } from "./common";
 
-// Espejo de AUDIT_CATEGORIES (backend/src/services/auditCategories.ts, spec 155);
+// Espejo de AUDIT_CATEGORIES (backend/src/utils/auditCategories.ts, spec 155);
 // "SEGURIDAD" se conserva solo para filas históricas previas a la unificación.
 export type AuditLogCategory =
   | "AUTH"
