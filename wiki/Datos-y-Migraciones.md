@@ -31,7 +31,7 @@ PgBouncer en transaction mode no preserva estado de sesión entre transacciones.
 - Toda transacción interactiva o que use `set_config` pasa por `withDirectTransaction` de `backend/src/services/db.ts`.
 - El runtime usa un pool `pg` propio (máximo 10 por defecto, ajustable con `DB_POOL_MAX`).
 - El pool directo es independiente (`DB_DIRECT_POOL_MAX`) y solo se crea si `DIRECT_URL` existe.
-- El cliente Prisma se extiende (`$extends`) para auditar mutaciones y sellar la integridad de los registros.
+- El cliente Prisma se extiende (`$extends`) para auditar mutaciones y sellar la integridad de los registros. El auto-audit es una allowlist de dominio (spec 156): solo `TimeRecord`, `Employee`, `ShiftPattern`, `AssignedShift`, `CorrectionRequest`, `LeaveRecord`, `ShiftReport` y `MeterReading`; los modelos de bookkeeping (`PermissionUsage`, `Session`, `MonthlyEmployeeStats`, `AuditLog`, seeds) nunca auditan. Los flujos con auditoría manual rica corren bajo `skipTrigger`/`withoutTriggers` (fuente única por evento, spec 155).
 
 `prisma.config.ts` lee `DIRECT_URL` para todo comando del CLI. En producción, el entrypoint ejecuta `migrate deploy` y `seed` con `DATABASE_URL=$DIRECT_URL`, y luego arranca el servidor con la URL de PgBouncer.
 
@@ -56,7 +56,8 @@ Los nombres de tabla y columna están mapeados a `snake_case`; los enums (`UserR
 - El sello es una cadena por empleado: cada mutación recalcula el hash y encadena el anterior.
 - `timeRecordIntegrityService` verifica la cadena por lotes y registra auditoría; `securityAuditService` expone la verificación global.
 - Triggers PostgreSQL escriben en `audit_logs` para `employees`, `system_configs` y `time_records` con `SYSTEM_DB_TRIGGER`.
-- La aplicación agrega auditoría de dominio con `actorUsername`, categoría, severidad y resultado.
+- La aplicación agrega auditoría de dominio con `actorUsername`, categoría, severidad y resultado. Las categorías son un conjunto cerrado (`backend/src/utils/auditCategories.ts`) y la retención por categoría la aplica `rotateAuditLogs` desde esa misma política: piso legal de 60 meses para `CTRL_HOURS`, 3 meses administrativas, 2 meses de infraestructura y catch-all de 3 meses.
+- Un fallo al escribir una fila de auditoría desde `auditService.log` se registra y se cuenta, pero nunca rompe la operación de negocio.
 - `DISABLE_INTEGRITY_AUDIT=true` pausa la auditoría automática; debe usarse solo en desarrollo.
 
 ## Migraciones

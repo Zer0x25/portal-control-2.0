@@ -525,7 +525,7 @@ export class ClosureValidationService {
 
       await prisma.auditLog.create({
         data: {
-          category: "SEGURIDAD",
+          category: "SECURITY",
           action: "DETECCION_BLOQUEO_PROACTIVA",
           details: `ATENCIÓN: El periodo ${targetYear}-${targetMonth} contiene ${blocks.total} ítems pendientes. El cierre incondicional se aplicará en el primer día del mes.`,
           severity: "WARNING",

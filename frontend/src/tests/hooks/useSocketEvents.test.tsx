@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   state: {
@@ -88,5 +88,48 @@ it("ignores auth:force_logout when already unauthenticated and dispatches unauth
   expect(mocks.state.addToast).toHaveBeenCalledTimes(1);
 
   window.removeEventListener("unauthorized", unauthorizedListener);
+  unmount();
+});
+
+it("invalidates record indicators only for CTRL_HOURS or category-less audit events (spec 156)", async () => {
+  mocks.connect.mockReturnValue(mocks.socket);
+  mocks.state.currentUser = { id: "owner", mustChangePassword: false };
+  mocks.state.isAuthenticated = true;
+
+  const { unmount } = renderHook(() => useSocketEvents());
+  await waitFor(() => expect(mocks.connect).toHaveBeenCalledTimes(1));
+
+  const createdCall = mocks.socket.on.mock.calls.find(([event]) => event === "auditLog:created");
+  expect(createdCall).toBeDefined();
+  const handler = createdCall![1] as (payload?: unknown) => void;
+  const invalidatedKeys = () =>
+    mocks.invalidate.mock.calls.map(([arg]) => (arg as { queryKey: readonly string[] }).queryKey);
+
+  vi.useFakeTimers();
+  try {
+    handler({ changed: true, category: "AUTH" });
+    act(() => {
+      vi.advanceTimersByTime(1100);
+    });
+    expect(invalidatedKeys()).toContainEqual(["auditLogs"]);
+    expect(invalidatedKeys()).not.toContainEqual(["timeRecords", "indicators"]);
+
+    handler({ changed: true, category: "CTRL_HOURS" });
+    act(() => {
+      vi.advanceTimersByTime(1100);
+    });
+    expect(invalidatedKeys()).toContainEqual(["timeRecords", "indicators"]);
+
+    handler({ changed: true });
+    act(() => {
+      vi.advanceTimersByTime(1100);
+    });
+    const indicatorCalls = invalidatedKeys().filter(
+      (key) => key[0] === "timeRecords" && key[1] === "indicators",
+    );
+    expect(indicatorCalls.length).toBeGreaterThanOrEqual(2);
+  } finally {
+    vi.useRealTimers();
+  }
   unmount();
 });

@@ -2,6 +2,7 @@ import prisma from "./db";
 import { ulid } from "ulid";
 import { SocketService } from "./socketService";
 import { auditService } from "./auditService";
+import { toAuditCategory } from "../utils/auditCategories";
 import { toBusinessDateChile } from "../utils/timeUtils";
 import {
   createGetHolidays,
@@ -12,6 +13,7 @@ import {
   type HolidayOptions,
 } from "../modules/holidays";
 import { logger } from "../utils/logger";
+import { requestContext } from "../utils/context";
 
 /** Payload fields `upsertHoliday` reads. */
 export interface HolidayUpsertData {
@@ -52,12 +54,28 @@ export class HolidayService {
 
   private commands() {
     return createHolidayCommands({
+      // Los comandos ya auditan manual (HOLIDAY_*); sin skipTrigger la
+      // extensión duplicaría cada escritura (spec 155).
+      // Ojo: las queries Prisma son thenables perezosos (se ejecutan al
+      // await); el await debe quedar DENTRO del run o la extensión no ve el skip.
       repository: createPrismaHolidayCommands({
-        create: (args) => prisma.holiday.create(args),
-        update: (args) => prisma.holiday.update(args),
-        upsert: (args) => prisma.holiday.upsert(args),
+        create: (args) =>
+          requestContext.run({ ...requestContext.getStore(), skipTrigger: true }, async () => {
+            return await prisma.holiday.create(args);
+          }),
+        update: (args) =>
+          requestContext.run({ ...requestContext.getStore(), skipTrigger: true }, async () => {
+            return await prisma.holiday.update(args);
+          }),
+        upsert: (args) =>
+          requestContext.run({ ...requestContext.getStore(), skipTrigger: true }, async () => {
+            return await prisma.holiday.upsert(args);
+          }),
         findUnique: (args) => prisma.holiday.findUnique(args),
-        delete: (args) => prisma.holiday.delete(args),
+        delete: (args) =>
+          requestContext.run({ ...requestContext.getStore(), skipTrigger: true }, async () => {
+            return await prisma.holiday.delete(args);
+          }),
       }),
       provider: createBoostrProvider(
         (input, init) =>
@@ -69,7 +87,7 @@ export class HolidayService {
       ),
       id: () => ulid(),
       year: () => new Date().getFullYear(),
-      audit: (entry) => auditService.log(entry),
+      audit: (entry) => auditService.log({ ...entry, category: toAuditCategory(entry.category) }),
       emit: (payload) => SocketService.emit("holiday:updated", payload),
     });
   }

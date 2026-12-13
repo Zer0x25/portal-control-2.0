@@ -3,6 +3,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { requestContext } from "../utils/context";
 import { SocketService } from "./socketService";
+import type { AuditCategory } from "../utils/auditCategories";
 import { logger } from "../utils/logger";
 
 const prismaLogConfig: Prisma.PrismaClientOptions["log"] = ["error", "warn"];
@@ -90,6 +91,43 @@ export async function withDirectTransaction<T>(
   }, options);
 }
 
+/**
+ * Modelos de bookkeeping interno cuyas mutaciones no generan AuditLog ni
+ * evento socket. `PermissionUsage` (spec 128) se vuelca cada 60 s: auditarlo
+ * emitía `auditLog:created`, el frontend refetcheaba `/api/audit-logs` y el
+ * guard volvía a registrar `audit.read` en un bucle.
+ */
+export const auditIgnoredModels: readonly string[] = [
+  "AuditLog",
+  "ActiveSession",
+  "SystemConfig",
+  "SeedingJob",
+  "SeedingJobLog",
+  "PermissionUsage",
+  // Sesiones legadas y caché estadística derivada: bookkeeping sin valor forense.
+  "Session",
+  "MonthlyEmployeeStats",
+];
+
+/**
+ * Únicos modelos con auto-auditoría de la extensión (spec 156, ADR-0046):
+ * red de seguridad sobre el dominio central (integridad horaria, personas,
+ * turnos, correcciones, ausencias, reportes) donde un writer extendido sin
+ * audit manual no debe quedar sin rastro — caso real: `ShiftPattern`, cuyo
+ * `logShiftPatternChange` no tiene callers. Todo lo demás audita manual o es
+ * bookkeeping (`auditIgnoredModels` manda: nunca audita).
+ */
+export const auditAutoModels: readonly string[] = [
+  "TimeRecord",
+  "Employee",
+  "ShiftPattern",
+  "AssignedShift",
+  "CorrectionRequest",
+  "LeaveRecord",
+  "ShiftReport",
+  "MeterReading",
+];
+
 function createExtendedClient(client: PrismaClient) {
   return client.$extends({
     query: {
@@ -113,13 +151,7 @@ function createExtendedClient(client: PrismaClient) {
           const context = requestContext.getStore();
           const username = context?.username || "SYSTEM";
 
-          const ignoredModels = [
-            "AuditLog",
-            "ActiveSession",
-            "SystemConfig",
-            "SeedingJob",
-            "SeedingJobLog",
-          ];
+          const ignoredModels = auditIgnoredModels;
 
           if (isMutation && !context?.skipTrigger) {
             // Use the direct connection for transaction-scoped audit variables and interactive safety.
@@ -144,12 +176,10 @@ function createExtendedClient(client: PrismaClient) {
 
                 // Audit after success (Application Level)
                 // WE DIRECTLY USE client to avoid circular dependency with auditService
-                if (!ignoredModels.includes(model)) {
-                  let category = "DATA";
-                  if (model === "User") category = "USER_MGMT";
+                if (auditAutoModels.includes(model) && !ignoredModels.includes(model)) {
+                  let category: AuditCategory = "DATA";
                   if (["TimeRecord", "AssignedShift", "ShiftPattern"].includes(model))
                     category = "CTRL_HOURS";
-                  if (model === "Holiday") category = "CONFIG";
 
                   const details = {
                     model,

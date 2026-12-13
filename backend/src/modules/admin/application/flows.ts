@@ -128,7 +128,7 @@ export function createAdminFlows(deps: AdminDependencies) {
         await deps.audit({
           actorUsername,
           action: "RESTORE_BACKUP",
-          category: "CRITICAL",
+          category: "SECURITY",
           severity: "CRITICAL",
           details: { filename: input.filename, invalidatedSessions: invalidation.deletedCount },
         });
@@ -151,7 +151,7 @@ export function createAdminFlows(deps: AdminDependencies) {
       await deps.audit({
         actorUsername: actor(user),
         action: "RESTART_BACKEND",
-        category: "CRITICAL",
+        category: "SECURITY",
         severity: "CRITICAL",
         details: { reason: "User requested restart" },
       });

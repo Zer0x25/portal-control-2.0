@@ -12,12 +12,34 @@ const row: UserProjection = {
   updatedAt: new Date(0),
 };
 function fixture() {
+  const state = {
+    insideWithoutTriggers: false,
+    createRanInside: false,
+    updateRanInside: false,
+    deleteRanInside: false,
+  };
+  const withoutTriggers = vi.fn(async <T>(run: () => Promise<T>): Promise<T> => {
+    state.insideWithoutTriggers = true;
+    try {
+      return await run();
+    } finally {
+      state.insideWithoutTriggers = false;
+    }
+  });
   const repository = {
     list: vi.fn(async () => ({ users: [row], total: 1 })),
-    create: vi.fn(async () => row),
-    update: vi.fn(async () => row),
+    create: vi.fn(async () => {
+      state.createRanInside = state.insideWithoutTriggers;
+      return row;
+    }),
+    update: vi.fn(async () => {
+      state.updateRanInside = state.insideWithoutTriggers;
+      return row;
+    }),
     findUsername: vi.fn(async () => ({ username: "ana" })),
-    delete: vi.fn(async () => {}),
+    delete: vi.fn(async () => {
+      state.deleteRanInside = state.insideWithoutTriggers;
+    }),
   };
   const audit = vi.fn(async () => {});
   const emit = vi.fn();
@@ -27,7 +49,16 @@ function fixture() {
     audit,
     emit,
     hash,
-    flows: createUserFlows({ repository, audit, emit, hash, id: () => "new-id" }),
+    state,
+    withoutTriggers,
+    flows: createUserFlows({
+      repository,
+      audit,
+      emit,
+      hash,
+      id: () => "new-id",
+      withoutTriggers,
+    }),
   };
 }
 describe("Spec 012 shared users flows", () => {
@@ -50,6 +81,16 @@ describe("Spec 012 shared users flows", () => {
     expect(f.audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "USER_CREATE", actorUsername: "admin" }),
     );
+  });
+  it("runs mutations inside withoutTriggers so auto-audit does not duplicate the manual audit (spec 155)", async () => {
+    const f = fixture();
+    await f.flows.createUser({ username: "ana", role: "Usuario", password: "secret" }, "admin");
+    await f.flows.updateUser("u", { password: "changed" }, "admin");
+    await f.flows.deleteUser("u", "admin");
+    expect(f.withoutTriggers).toHaveBeenCalledTimes(3);
+    expect(f.state.createRanInside).toBe(true);
+    expect(f.state.updateRanInside).toBe(true);
+    expect(f.state.deleteRanInside).toBe(true);
   });
   it("password change clears forced flag unless explicitly overridden", async () => {
     const f = fixture();

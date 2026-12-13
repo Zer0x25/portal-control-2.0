@@ -50,8 +50,8 @@ describe("maintenanceService log rotation and cleanups (anti-regression)", () =>
 
     await maintenanceService.rotateAuditLogs();
 
-    // Verify 6 cleanups were triggered
-    expect(mockPrisma.auditLog.deleteMany).toHaveBeenCalledTimes(3);
+    // Verify cleanups were triggered (legal + admin + infra + catch-all)
+    expect(mockPrisma.auditLog.deleteMany).toHaveBeenCalledTimes(4);
     expect(mockPrisma.shiftReport.deleteMany).toHaveBeenCalledTimes(1);
     expect(mockPrisma.meterReading.deleteMany).toHaveBeenCalledTimes(1);
     expect(mockPrisma.activeSession.deleteMany).toHaveBeenCalledTimes(1);
@@ -71,8 +71,18 @@ describe("maintenanceService log rotation and cleanups (anti-regression)", () =>
         "DATA",
         "SECURITY",
         "SEGURIDAD",
+        "SHIFT_MGMT",
       ]),
     );
+
+    // Catch-all (spec 155): categoría desconocida o nula también purga
+    const fallbackCall = mockPrisma.auditLog.deleteMany.mock.calls.find((call) => {
+      const where = call[0]?.where;
+      return Array.isArray(where?.OR);
+    });
+    expect(fallbackCall).toBeDefined();
+    expect(JSON.stringify(fallbackCall![0].where)).toContain("notIn");
+    expect(JSON.stringify(fallbackCall![0].where)).toContain("CTRL_HOURS");
 
     // Check infrastructure query contains CTRL_INTERNO_DB
     const infraCall = mockPrisma.auditLog.deleteMany.mock.calls.find((call) => {
@@ -81,7 +91,7 @@ describe("maintenanceService log rotation and cleanups (anti-regression)", () =>
     });
     expect(infraCall).toBeDefined();
     expect(infraCall![0].where.category.in).toEqual(
-      expect.arrayContaining(["SYSTEM", "API", "CTRL_INTERNO_DB"]),
+      expect.arrayContaining(["SYSTEM", "API", "CTRL_INTERNO_DB", "SYSTEM_ERROR", "AUTH_ERROR"]),
     );
 
     // Check activeSessions cleanup deletes where expiresAt < now

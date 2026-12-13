@@ -5,6 +5,7 @@ import { userService } from "./UserService";
 import { withDirectTransaction } from "./db";
 import { requestContext } from "../utils/context";
 import { auditService } from "./auditService";
+import { toAuditCategory } from "../utils/auditCategories";
 import { SocketService } from "./socketService";
 
 export const employeeFlows = createEmployeeFlows({
@@ -48,7 +49,7 @@ export const employeeFlows = createEmployeeFlows({
   syncStatus: async (id, oldStatus, newStatus, name, rut) => {
     await employeeService.syncEmployeeStatus(id, oldStatus, newStatus, name, rut);
   },
-  audit: (entry) => auditService.log(entry),
+  audit: (entry) => auditService.log({ ...entry, category: toAuditCategory(entry.category) }),
   emit: (payload) => SocketService.emit("employee:updated", payload),
   emitForceLogout: ({ forceLogoutUserId, forceLogoutEmployeeId }) => {
     if (forceLogoutUserId) {

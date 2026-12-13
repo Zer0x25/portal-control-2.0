@@ -141,10 +141,15 @@ describe("Employee application contracts", () => {
       "actor",
     );
     expect(vi.mocked(f.deps.audit).mock.calls.map(([entry]) => entry.action)).toEqual([
-      "EMPLEADO_ESTADO_CAMBIADO: Archivado",
+      "EMPLEADO_ESTADO_CAMBIADO",
       "EMPLEADO_PIN_ACTUALIZADO",
       "EMPLEADO_ACTUALIZADO",
     ]);
+    // El estado variable viaja en details, no en el nombre de la acción (spec 155).
+    expect(vi.mocked(f.deps.audit).mock.calls[0][0].details).toMatchObject({
+      oldStatus: "Activo",
+      newStatus: "Archivado",
+    });
     expect(f.tx.ensureUser).not.toHaveBeenCalled();
     expect(f.tx.syncStatus).toHaveBeenCalledWith(row.id, "Activo", "Archivado", row.name, row.rut);
     expect(result).not.toHaveProperty("pin");

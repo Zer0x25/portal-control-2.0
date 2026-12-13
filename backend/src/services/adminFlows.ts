@@ -4,6 +4,7 @@ import { operationRuntime } from "./operationRuntime";
 import { createAdminFlows } from "../modules/admin";
 import { processAutoClosures, getAutoCloseDiagnosis } from "./autoCloseService";
 import { auditService } from "./auditService";
+import { toAuditCategory } from "../utils/auditCategories";
 import { backupService } from "./backupService";
 import { integrityStatusService } from "./integrityStatusService";
 import { backupHealthService } from "./backupHealthService";
@@ -20,7 +21,7 @@ import { permissionRouteIndex } from "../platform/fastify/permissions/routeIndex
 const permissionMatrixService = createPermissionMatrixService({
   client: prisma,
   withTransaction: (fn) => withDirectTransaction(fn),
-  audit: (entry) => auditService.log(entry),
+  audit: (entry) => auditService.log({ ...entry, category: toAuditCategory(entry.category) }),
   // Late-bound: el índice se puebla durante el registro de rutas de la app.
   routeIndex: () => permissionRouteIndex.routes,
 });
@@ -31,7 +32,7 @@ const flows = createAdminFlows({
   snapshot: () => integrityStatusService.getSnapshot(),
   autoClose: processAutoClosures,
   accountingClose: (actor) => closureValidationService.triggerAccountingAutoClosureNow(actor),
-  audit: (entry) => auditService.log(entry),
+  audit: (entry) => auditService.log({ ...entry, category: toAuditCategory(entry.category) }),
   resetPassword: (username, password, actor) =>
     userService.forceResetPassword(username, password, actor),
   purge: (input) => AuthService.purgeSessions(input),

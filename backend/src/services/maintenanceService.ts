@@ -1,9 +1,11 @@
 import prisma, { withDirectTransaction } from "./db";
-import { subYears, subMonths } from "date-fns";
+import { subMonths } from "date-fns";
+import { ALL_KNOWN_AUDIT_CATEGORIES, AUDIT_RETENTION_POLICY } from "../utils/auditCategories";
 import { ulid } from "ulid";
 import { AuthService } from "./AuthService";
 import { ForbiddenError, ConflictError } from "../utils/AppError";
 import { logger } from "../utils/logger";
+import { requestContext } from "../utils/context";
 
 /** Snapshot returned by {@link MaintenanceService.checkSystemHealth}. */
 type SystemHealthSummary = {
@@ -18,36 +20,54 @@ export class MaintenanceService {
    * @param years Number of years to keep logs for.
    */
   async rotateAuditLogs(): Promise<void> {
+    // La propia limpieza no se auto-audita (spec 155): sus deleteMany no deben
+    // generar filas *_DELETEMANY en audit_logs.
+    return requestContext.run(
+      {
+        ...requestContext.getStore(),
+        username: requestContext.getStore()?.username ?? "SYSTEM",
+        skipTrigger: true,
+      },
+      () => this.rotateAuditLogsInternal(),
+    );
+  }
+
+  private async rotateAuditLogsInternal(): Promise<void> {
     logger.info("Iniciando rotación de logs y datos operacionales");
     try {
       const now = new Date();
+      const policy = AUDIT_RETENTION_POLICY;
 
-      // 1. Control Horario (CTRL_HOURS) -> 5 años (Cumplimiento Legal)
-      const dateCtrlHours = subYears(now, 5);
+      // 1. Control Horario -> piso legal (5 años)
       const p1 = prisma.auditLog.deleteMany({
         where: {
-          category: "CTRL_HOURS",
-          timestamp: { lt: dateCtrlHours },
+          category: { in: [...policy.legalCategories] },
+          timestamp: { lt: subMonths(now, policy.legalMonths) },
         },
       });
 
-      // 2. Administración (OPERATIONS, CONFIG, USER_MGMT, AUTH, SEGURIDAD) -> 3 meses (Operativo)
-      const dateAdmin = subMonths(now, 3);
+      // 2. Administración -> 3 meses (incluye el legado SEGURIDAD)
       const p2 = prisma.auditLog.deleteMany({
         where: {
-          category: {
-            in: ["OPERATIONS", "CONFIG", "USER_MGMT", "AUTH", "DATA", "SECURITY", "SEGURIDAD"],
-          },
-          timestamp: { lt: dateAdmin },
+          category: { in: [...policy.adminCategories] },
+          timestamp: { lt: subMonths(now, policy.adminMonths) },
         },
       });
 
-      // 3. Infraestructura y Triggers DB (SYSTEM, API, CTRL_INTERNO_DB) -> 2 meses (Debugging)
-      const dateInfra = subMonths(now, 2);
+      // 3. Infraestructura y triggers DB -> 2 meses
       const p3 = prisma.auditLog.deleteMany({
         where: {
-          category: { in: ["SYSTEM", "API", "CTRL_INTERNO_DB"] },
-          timestamp: { lt: dateInfra },
+          category: { in: [...policy.infraCategories] },
+          timestamp: { lt: subMonths(now, policy.infraMonths) },
+        },
+      });
+
+      // 3b. Catch-all (spec 155): categoría desconocida o nula > fallbackMonths
+      // también purga, para que ninguna categoría futura quede retenida para siempre.
+      const p8 = prisma.auditLog.deleteMany({
+        where: {
+          timestamp: { lt: subMonths(now, policy.fallbackMonths) },
+          OR: [{ category: null }, { category: { notIn: [...ALL_KNOWN_AUDIT_CATEGORIES] } }],
         },
       });
 
@@ -79,12 +99,13 @@ export class MaintenanceService {
       });
 
       // Execute all cleanup tasks in parallel
-      const [r1, r2, r3, r4, r5, r6, r7] = await Promise.all([p1, p2, p3, p4, p5, p6, p7]);
+      const [r1, r2, r3, r4, r5, r6, r7, r8] = await Promise.all([p1, p2, p3, p4, p5, p6, p7, p8]);
 
       logger.info("Depuración de rotación de logs finalizada", {
         ctrlHours: r1.count,
         admin: r2.count,
         infra: r3.count,
+        unknownCategory: r8.count,
         shiftReport: r4.count,
         meterReading: r5.count,
         expiredSessions: r6.count,

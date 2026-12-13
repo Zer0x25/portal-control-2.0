@@ -169,6 +169,13 @@ export function createRealtimeProjector(sets: RealtimeRoleSets): RealtimeProject
     else if (["holiday:updated", "shiftPattern:updated", "config:updated"].includes(event))
       allowed = true;
     if (!allowed) return;
+    if (event === "auditLog:created") {
+      // Solo categoría gruesa (spec 156): permite invalidación selectiva en UI
+      // sin filtrar details ni campos del registro.
+      const payload: Payload = { changed: true };
+      if (typeof value.category === "string" && value.category) payload.category = value.category;
+      return { payload };
+    }
     return {
       payload: event === "quickNote:created" ? { changed: true, created: true } : { changed: true },
     };
