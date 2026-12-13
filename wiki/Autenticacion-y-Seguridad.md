@@ -94,7 +94,12 @@ Detalle de la decisión: ADR-0036 y spec 124 (enlaces en Referencias).
 
 ## Cierre contable
 
-`accounting_lock_date` en `SystemConfig` define el último periodo cerrado. Los servicios que mutan registros, turnos o configuraciones validan esa fecha y devuelven `LOCK_DATE_BLOCKED` cuando corresponde. El panel de gobernanza permite disparar el cierre contable automático y consultar su estado.
+`accounting_lock_date` en `SystemConfig` define el último periodo cerrado. Los servicios que mutan registros, turnos o configuraciones validan esa fecha y devuelven `LOCK_DATE_BLOCKED` cuando corresponde. El panel de gobernanza permite disparar el cierre contable automático y consultar su estado. Detalles vigentes (specs 149–150):
+
+- **Corte efectivo:** `GET /api/configs/accounting_lock_date` retorna el máximo entre el lock configurado y el piso rolling (un mes completo bloqueado siempre); la UI muestra el corte efectivo, no solo el configurado.
+- **Sin retroceso:** fijar manualmente un lock menor al vigente (o limpiarlo) responde 400; el lock solo avanza. No existe mecanismo de reapertura: un periodo cerrado es inmutable.
+- **Escrituras bajo lock:** guardar jornadas y resolver anomalías re-chequean el lock dentro de la transacción (advisory contable + re-check), de modo que un cierre concurrente no deja escrituras parciales; en periodo cerrado responden `403 RECORD_LOCKED`. El auto-cierre de turnos nunca muta jornadas bloqueadas.
+- **Correcciones al cerrar:** el cierre automático es diario e idempotente (fecha de Chile) y, en la misma transacción que avanza el lock, **expira las correcciones `pending` del periodo** como `rejected` con motivo de cierre contable, auditoría por solicitud y eventos post-commit. Re-dispararlo sana las pendientes atrapadas en periodos ya cerrados; el listado de correcciones anota `isRecordLocked` para que la UI no ofrezca Aprobarlas.
 
 ## Superficie pública y sanitización
 
@@ -121,4 +126,5 @@ La wiki y el repositorio son públicos. Por eso:
 - [ADR-0031: better-auth](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0031-better-auth.md)
 - [ADR-0034: renamespace de roles](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0034-renamespace-roles.md)
 - [ADR-0036: permisos RBAC híbridos](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0036-permisos-rbac.md)
+- [Spec 149: expiración de correcciones pendientes al cerrar](https://github.com/Zer0x25/portal-control-2.0/blob/main/specs/149-cierre-automatico-correcciones-pendientes/spec.md) y [spec 150: endurecimiento de locks de periodo](https://github.com/Zer0x25/portal-control-2.0/blob/main/specs/150-locks-periodo-cerrado-hardening/spec.md)
 - [Flujo de autenticación y MFA](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/flows/autenticacion-y-mfa.md)

@@ -9,7 +9,7 @@ Esta página reúne tableros, indicadores, reportes, correo, libro de novedades,
 | Dashboard operativo      | `#/dashboard`            | `Reloj_Control`, `Super_Administrador`, `Administrador` |
 | Dashboard de supervisión | `#/dashboard-supervisor` | `Supervisor`, `Super_Administrador`, `Administrador`    |
 
-El dashboard operativo depende de `control_interno` habilitado en configuración. Muestra KPIs, planificación diaria, anomalías y accesos rápidos. El dashboard de supervisión está orientado a cobertura, asistencia y turnos.
+El dashboard operativo depende de `control_interno` habilitado en configuración. Muestra KPIs, planificación diaria, anomalías y accesos rápidos. El dashboard de supervisión está orientado a cobertura, asistencia y turnos, e incluye la **bandeja de revisión de anomalías** (`?tab=reviews`, spec 146: revisión por `reviewReason` con conteos por grupo, rangos 7/30 días) y la pestaña Analytics con los KPIs operativos (spec 147).
 
 ## KPIs
 
@@ -20,12 +20,20 @@ El dashboard operativo depende de `control_interno` habilitado en configuración
 | `GET /api/kpis/overview`         | Tarjetas agregadas del periodo              |
 | `GET /api/kpis/anomalies`        | Anomalías de marcaje y asistencia           |
 | `GET /api/kpis/daily-planning`   | Planificación del día                       |
+| `POST /api/kpis/operational`     | Agregados operativos del periodo (spec 147) |
 
 - Los cálculos usan la vista materializada `monthly_employee_kpis` y caché mensual en `MonthlyEmployeeStats`.
 - `KpiSourceRevision` mantiene la revisión de las fuentes; la caché se invalida cuando cambia la revisión.
 - La vista se refresca en el mantenimiento diario.
 - Los indicadores incluyen horas trabajadas, atrasos, ausencias, cobertura y anomalías.
+- La agregación es **por día** (spec 143, ADR-0041): en jornadas multi-tramo se suman los tramos reales, la pauta se cuenta una vez y el atraso se evalúa contra la primera entrada; la matview agrega primero por día y después por mes.
 - Las exportaciones PDF/Excel usan los mismos filtros que la UI.
+
+### KPIs operativos
+
+`POST /api/kpis/operational` (spec 147) responde con los filtros KPI habituales (rango, área, empleado, jornada) y agrega: rechazos de marcación por motivo, jornadas abiertas sobre el umbral de auto-cierre, días multi-tramo, ausencias por tipo y conteos por `reviewReason`. La sección «KPIs operativos» vive en la pestaña Analytics del dashboard supervisor, con rangos rápidos de 7/30 días.
+
+Cada rechazo de punch se registra como evento `PUNCH_REJECTED` en `audit_logs` (motivo, empleado, origen y tipo forzado en `details`); si la auditoría falla, la respuesta al trabajador no se bloquea. Filtrar por `action=PUNCH_REJECTED` en el panel de auditoría reconstruye el detalle.
 
 ## Reportes
 
@@ -86,6 +94,14 @@ Las exportaciones se ejecutan con streaming y neutralizan fórmulas. El presupue
 - `SMTP_CONFIG` y `EMAIL_NOTIFICATION_RULES` son claves protegidas: se administran por sus endpoints, no por `/api/configs/:key`.
 - La configuración SMTP se enmascara al leerla.
 - `SMTP_ALLOW_INSECURE_TLS=true` solo debe usarse en redes internas con certificados no confiables.
+
+### Centro de correos y variables (UI)
+
+Desde la spec 151, `#/configuration` separa las pestañas **Variables** y **Centro de correos (Email)**:
+
+- El banner de estado SMTP distingue configurado / no configurado / error de conexión, con el CTA de arreglo contextual; el composer refleja el estado real y ya no ofrece un botón manual de verificación (el endpoint `POST /api/email/verify` sigue disponible).
+- Las reglas de notificación tienen seguimiento de cambios sin guardar, errores inline por regla y confirmación al descartar; nada se auto-asigna en silencio. Los destinatarios se administran en Variables («Central de Alertas Email»), enlazado desde el propio centro.
+- En Variables: validación inline junto al campo (vacío, duplicado, correo inválido, horas 1–168) y Enter para agregar; eliminar siempre visible (también en táctil) y elementos protegidos explicados; desactivar el Módulo Control Interno pide confirmación; los estados de carga no se pintan como listas vacías.
 
 ## Libro de novedades y notas
 

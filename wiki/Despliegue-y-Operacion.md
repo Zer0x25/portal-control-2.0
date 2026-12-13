@@ -86,10 +86,13 @@ No publiques `backend`, `frontend` ni `db` directamente a Internet. El único bo
 
 ## Rollback
 
-1. Vuelve al commit anterior de `compose.yaml` (digests previos) o define las variables `*_IMAGE` con el digest anterior.
+El procedimiento vigente y verificable (release/CD, pin de digests, backup, despliegue, verificación y evidencia del restore drill del 2026-12-11) es el runbook canónico [Despliegue y rollback](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/flows/despliegue-y-rollback.md). En resumen:
+
+1. **Solo imágenes** (sin migración nueva incompatible): vuelve al commit anterior de `compose.yaml` (digests previos) o define las variables `*_IMAGE` con el digest anterior.
 2. `docker compose pull`.
 3. `docker compose up -d`.
 4. Verifica `/api/health` y los logs.
+5. **Con restauración de base** (si el rollback de imagen no alcanza): restaura el respaldo previo en ventana de mantenimiento según el runbook, que incluye la evidencia del drill (dump restaurado en PostgreSQL desechable con conteos idénticos).
 
 Las migraciones de Prisma son hacia adelante; un rollback de imagen con una migración ya aplicada puede ser incompatible. Revisa el cambio de esquema antes de revertir.
 

@@ -63,7 +63,7 @@ Reglas:
 - No se permiten traslapes para el mismo empleado.
 - Las fechas deben ser válidas y ordenadas; no se aceptan rangos invertidos.
 - Al crear o extender un permiso se ajustan los registros de tiempo del periodo y se marcan con el tipo de permiso.
-- Un empleado con permiso vigente no puede marcar (`ON_LEAVE`).
+- Solo las ausencias de día completo bloquean el marcaje con `ON_LEAVE`: Licencia Médica, Vacaciones y Día Libre. Un Permiso Especial vigente (incluso de día completo) o un Feriado no impiden marcar; el punch procede y queda auditado (spec 142, ADR-0040).
 - La eliminación es soft delete y conserva historial.
 - Los cambios se auditan y emiten `leave:updated` por Socket.IO.
 

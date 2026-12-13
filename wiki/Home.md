@@ -93,4 +93,5 @@ El navegador recibe la SPA desde `frontend`; `/api`, `/api-docs` y `/socket.io` 
 - **Fastify es el único servidor HTTP.** Express está retirado; no se recrea.
 - **Fail-fast con secretos.** Sin `JWT_SECRET` o `SEED_ADMIN_PASSWORD` el arranque falla; no hay fallback débil.
 - **PgBouncer en transaction mode.** Las transacciones interactivas y `set_config` usan `withDirectTransaction` con `DIRECT_URL`.
-- **Docs as code.** ADRs, specs y esta wiki se revisan por PR. La wiki se publica desde `wiki/` al mergear a `main` ([ADR-0035](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0035-wiki-publicada-desde-wiki.md)).
+- **Docs as code.** ADRs, specs y esta wiki se revisan por PR. La wiki se publica desde `wiki/` al mergear a `main` ([ADR-0035](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0035-wiki-publicada-desde-wiki.md)) y se mantiene sin deriva con gate anti-deriva en PRs, secciones generadas desde las fuentes canónicas y un PR automático de deriva en `main` ([ADR-0042](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0042-wiki-sin-deriva.md)).
+- **La anomalía no bloquea.** El estado del día son ejes (`phase`, `absenceKind`, `reviewReason`) con derivación única en backend; la anomalía marca para revisión y nunca impide seguir marcando, incluso con varios tramos por día (ADR-0038…0041).

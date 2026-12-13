@@ -95,6 +95,15 @@ No se duplican colecciones remotas en Zustand. Las claves de query salen de `src
 
 Las rutas `#/dashboard`, `#/logbook`, `#/meter-readings` y `#/communications` solo se registran cuando `control_interno` está habilitado en configuración.
 
+## Registros, marcaje y supervisión (UI vigente)
+
+- **Filtros por ejes** (spec 145): Control horario filtra records por Fase (`phase`), Tipo de ausencia (`absenceKind`) y Motivo de revisión (`reviewReason`); el `status` legacy ya no es entrada de filtrado, solo etiqueta derivada si el payload lo trae. Los tipos de los ejes vienen del SDK generado (`DailyTimeRecord`), sin redefinir el vocabulario en frontend.
+- **Intent explícito de marcaje** (specs 141–143): kiosco, panel del operador y portal del trabajador derivan «Inicio/Fin Jornada» y colaciones de la **fila abierta real** —hoy, ayer (turno nocturno) o anomalía abierta cerrable— (`findOpenRecord`), no del estado derivado de hoy. El backend sigue siendo la autoridad y responde el motivo si la acción no procede.
+- **Bandeja de revisión del supervisor** (spec 146): pestaña «Revisión» del dashboard de supervisión (`?tab=reviews`), con filas físicas y virtuales sin marcaje agrupadas por motivo, conteos por grupo y rangos rápidos 7/30 días; resuelve con el modal de anomalías existente sin resolución masiva.
+- **KPIs operativos** (spec 147): sección en Analytics del dashboard supervisor alimentada por `POST /api/kpis/operational`.
+- **Explicación al trabajador** (spec 148): el portal muestra, bajo la insignia de estado y en el historial, una explicación en lenguaje simple del día derivada en cliente de los ejes (`explainDayState`), espejo de la prioridad del backend.
+- **Configuración** (spec 151): Variables Globales con validación inline y Enter para agregar, estados de carga por sección, eliminar siempre visible y confirmación al desactivar Control Interno; Centro de Correos con banner de estado SMTP en tres estados, reglas con cambios sin guardar y errores inline. Detalle en [KPIs, Reportes y Comunicaciones](KPIs-Reportes-y-Comunicaciones.md).
+
 ## Rendimiento y PWA
 
 - React Compiler corre en dev, tests y build con diagnósticos de bail-out.

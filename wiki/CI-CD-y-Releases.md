@@ -113,6 +113,18 @@ Desde Actions → **Portal Control CD** → **Run workflow** se puede indicar un
 - El commit de la wiki referencia el SHA de `main`.
 - La fuente de verdad y su historial viven en `wiki/` ([ADR-0035](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0035-wiki-publicada-desde-wiki.md)).
 
+### Anti-deriva automática de la wiki
+
+La publicación anterior no basta: si un cambio no toca `wiki/`, la wiki publicada envejece en silencio. Desde la spec 152 / [ADR-0042](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0042-wiki-sin-deriva.md) hay tres mecanismos:
+
+| Mecanismo                  | Dónde                                      | Qué hace                                                                                                                                                                  |
+| :------------------------- | :----------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Gate anti-deriva en PRs    | Job `Wiki drift gate` en `ci.yml`          | Falla si el PR toca fuentes, specs, ADR, flujos, contrato, Prisma, compose o workflows sin tocar `wiki/`; lista las páginas a revisar. Bypass: label `wiki-not-required`. |
+| Secciones generadas        | `scripts/wiki-drift.cjs --write-generated` | Regenera el inventario desde la fuente canónica (hoy: tabla de flujos desde `docs/flows/_index.md`); CI exige frescura con `--check-generated`.                           |
+| Red de seguridad en `main` | `.github/workflows/wiki-drift.yml`         | Ante deriva (push relevante, semanal o manual), abre/actualiza un PR borrador con los generados al día y el reporte de deriva. Nunca mergea solo.                         |
+
+`scripts/wiki-drift.cjs` es la única fuente de clasificación para los tres mecanismos (sin dependencias; tests en `scripts/wiki-drift.test.cjs`). Comandos locales: `npm run wiki:drift`, `npm run wiki:generated:check`, `npm run wiki:generated:update`.
+
 ## Rollback
 
 1. Identificar el último tag sano y sus digests.
@@ -128,7 +140,7 @@ Desde Actions → **Portal Control CD** → **Run workflow** se puede indicar un
 - [ ] Los gates de CI están verdes.
 - [ ] Si cambió un contrato, Swagger y SDK están actualizados.
 - [ ] Si cambió un flujo, `docs/flows/` está actualizado.
-- [ ] Si cambió la operación o el onboarding, `wiki/` está actualizado.
+- [ ] Si cambió la operación o el onboarding, `wiki/` está actualizado (el gate anti-deriva lo exige en cambios relevantes; si no aplica, label `wiki-not-required`).
 - [ ] Si el cambio es arquitectónico, existe ADR.
 
 ## Referencias
@@ -137,6 +149,7 @@ Desde Actions → **Portal Control CD** → **Run workflow** se puede indicar un
 - [ADR-0014: CI por cambios](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0014-ci-por-cambios-ahorro-minutos.md)
 - [ADR-0016: E2E contra staging local](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0016-e2e-staging-local.md)
 - [ADR-0035: wiki publicada desde wiki/](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0035-wiki-publicada-desde-wiki.md)
+- [ADR-0042: wiki sin deriva](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0042-wiki-sin-deriva.md)
 - [Workflow CI](https://github.com/Zer0x25/portal-control-2.0/blob/main/.github/workflows/ci.yml)
 - [Workflow CD](https://github.com/Zer0x25/portal-control-2.0/blob/main/.github/workflows/deploy.yml)
 - [Pruebas y Calidad](Pruebas-y-Calidad.md) y [Despliegue y Operación](Despliegue-y-Operacion.md)
