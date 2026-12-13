@@ -254,6 +254,14 @@ jobs:
           path: release-images.json
           retention-days: 7
           if-no-files-found: error
+  # El pinneo pushea directo a main como la GitHub App dedicada
+  # zer0x25-portal-control-pin-bot (spec 153, AC8): es el unico actor
+  # en la bypass list de la ruleset `main protection`, y su token
+  # efimero se mintea solo en este job, acotado a contents: write en
+  # este repo. El push directo con GITHUB_TOKEN fue rechazado con
+  # GH013 en v8.53.0 (corrida 49061255790), y un PR creado por ese
+  # token tampoco dispara workflows (anti-recursion), asi que el
+  # check requerido nunca correria sobre el PR de pinneo.
   pin-stack-images:
     needs: publish-arm64
     runs-on: ubuntu-latest
@@ -262,9 +270,18 @@ jobs:
       contents: write
       actions: read
     steps:
+      - name: Mint pinning app token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.PIN_APP_ID }}
+          private-key: ${{ secrets.PIN_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-metadata: read
       - uses: actions/checkout@v4
         with:
           ref: main
+          token: ${{ steps.app-token.outputs.token }}
       - uses: actions/download-artifact@v4
         with:
           artifact-ids: ${{ needs.publish-arm64.outputs.manifest_artifact_id }}
@@ -275,8 +292,8 @@ jobs:
       - name: Commit pinned stack
         run: |
           if git diff --quiet -- compose.yaml; then exit 0; fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'zer0x25-portal-control-pin-bot[bot]'
+          git config user.email '6190992+zer0x25-portal-control-pin-bot[bot]@users.noreply.github.com'
           git add compose.yaml
           git commit -m 'chore(deploy): pin validated image digests [skip ci]'
           git push origin HEAD:main

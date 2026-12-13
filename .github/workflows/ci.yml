@@ -38,12 +38,19 @@ jobs:
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
+      stack: ${{ steps.filter.outputs.stack }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           persist-credentials: false
 
+      # Sub-filtros de scripts (spec 153): solo lint-budget.cjs, leido por
+      # ambos paquetes, dispara los verify. El resto de scripts/ ya esta
+      # cubierto por los tests del job Gates (wiki-drift, release-images,
+      # escaneos de gobernanza) y no paga 4 min de verify por lado.
+      # `stack` (spec 153): compose/bake/nginx/Dockerfiles validan su
+      # sintaxis en el PR con el job Stack config, sin construir imagenes.
       - name: Detect changed paths
         id: filter
         uses: dorny/paths-filter@v3
@@ -51,12 +58,24 @@ jobs:
           filters: |
             backend:
               - 'backend/**'
-              - 'scripts/**'
+              - 'scripts/lint-budget.cjs'
               - '.github/workflows/ci.yml'
             frontend:
               - 'frontend/**'
-              - 'scripts/**'
+              - 'scripts/lint-budget.cjs'
               - 'backend/docs/swagger.json'
+              - '.github/workflows/ci.yml'
+            stack:
+              - 'compose.yaml'
+              - 'compose.staging.yaml'
+              - 'compose.images.yaml'
+              - 'compose.db.dev.yaml'
+              - 'compose.fastify-staging.yaml'
+              - 'docker-bake.hcl'
+              - 'nginx/**'
+              - 'backend/Dockerfile'
+              - 'frontend/Dockerfile'
+              - '.env.staging.example'
               - '.github/workflows/ci.yml'
 
   gates:
@@ -226,6 +245,61 @@ jobs:
           WIKI_DRIFT_BYPASS: ${{ contains(github.event.pull_request.labels.*.name, 'wiki-not-required') && '1' || '0' }}
         run: node scripts/wiki-drift.cjs --base "origin/${{ github.base_ref }}" --head HEAD
 
+  # Validacion liviana del stack cuando el PR toca compose, bake, nginx o
+  # Dockerfiles (spec 153 / ADR-0043): sintaxis e interpolacion reales sin
+  # construir imagenes de aplicacion. El e2e completo contra el stack sigue
+  # siendo exclusivo de la release (deploy.yml, ADR-0029).
+  stack:
+    name: Stack config
+    needs: [changes]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request' &&
+        needs.changes.outputs.stack == 'true'
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # compose.yaml exige JWT_SECRET y ALLOWED_ORIGINS (:?). Valores dummy
+      # de CI, mismo patron que deploy.yml para staging; `config -q` no
+      # imprime valores interpolados.
+      - name: Validate production compose
+        env:
+          JWT_SECRET: ci-dummy-not-a-real-secret
+          ALLOWED_ORIGINS: http://localhost:8080
+        run: docker compose -f compose.yaml config -q
+
+      - name: Validate staging compose stack
+        env:
+          BACKEND_IMAGE: portal-backend:ci
+          FRONTEND_IMAGE: portal-frontend:ci
+          GATEWAY_IMAGE: portal-gateway:ci
+        run: |
+          cp .env.staging.example .env.staging
+          printf '\nJWT_SECRET=ci-dummy-not-a-real-secret\nSEED_ADMIN_PASSWORD=dummy\n' >> .env.staging
+          docker compose --env-file .env.staging -f compose.staging.yaml -f compose.images.yaml -f compose.fastify-staging.yaml config -q
+          docker compose -f compose.db.dev.yaml config -q
+
+      # -f explicito: sin el, bake autodetecta compose.yaml como targets y
+      # exige el JWT_SECRET de produccion al interpolar.
+      - name: Validate docker bake definitions
+        run: docker buildx bake -f docker-bake.hcl --print backend frontend gateway > /dev/null
+
+      # Los upstream del gateway (backend/frontend) no resuelven fuera de
+      # la red de compose; --add-host los hace resolubles para `nginx -t`.
+      - name: Validate gateway nginx config
+        run: >-
+          docker run --rm --add-host backend:127.0.0.1 --add-host frontend:127.0.0.1
+          -v "$PWD/nginx/nginx.conf:/etc/nginx/nginx.conf:ro"
+          -v "$PWD/nginx/conf.d:/etc/nginx/conf.d:ro"
+          nginx:alpine nginx -t
+
   verify-backend:
     name: Verify backend
     needs: [gates, changes]
@@ -367,3 +441,48 @@ jobs:
             echo "- **Estado:** ❌ FALLIDO" >> $GITHUB_STEP_SUMMARY
             echo "- **Diagnóstico:** Revisa el paso 'Run frontend CI validation'. Si eres un agente AI, ejecuta \`npm run check\` y \`npm run format:check\` en \`frontend/\`." >> $GITHUB_STEP_SUMMARY
           fi
+
+  # Check requerido por la ruleset de main (spec 153 / ADR-0043): resume los
+  # resultados de todos los jobs de validacion en un unico contrato estable.
+  # `skipped` se acepta solo como "area sin cambios" (filtro por paths); un
+  # `failure` o `cancelled` en cualquier necesario —incluido un `changes`
+  # roto que salta los verify— deja el PR bloqueado. Mantener `needs`
+  # alineado con los jobs de validacion: job nuevo sin sumar aca no queda
+  # cubierto por el check requerido.
+  ci-required:
+    name: CI requerido
+    needs: [changes, gates, wiki-drift, verify-backend, verify-frontend, stack]
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Resumir resultados necesarios
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          GATES_RESULT: ${{ needs.gates.result }}
+          WIKI_DRIFT_RESULT: ${{ needs.wiki-drift.result }}
+          VERIFY_BACKEND_RESULT: ${{ needs.verify-backend.result }}
+          VERIFY_FRONTEND_RESULT: ${{ needs.verify-frontend.result }}
+          STACK_RESULT: ${{ needs.stack.result }}
+        run: |
+          FAILED=0
+          check() {
+            echo "$1: $2"
+            case "$2" in
+              success|skipped) ;;
+              *) echo "::error::$1 no paso (resultado: $2)"; FAILED=1 ;;
+            esac
+          }
+          check "changes" "$CHANGES_RESULT"
+          check "gates" "$GATES_RESULT"
+          check "wiki-drift" "$WIKI_DRIFT_RESULT"
+          check "verify-backend" "$VERIFY_BACKEND_RESULT"
+          check "verify-frontend" "$VERIFY_FRONTEND_RESULT"
+          check "stack" "$STACK_RESULT"
+          if [ "$FAILED" -ne 0 ]; then
+            echo "::error::CI requerido fallo: algun job necesario no esta en verde."
+            exit 1
+          fi
+          echo "CI requerido en verde: ningun job necesario fallo."
