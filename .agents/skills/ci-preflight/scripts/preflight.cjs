@@ -178,6 +178,7 @@ async function main() {
   await npm("spec:check");
   await npm("docs:check");
   await npm("wiki:check");
+  await npm("wiki:generated:check");
   await checkMarkdown(files);
 
   // El check regenera Swagger y el SDK que leen ambos paquetes.

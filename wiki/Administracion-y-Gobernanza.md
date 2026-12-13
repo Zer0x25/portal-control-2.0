@@ -75,6 +75,8 @@ Las rutas `/api/admin/*` y `/api/maintenance/*` exigen `Super_Administrador`. La
 
 `clear-database` trunca datos y recrea usuarios administrativos; solo debe usarse en entornos controlados. La restauración reemplaza la base y requiere ventana de mantenimiento.
 
+El **cierre contable automático** corre a diario de forma idempotente y expira atómicamente las correcciones `pending` del periodo que cierra (quedan `rejected` con motivo de cierre contable); el corte que muestra Gobernanza es el **efectivo** (máximo entre el lock configurado y el piso rolling) y el lock manual no puede retroceder ni limpiarse una vez fijado. Detalle y garantías en [Autenticación y Seguridad](Autenticacion-y-Seguridad.md#cierre-contable) (specs 149–150).
+
 ## Seeding
 
 - **Fase 1:** asegura configuración inicial, usuario admin y datos base.

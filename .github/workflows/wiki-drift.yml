@@ -1,0 +1,113 @@
+name: Wiki Drift
+
+# Red de seguridad anti-deriva de la wiki (spec 152 / ADR-0042).
+#
+# El gate en el PR (ci.yml, job `Wiki drift gate`) detiene la deriva antes
+# del merge; este workflow cubre lo que el gate no ve: pushes directos a
+# main y PRs con bypass `wiki-not-required`. Si main acumula cambios
+# relevantes sin tocar wiki/, abre o actualiza UN PR borrador
+# (chore/wiki-drift-auto) con las secciones generadas al dia y el reporte
+# de deriva como cuerpo. Nunca mergea solo: la prosa la completa un humano
+# en la rama y el PR se revisa como cualquier otro.
+#
+# Nota: los eventos disparados por GITHUB_TOKEN no ejecutan otros workflows;
+# en este PR borrador correra CI apenas un humano pushee un commit.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "backend/src/**"
+      - "frontend/src/**"
+      - "specs/**"
+      - "docs/adr/**"
+      - "docs/flows/**"
+      - "backend/prisma/**"
+      - "compose*.yaml"
+      - ".github/workflows/**"
+  schedule:
+    # Lunes 06:23 UTC: detecta derivas de pushes que el filtro de rutas no vio.
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: wiki-drift-auto
+  cancel-in-progress: false
+
+jobs:
+  drift-pr:
+    name: Abrir PR de deriva si aplica
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BRANCH: chore/wiki-drift-auto
+      PR_TITLE: "docs(wiki): deriva detectada — actualizar generados y prosa"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Detectar deriva y generar reporte
+        id: drift
+        run: |
+          node scripts/wiki-drift.cjs --since-last-wiki --json --report-out "$RUNNER_TEMP/wiki-drift-report.md" > "$RUNNER_TEMP/drift.json"
+          DRIFT=$(node -p "require('$RUNNER_TEMP/drift.json').drift")
+          echo "drift=$DRIFT" >> "$GITHUB_OUTPUT"
+          echo "Drift detectado: $DRIFT"
+
+      - name: Regenerar secciones generadas
+        run: |
+          node scripts/wiki-drift.cjs --write-generated
+          npx --yes prettier@3.9.9 --write "wiki/Flujos-Funcionales.md"
+
+      - name: Decidir si abrir PR
+        id: decide
+        run: |
+          GENERATED_CHANGED=$(git status --porcelain -- wiki/ | wc -l)
+          if [ "${{ steps.drift.outputs.drift }}" = "true" ] || [ "$GENERATED_CHANGED" -gt 0 ]; then
+            echo "open=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "open=false" >> "$GITHUB_OUTPUT"
+            echo "Sin deriva: la wiki esta al dia, no se abre PR."
+          fi
+
+      - name: Preparar rama y commit
+        if: steps.decide.outputs.open == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add wiki/
+          if git diff --cached --quiet; then
+            git commit --allow-empty -m "docs(wiki): reporte de deriva anti-deriva"
+          else
+            git commit -m "docs(wiki): regenerar secciones generadas anti-deriva"
+          fi
+          git push --force --set-upstream origin "$BRANCH"
+
+      - name: Abrir o actualizar PR borrador
+        if: steps.decide.outputs.open == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            printf '%s\n\n' "PR automatico de anti-deriva (spec 152 / ADR-0042). Completa en esta rama la prosa de las paginas marcadas y mergea; si la deriva ya no aplica, cierra el PR. Las secciones generadas ya vienen al dia."
+            cat "$RUNNER_TEMP/wiki-drift-report.md"
+          } > "$RUNNER_TEMP/pr-body.md"
+          if gh pr view "$BRANCH" --json number --jq .number >/dev/null 2>&1; then
+            gh pr edit "$BRANCH" --title "$PR_TITLE" --body-file "$RUNNER_TEMP/pr-body.md"
+            echo "PR de deriva existente actualizado."
+          else
+            gh pr create --draft --base main --head "$BRANCH" --title "$PR_TITLE" --body-file "$RUNNER_TEMP/pr-body.md"
+          fi

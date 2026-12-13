@@ -8,4 +8,4 @@
 
 ## Checklist
 
-- [ ] Si el cambio afecta onboarding, operación o arquitectura, actualicé `wiki/` (se publica al mergear a `main`).
+- [ ] Si el cambio afecta onboarding, operación o arquitectura, actualicé `wiki/` (se publica al mergear a `main`). El gate anti-deriva (`Wiki drift gate`) lo exige en cambios relevantes; si no aplica, agrega el label `wiki-not-required` y justifica la excepción aquí.
