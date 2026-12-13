@@ -56,17 +56,21 @@ Dentro:
 - Guard en `wiki-drift.yml`: antes del force-push, si la rama remota tiene
   commits de autor no-bot fuera de `main`, se aborta con warning y el
   workflow termina en verde sin tocar la rama ni el PR.
-- Rediseño del pinneo del CD: el job `pin-stack-images` deja de pushear
-  directo a `main` y abre un PR `chore(deploy): pin validated image digests`
-  desde una rama por release, con el label `wiki-not-required` aplicado;
-  el merge humano deja el trailer `Wiki-not-required:` en el merge commit.
+- Rediseño del pinneo del CD: el job `pin-stack-images` sigue pusheando
+  directo a `main` (`[skip ci]`), pero como la GitHub App dedicada
+  `zer0x25-portal-control-pin-bot` (único bypass de la ruleset, token
+  efímero acotado a `contents: write` solo en ese job y repo). El push
+  con `GITHUB_TOKEN` fue rechazado con GH013 en `v8.53.0`, y un PR
+  creado por ese token no dispara workflows (anti-recursión), así que
+  el check requerido nunca correría sobre un PR de pinneo automático.
 - Documentación: ADR-0043, sección CI de la wiki y esta spec.
 
 Fuera (explícito):
 
 - Actualizar majors de actions y Dependabot acotado (quedan como paquete
   siguiente; ver auditoría).
-- Test funcional ARM64 en el CD (el pinneo vía PR no prueba imágenes).
+- Test funcional ARM64 en el CD (el pinneo no prueba imágenes: valida
+  el gate de staging previo a la publicación).
 - Correr la batería pesada en push a `main`: el diseño ADR-0013 se
   mantiene; el job agregador y stack solo corren en PRs.
 - Cambios en backend/frontend, contratos API, esquemas o Dockerfiles.
@@ -79,7 +83,8 @@ gate`, `changes`, algún `Verify` que corrió o `Stack config` falló o
       quedó `skipped` por área sin cambios (incluido gates en rojo con
       verify saltados).
 - [ ] AC2: La ruleset `main protection` exige `Wiki drift gate` y
-      `CI requerido` (verificado vía API tras el cambio), sin bypass list.
+      `CI requerido` (verificado vía API tras el cambio); su única
+      bypass list es la GitHub App de pinneo (AC8), sin otros actores.
 - [x] AC3: Un PR que toca `compose*.yaml`, `nginx/**`, `docker-bake.hcl` o
       Dockerfiles dispara el job `Stack config` (no los verify pesados) y
       este valida la sintaxis real de ambos composes, el bake y la config
@@ -99,11 +104,16 @@ gate`, `changes`, algún `Verify` que corrió o `Stack config` falló o
       contratos: en push a `main` el agregador y stack no corren (solo
       gates, como ADR-0013), confirmado por las condiciones `if` de los
       jobs nuevos.
-- [x] AC8: `pin-stack-images` ya no pushea a `main`: crea una rama por
-      release con el `compose.yaml` pineado y abre el PR de pinneo con
-      label `wiki-not-required`; si no hay diff de digests no abre nada.
-      Verificado con `actionlint` y leyendo el job (el primer uso real es
-      la release siguiente a este cambio).
+- [x] AC8: `pin-stack-images` pushea el pin a `main` con un token
+      efímero de la GitHub App dedicada `zer0x25-portal-control-pin-bot`
+      (ID 6190992), único bypass `always` de la ruleset verificado vía
+      API; el token se mintea solo en ese job, acotado a
+      `contents: write`/`metadata: read` en este repo, y el job no
+      referencia los secretos en ningún otro paso. Si no hay diff de
+      digests no pushea nada. Verificado con `actionlint`, la lectura
+      del job y un minteo local contra la API (201, repo único,
+      permisos mínimos); el primer uso real en CI es la release
+      siguiente a este cambio.
 
 ## Restricciones
 
@@ -113,10 +123,16 @@ gate`, `changes`, algún `Verify` que corrió o `Stack config` falló o
   interpolar input de usuario en scripts.
 - Los env dummy del job de stack nunca son secretos reales (patrón ya usado
   en `deploy.yml` para staging) y `config -q` no imprime valores.
+- Los secretos `PIN_APP_ID`/`PIN_APP_PRIVATE_KEY` solo los referencia el
+  step de minteo de `pin-stack-images`; la app está instalada solo en
+  este repo y sus únicos permisos son `contents: write` y
+  `metadata: read`. La llave privada nunca entra al repo ni a logs.
 - Rollback en dos niveles: (a) si el agregador bloquea merges por un bug,
   se quita `CI requerido` de la ruleset (cambio de configuración, sin
   código) y se corrige en un PR nuevo; (b) revertir el PR elimina jobs,
-  filtros y guard, conservando la ruleset con solo `Wiki drift gate`.
+  filtros y guard, conservando la ruleset con solo `Wiki drift gate` y
+  retirando el bypass de pinneo junto con la vuelta del job a
+  `GITHUB_TOKEN` (el pin volvería a chocar con GH013).
 
 ## Trazabilidad
 

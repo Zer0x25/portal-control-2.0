@@ -81,18 +81,18 @@ Corre en PR cuando cambia el frontend:
 
 ### Check requerido (`CI requerido`)
 
-La ruleset `main protection` exige el job `Wiki drift gate` y el check agregador `CI requerido` (spec 153 / [ADR-0043](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0043-ci-requerido-stack-guard.md)). El agregador corre al final del PR y resume los resultados de `changes`, `Gates`, `Wiki drift gate`, ambos verify y `Stack config`: pasa si todo lo que corrió está en verde (`skipped` por área sin cambios no bloquea) y falla si cualquier necesario terminó en rojo o cancelado — incluido el caso en que la detección de cambios falle y los verify se salten. Así ningún PR mergea con la batería pesada en rojo aunque el workflow sume jobs nuevos mañana, siempre que se agreguen a su lista `needs`.
+La ruleset `main protection` exige el job `Wiki drift gate` y el check agregador `CI requerido` (spec 153 / [ADR-0043](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0043-ci-requerido-stack-guard.md)); su única bypass list es la GitHub App dedicada al pinneo de digests (abajo). El agregador corre al final del PR y resume los resultados de `changes`, `Gates`, `Wiki drift gate`, ambos verify y `Stack config`: pasa si todo lo que corrió está en verde (`skipped` por área sin cambios no bloquea) y falla si cualquier necesario terminó en rojo o cancelado — incluido el caso en que la detección de cambios falle y los verify se salten. Así ningún PR mergea con la batería pesada en rojo aunque el workflow sume jobs nuevos mañana, siempre que se agreguen a su lista `needs`.
 
 ## Deploy de un release
 
 `deploy.yml` trabaja con imágenes inmutables y un staging aislado:
 
-| Etapa              | Qué hace                                                                                         |
-| :----------------- | :----------------------------------------------------------------------------------------------- |
-| `build`            | Construye backend, frontend y gateway para `amd64` una sola vez y archiva los candidatos         |
-| `test-and-publish` | Carga exactamente esos candidatos, levanta un stack aislado y corre el gate funcional            |
-| `publish-arm64`    | Construye `arm64` y publica los manifiestos multi-arch en GHCR                                   |
-| `pin-stack-images` | Fija los digests publicados en `compose.yaml` y abre un PR de pinneo (label `wiki-not-required`) |
+| Etapa              | Qué hace                                                                                                   |
+| :----------------- | :--------------------------------------------------------------------------------------------------------- |
+| `build`            | Construye backend, frontend y gateway para `amd64` una sola vez y archiva los candidatos                   |
+| `test-and-publish` | Carga exactamente esos candidatos, levanta un stack aislado y corre el gate funcional                      |
+| `publish-arm64`    | Construye `arm64` y publica los manifiestos multi-arch en GHCR                                             |
+| `pin-stack-images` | Fija los digests publicados en `compose.yaml` y pushea a `main` como la GitHub App de pinneo (`[skip ci]`) |
 
 Reglas del pipeline:
 
@@ -100,7 +100,7 @@ Reglas del pipeline:
 - El gate funcional es bloqueante; la regresión visual es diagnóstica y no bloquea el release.
 - El staging usa `compose.staging.yaml` + `compose.images.yaml`, credenciales efímeras y un único puerto local.
 - Las imágenes se referencian por `@sha256`, nunca por tag mutable.
-- `pin-stack-images` solo actúa si algún digest cambió y abre un PR `chore(deploy): pin validated image digests` desde una rama única por release (spec 153): el push directo a `main` lo rechaza la ruleset (GH013, release `v8.53.0`). Al mergear ese PR se deja el trailer `Wiki-not-required:` en el merge commit.
+- `pin-stack-images` solo pushea si algún digest cambió: mintea un token efímero de la GitHub App dedicada `zer0x25-portal-control-pin-bot` (spec 153 / ADR-0043), único bypass de la ruleset, con alcance `contents: write` solo en ese job y repo, y commitea `chore(deploy): pin validated image digests [skip ci]`. El push con `GITHUB_TOKEN` lo rechaza la ruleset (GH013, release `v8.53.0`) y un PR creado por ese token no dispara workflows, así que el check requerido nunca correría sobre un PR de pinneo automático. Los secretos `PIN_APP_ID`/`PIN_APP_PRIVATE_KEY` solo los referencia ese job.
 - El deploy no corre en cada push a `main`: solo con tag o disparo manual.
 
 ### Disparo manual

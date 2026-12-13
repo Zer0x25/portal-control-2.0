@@ -52,23 +52,28 @@ rama `chore/wiki-drift-auto` sin verificar trabajo humano previo.
    remota no tenga commits de autor no-bot fuera de `main`; si los tiene,
    aborta con warning y deja rama y PR intactos.
 
-5. **El pinneo de digests entra por PR.** Con la ruleset activa, el push
-   directo del job `pin-stack-images` a `main` es rechazado (GH013: falta
-   el check requerido para ese commit), como ocurrió en la release
-   `v8.53.0` (corrida `49061255790`), que dejó `compose.yaml` con los
-   digests anteriores tras publicar las imágenes. El job ahora commitea
-   el pin en una rama única por release y abre el PR
-   `chore(deploy): pin validated image digests` con el label
-   `wiki-not-required` aplicado por el propio bot; el merge deja el
-   trailer `Wiki-not-required:` en el merge commit (mecanismo de la
-   spec 152). Sin diff de digests no abre PR.
+5. **El pinneo pushea como una GitHub App dedicada.** Con la ruleset
+   activa, el push directo del job `pin-stack-images` a `main` con
+   `GITHUB_TOKEN` es rechazado (GH013: falta el check requerido para ese
+   commit), como ocurrió en la release `v8.53.0` (corrida `49061255790`),
+   que dejó `compose.yaml` con los digests anteriores tras publicar las
+   imágenes. El job conserva el cierre directo con `[skip ci]`, pero
+   mintea primero un token efímero de la app dedicada
+   `zer0x25-portal-control-pin-bot` (instalada solo en este repo,
+   permisos mínimos `contents: write` + `metadata: read`; token acotado
+   a ese permiso solo en este job) y hace checkout/push con esa
+   identidad. La app es el único actor de la bypass list de la ruleset
+   (verificado vía API). Sin diff de digests no pushea nada. La
+   recuperación de `v8.53.0` entró por PR manual (#234) porque el pin
+   ya existía como rama local antes de crear la app.
 
 Esta decisión enmienda la consecuencia de ADR-0014 que dejaba la
 protección como trabajo futuro y restituye, acotada a validación de
-configuración, el área `stack` de esa misma ADR; también deja sin efecto
-el cierre directo a `main` del pinneo definido en ADR-0029/ADR-0014. El
-resto de ADR-0013 (reparto PR/main) y ADR-0014 (ahorro por cambios) sigue
-vigente.
+configuración, el área `stack` de esa misma ADR; el cierre directo a
+`main` del pinneo definido en ADR-0029/ADR-0014 se conserva, cambiando
+solo la identidad que pushea (app dedicada en vez de `GITHUB_TOKEN`).
+El resto de ADR-0013 (reparto PR/main) y ADR-0014 (ahorro por cambios)
+sigue vigente.
 
 ## Alternativas consideradas
 
@@ -89,8 +94,14 @@ vigente.
    nunca pisa trabajo humano.
 5. Bypass de la ruleset para la integración de GitHub Actions, para que el
    pinneo siga pusheando directo a `main` — descartada: todo workflow con
-   `contents: write` podría saltarse los checks requeridos en `main`; el
-   PR de pinneo conserva la garantía con un merge humano de un click.
+   `contents: write` podría saltarse los checks requeridos en `main`. La
+   misma lógica descarta el PR de pinneo creado por el propio bot: un PR
+   abierto con `GITHUB_TOKEN` no dispara workflows (anti-recursión de
+   GitHub), así que el check requerido `Wiki drift gate` nunca correría
+   sobre ese PR y su merge quedaría bloqueado sin un push humano. El
+   bypass acotado a una app creada solo para pinnear (token efímero,
+   un repo, `contents: write`) conserva el cierre automático sin abrir
+   la excepción a ningún otro workflow.
 
 ## Consecuencias
 
@@ -114,11 +125,17 @@ Negativas / costos aceptados:
   Dockerfile con un `COPY` a ruta inexistente solo se detecta en la
   release (misma frontera aceptada que antes, pero ahora el resto del
   stack sí se valida temprano).
+- La ruleset gana una bypass list con un único actor (la app de pinneo):
+  si la llave privada de la app se filtra, un atacante podría pushear a
+  `main` saltando los checks. Se mitiga con token efímero por job
+  (revocado al terminar), instalación solo en este repo, permisos
+  mínimos y rotación regenerando la llave desde la misma app.
 
 ## Referencias
 
 - `.github/workflows/ci.yml` — jobs `Stack config` y `CI requerido`, filtro `stack`.
 - `.github/workflows/wiki-drift.yml` — guard previo al force-push.
-- Ruleset `main protection` — required checks `Wiki drift gate` + `CI requerido`.
+- `.github/workflows/deploy.yml` — job `pin-stack-images` con token de la app dedicada.
+- Ruleset `main protection` — required checks `Wiki drift gate` + `CI requerido`; bypass único: app `zer0x25-portal-control-pin-bot` (ID 6190992).
 - `specs/153-ci-requerido-y-stack/spec.md` — criterios de aceptación.
 - ADR-0013 / ADR-0014 — reparto PR/main y filtro por cambios (enmendados en lo citado).

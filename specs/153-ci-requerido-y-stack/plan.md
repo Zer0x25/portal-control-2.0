@@ -34,12 +34,18 @@ wiki-drift, verify-backend, verify-frontend, stack]`, `if: always()` en
 5. **Docs**: ADR-0043 (enmienda a las consecuencias de ADR-0013/0014 sobre
    protección y área stack), fila en el índice de ADR, párrafo en la wiki
    de CI/CD.
-6. **Pinneo vía PR**: el job `pin-stack-images` conserva checkout de
-   `main`, descarga del manifiesto publicado y el script `pin` (sin
-   tocarlo); cambia el cierre: commitea en la rama
-   `chore/pin-digests-${{ github.run_id }}` (única por release, sin
-   force-push nunca) y abre el PR con `gh pr create --label
-wiki-not-required`. Suma `pull-requests: write` a sus permisos.
+6. **Pinneo con app dedicada**: el job `pin-stack-images` conserva
+   checkout de `main`, descarga del manifiesto publicado, el script
+   `pin` (sin tocarlo) y el cierre directo con `[skip ci]`; cambia solo
+   la identidad: mintea un token efímero de la GitHub App
+   `zer0x25-portal-control-pin-bot` (`actions/create-github-app-token`,
+   acotado a `contents: write` en este repo) y hace checkout/push con
+   él. La app (instalada solo en este repo, permisos mínimos
+   `contents: write` + `metadata: read`) es el único bypass `always`
+   de `main protection`, verificado vía API. Descartado el PR del bot:
+   un PR creado con `GITHUB_TOKEN` no dispara workflows
+   (anti-recursión), así que el `Wiki drift gate` requerido nunca
+   correría sobre el PR de pinneo y el merge quedaría bloqueado.
 
 ## Archivos a tocar
 
@@ -47,7 +53,7 @@ wiki-not-required`. Suma `pull-requests: write` a sus permisos.
 | ------------------------------------------- | --------------------------------------------------------------------- |
 | `.github/workflows/ci.yml`                  | outputs `stack`, sub-filtros de scripts, jobs `stack` y `ci-required` |
 | `.github/workflows/wiki-drift.yml`          | guard previo al force-push (`ready` gating)                           |
-| `.github/workflows/deploy.yml`              | `pin-stack-images` abre PR por release en vez de pushear a `main`     |
+| `.github/workflows/deploy.yml`              | `pin-stack-images` pushea con token de la app dedicada de pinneo      |
 | `docs/adr/0043-ci-requerido-stack-guard.md` | decisión nueva                                                        |
 | `docs/adr/README.md`                        | fila 0043 en el índice                                                |
 | `wiki/CI-CD-y-Releases.md`                  | documenta agregador, stack y guard                                    |

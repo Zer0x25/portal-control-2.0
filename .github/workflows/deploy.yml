@@ -254,26 +254,34 @@ jobs:
           path: release-images.json
           retention-days: 7
           if-no-files-found: error
-  # El pinneo entra por PR (spec 153): la ruleset de main exige checks
-  # para todo commit pusheado a main, y el push directo del bot fue
-  # rechazado con GH013 en la release v8.53.0 (corrida 49061255790),
-  # dejando compose.yaml con los digests anteriores. Rama unica por
-  # release: nunca se reutiliza ni se force-pushea.
+  # El pinneo pushea directo a main como la GitHub App dedicada
+  # zer0x25-portal-control-pin-bot (spec 153, AC8): es el unico actor
+  # en la bypass list de la ruleset `main protection`, y su token
+  # efimero se mintea solo en este job, acotado a contents: write en
+  # este repo. El push directo con GITHUB_TOKEN fue rechazado con
+  # GH013 en v8.53.0 (corrida 49061255790), y un PR creado por ese
+  # token tampoco dispara workflows (anti-recursion), asi que el
+  # check requerido nunca correria sobre el PR de pinneo.
   pin-stack-images:
-    name: Pin digests via PR
     needs: publish-arm64
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
       actions: read
-      pull-requests: write
     steps:
-      # persist-credentials explicito: este es el unico job con push.
+      - name: Mint pinning app token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.PIN_APP_ID }}
+          private-key: ${{ secrets.PIN_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-metadata: read
       - uses: actions/checkout@v4
         with:
           ref: main
-          persist-credentials: true
+          token: ${{ steps.app-token.outputs.token }}
       - uses: actions/download-artifact@v4
         with:
           artifact-ids: ${{ needs.publish-arm64.outputs.manifest_artifact_id }}
@@ -281,25 +289,11 @@ jobs:
           path: release-validation
       - name: Pin published digests
         run: node scripts/release-images.cjs pin release-validation/release-images.json
-      - name: Open pin pull request
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Commit pinned stack
         run: |
-          if git diff --quiet -- compose.yaml; then
-            echo "Sin cambios de digests: no se abre PR de pinneo."
-            exit 0
-          fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git diff --quiet -- compose.yaml; then exit 0; fi
+          git config user.name 'zer0x25-portal-control-pin-bot[bot]'
+          git config user.email '6190992+zer0x25-portal-control-pin-bot[bot]@users.noreply.github.com'
           git add compose.yaml
-          git commit -m 'chore(deploy): pin validated image digests'
-          BRANCH="chore/pin-digests-${{ github.run_id }}-${{ github.run_attempt }}"
-          git push origin HEAD:"$BRANCH"
-          cat > "$RUNNER_TEMP/pin-pr-body.md" <<'PIN_BODY'
-          Pin automatico de digests tras publicar el release (spec 153).
-
-          Mergea con: `gh pr merge --merge --body "Wiki-not-required: pin automatico de digests"`
-
-          El trailer deja el merge como ancla valida para el gate anti-deriva de la wiki.
-          PIN_BODY
-          gh pr create --base main --head "$BRANCH" --title "chore(deploy): pin validated image digests" --body-file "$RUNNER_TEMP/pin-pr-body.md" --label wiki-not-required
+          git commit -m 'chore(deploy): pin validated image digests [skip ci]'
+          git push origin HEAD:main
