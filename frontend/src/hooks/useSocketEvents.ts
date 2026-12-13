@@ -100,9 +100,17 @@ export const useSocketEvents = () => {
       socket.on("shiftReport:deleted", handleShiftReportUpdate);
 
       // -- Audit Log Events --
-      const handleAuditLogCreated = () => {
+      const handleAuditLogCreated = (payload?: unknown) => {
         debouncedInvalidate("auditLogs", queryKeys.auditLogs(), 1000);
-        debouncedInvalidate("recordIndicators", queryKeys.timeRecordIndicators(), 1000);
+        // Spec 156: los indicadores solo cambian con eventos de control horario;
+        // payload sin categoría conserva el comportamiento previo.
+        const category =
+          payload && typeof payload === "object" && "category" in payload
+            ? (payload as { category?: unknown }).category
+            : undefined;
+        if (category === undefined || category === "CTRL_HOURS") {
+          debouncedInvalidate("recordIndicators", queryKeys.timeRecordIndicators(), 1000);
+        }
       };
       socket.on("auditLog:created", handleAuditLogCreated);
 

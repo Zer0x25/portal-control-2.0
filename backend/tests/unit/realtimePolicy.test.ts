@@ -31,6 +31,18 @@ it("never forwards sensitive business/config payloads, even to an administrator"
     expect(JSON.stringify(result)).not.toMatch(/hash|mfa|smtp|private|other/);
   }
 });
+it("projects only the audit category, without leaking payload fields (spec 156)", () => {
+  expect(
+    projectRealtimeEvent(
+      "auditLog:created",
+      { category: "CTRL_HOURS", details: { hash: "x-secret" }, actorUsername: "someone" },
+      user("Fiscalizador"),
+    ),
+  ).toEqual({ payload: { changed: true, category: "CTRL_HOURS" } });
+  expect(projectRealtimeEvent("auditLog:created", { category: 42 }, user("Fiscalizador"))).toEqual({
+    payload: { changed: true },
+  });
+});
 it("restricts audit, users, leaves and seeder to their HTTP roles", () => {
   expect(projectRealtimeEvent("auditLog:created", {}, user("Fiscalizador"))).toBeDefined();
   for (const role of ["Usuario", "Kiosk_Employee", "Supervisor", "Reloj_Control"]) {
