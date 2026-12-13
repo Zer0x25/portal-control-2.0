@@ -1,5 +1,13 @@
 # Changelog
 
+## [8.53.1](https://github.com/Zer0x25/portal-control-2.0/compare/v8.53.0...v8.53.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **deploy:** pinnear digests con app dedicada en vez de PR del bot ([31abcbf](https://github.com/Zer0x25/portal-control-2.0/commit/31abcbf3c4da975a92b74b78cb1c24afd27e1cbe))
+* **deploy:** pinnear digests via PR por release (spec 153) ([1ce356b](https://github.com/Zer0x25/portal-control-2.0/commit/1ce356b07174e35e2f81e1e7e814f8564760368e))
+
 ## [8.53.0](https://github.com/Zer0x25/portal-control-2.0/compare/v8.52.0...v8.53.0) (2026-12-13)
 
 
