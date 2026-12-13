@@ -56,7 +56,7 @@ services:
       - default
 
   backend:
-    image: ${BACKEND_IMAGE:-ghcr.io/zer0x25/portal-control-2-0-backend@sha256:fcd4ad75b564b05d294b221b0913b9914a823f8fadfd550a281b71e4eda706fd}
+    image: ${BACKEND_IMAGE:-ghcr.io/zer0x25/portal-control-2-0-backend@sha256:6e66442065c6b66848fc8a7a75963cc44480e941b1835b9092233eb0d79bfdb1}
     restart: always
     expose:
       - "4000"
@@ -111,7 +111,7 @@ services:
       - proxy_net
 
   frontend:
-    image: ${FRONTEND_IMAGE:-ghcr.io/zer0x25/portal-control-2-0-frontend@sha256:8f488f0d3af225e587d17a84b700f3214596d4b66991eee031c36f6db8f4d743}
+    image: ${FRONTEND_IMAGE:-ghcr.io/zer0x25/portal-control-2-0-frontend@sha256:ff26b6feefe3d1f342d78ad7ce7c9e2bad1bb2f78c93aa4b2ae9d97917ad5fde}
     restart: always
     # ports:
     #   - "80:80"
@@ -134,7 +134,7 @@ services:
       - proxy_net
 
   gateway:
-    image: ${GATEWAY_IMAGE:-ghcr.io/zer0x25/portal-control-2-0-gateway@sha256:a73df05563cf1390338f8a4a55e06458c2c9ffecf877179c999af9b8070279fb}
+    image: ${GATEWAY_IMAGE:-ghcr.io/zer0x25/portal-control-2-0-gateway@sha256:629f1a78b0133fdce59b402303c917367bf51fc89ef2a16952045c671aa33c8b}
     restart: always
     depends_on:
       - frontend
