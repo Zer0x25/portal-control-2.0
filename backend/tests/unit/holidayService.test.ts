@@ -3,6 +3,7 @@ import { HolidayService, holidayService } from "../../src/services/HolidayServic
 import prisma from "../../src/services/db";
 import { auditService } from "../../src/services/auditService";
 import { SocketService } from "../../src/services/socketService";
+import { requestContext } from "../../src/utils/context";
 
 vi.mock("../../src/services/db", () => ({
   default: {
@@ -51,6 +52,31 @@ describe("HolidayService", () => {
   });
 
   describe("upsertHoliday", () => {
+    it("executes the lazy Prisma operation inside skipTrigger at await time (spec 155)", async () => {
+      const row = {
+        id: "h-lazy",
+        date: "2030-01-05",
+        name: "Lazy Verify",
+        type: "Regional",
+        isRenounceable: false,
+      };
+      let skipAtExecution: boolean | undefined;
+      // Thenable perezoso como PrismaPromise: recién se ejecuta en el await.
+      const lazy = {
+        then(onFulfilled: (value: typeof row) => void) {
+          skipAtExecution = requestContext.getStore()?.skipTrigger;
+          onFulfilled(row);
+        },
+      };
+      vi.mocked(prisma.holiday.create).mockImplementation(
+        () => lazy as unknown as ReturnType<typeof prisma.holiday.create>,
+      );
+
+      await service.upsertHoliday({ date: row.date, name: row.name, type: row.type }, "admin");
+
+      expect(skipAtExecution).toBe(true);
+    });
+
     it("successfully updates an existing holiday by id with explicit type and isRenounceable", async () => {
       const holidayData = {
         id: "custom-id-1",

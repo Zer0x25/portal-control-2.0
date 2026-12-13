@@ -56,24 +56,26 @@ export class HolidayService {
     return createHolidayCommands({
       // Los comandos ya auditan manual (HOLIDAY_*); sin skipTrigger la
       // extensión duplicaría cada escritura (spec 155).
+      // Ojo: las queries Prisma son thenables perezosos (se ejecutan al
+      // await); el await debe quedar DENTRO del run o la extensión no ve el skip.
       repository: createPrismaHolidayCommands({
         create: (args) =>
-          requestContext.run({ ...requestContext.getStore(), skipTrigger: true }, () =>
-            prisma.holiday.create(args),
-          ),
+          requestContext.run({ ...requestContext.getStore(), skipTrigger: true }, async () => {
+            return await prisma.holiday.create(args);
+          }),
         update: (args) =>
-          requestContext.run({ ...requestContext.getStore(), skipTrigger: true }, () =>
-            prisma.holiday.update(args),
-          ),
+          requestContext.run({ ...requestContext.getStore(), skipTrigger: true }, async () => {
+            return await prisma.holiday.update(args);
+          }),
         upsert: (args) =>
-          requestContext.run({ ...requestContext.getStore(), skipTrigger: true }, () =>
-            prisma.holiday.upsert(args),
-          ),
+          requestContext.run({ ...requestContext.getStore(), skipTrigger: true }, async () => {
+            return await prisma.holiday.upsert(args);
+          }),
         findUnique: (args) => prisma.holiday.findUnique(args),
         delete: (args) =>
-          requestContext.run({ ...requestContext.getStore(), skipTrigger: true }, () =>
-            prisma.holiday.delete(args),
-          ),
+          requestContext.run({ ...requestContext.getStore(), skipTrigger: true }, async () => {
+            return await prisma.holiday.delete(args);
+          }),
       }),
       provider: createBoostrProvider(
         (input, init) =>
