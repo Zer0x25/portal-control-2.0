@@ -3,6 +3,8 @@ import { ForbiddenError } from "../../../utils/AppError";
 import { getPermission, type PermissionKey } from "./catalog";
 import { effectivePermissions, subjectHasAnyPermission } from "./resolver";
 import { recordPermissionUsage } from "../../../services/permissions/permissionUsageTracker";
+import { auditService } from "../../../services/auditService";
+import type { FastifyRequest } from "fastify";
 
 /**
  * Guard factory de permisos (spec 124, AC2/AC8). Reemplaza las listas literales
@@ -29,12 +31,45 @@ function assertMfaIfRequired(
   }
 }
 
+/**
+ * Deja rastro de la denegación (spec 156): solo usuarios autenticados, sin
+ * query string (evita filtrar parámetros) y nunca debe tumbar el 403.
+ */
+async function auditDenial(
+  request: FastifyRequest,
+  permissions: readonly PermissionKey[],
+  reason: "missing_permission" | "missing_mfa",
+): Promise<void> {
+  const username = request.user?.username;
+  if (!username) return;
+  const rawUrl = typeof request.url === "string" ? request.url : "";
+  await auditService.log({
+    actorUsername: username,
+    action: "PERMISSION_DENIED",
+    category: "SECURITY",
+    severity: "WARNING",
+    outcome: "BLOCKED",
+    details: {
+      permissions: [...permissions],
+      reason,
+      method: request.method,
+      path: request.routeOptions?.url ?? rawUrl.split("?")[0],
+    },
+  });
+}
+
 export function requirePermission(permission: PermissionKey): onRequestHookHandler {
   const handler: onRequestHookHandler = async (request) => {
     if (!request.user || !subjectHasAnyPermission(request.user, [permission])) {
+      await auditDenial(request, [permission], "missing_permission");
       throw new ForbiddenError(`Acceso denegado: se requiere el permiso ${permission}`);
     }
-    assertMfaIfRequired(request.user, [permission]);
+    try {
+      assertMfaIfRequired(request.user, [permission]);
+    } catch (error) {
+      await auditDenial(request, [permission], "missing_mfa");
+      throw error;
+    }
     // Analítica de uso (spec 128): solo tras autorizar; nunca bloquea.
     recordPermissionUsage(permission);
   };
@@ -64,11 +99,17 @@ export function conditionalPermission(
 export function requireAnyPermission(...permissions: PermissionKey[]): onRequestHookHandler {
   const handler: onRequestHookHandler = async (request) => {
     if (!request.user || !subjectHasAnyPermission(request.user, permissions)) {
+      await auditDenial(request, permissions, "missing_permission");
       throw new ForbiddenError(
         `Acceso denegado: se requiere alguno de los permisos ${permissions.join(", ")}`,
       );
     }
-    assertMfaIfRequired(request.user, permissions);
+    try {
+      assertMfaIfRequired(request.user, permissions);
+    } catch (error) {
+      await auditDenial(request, permissions, "missing_mfa");
+      throw error;
+    }
     // Analítica de uso (spec 128): se cuentan solo los permisos que el
     // sujeto efectivamente posee (los satisfechos), no todo el arreglo.
     const owned = effectivePermissions(request.user);

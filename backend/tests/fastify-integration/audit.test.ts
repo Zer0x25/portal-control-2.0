@@ -183,6 +183,22 @@ describe("Spec022 audit on Fastify", () => {
       ),
     ).toContain("historic-secret");
   });
+  it("audits exports with actor, format and count (spec 156)", async () => {
+    const before = await prismaDirect.auditLog.count({ where: { action: "AUDIT_EXPORT" } });
+    expect((await http("GET", "/api/audit-logs/export?format=json")).status).toBe(200);
+    const rows = await prismaDirect.auditLog.findMany({
+      where: { action: "AUDIT_EXPORT" },
+      orderBy: { timestamp: "desc" },
+    });
+    expect(rows.length).toBe(before + 1);
+    expect(rows[0]).toMatchObject({
+      actorUsername: "audit-admin",
+      category: "SECURITY",
+      severity: "WARNING",
+    });
+    expect(rows[0].details).toMatchObject({ format: "json" });
+    expect(typeof (rows[0].details as { count?: unknown } | null)?.count).toBe("number");
+  });
   it("rejects incomplete manual schema before creating a log", async () => {
     expect((await http("POST", "/api/audit-logs", { action: "MANUAL" })).status).toBe(400);
     expect(await prismaDirect.auditLog.count({ where: { action: "MANUAL" } })).toBe(0);

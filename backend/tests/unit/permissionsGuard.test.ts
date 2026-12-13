@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { permissionUsageTracker } from "../../src/services/permissions/permissionUsageTracker";
+import { auditService } from "../../src/services/auditService";
 import {
   conditionalPermission,
   requireAnyPermission,
@@ -123,6 +124,86 @@ describe("registro de uso en el guard (spec 128, AC1)", () => {
       expect(spy).not.toHaveBeenCalled();
     } finally {
       spy.mockRestore();
+    }
+  });
+});
+
+describe("auditoría de denegaciones en el guard (spec 156, AC2)", () => {
+  const deniedRequest = (user: Record<string, unknown>) =>
+    ({
+      user: { username: "alice", role: "Usuario", ...user },
+      method: "POST",
+      url: "/api/records?token=secret",
+      routeOptions: { url: "/api/records" },
+    }) as never;
+
+  it("registra PERMISSION_DENIED con actor, permiso y ruta sin query string", async () => {
+    const spy = vi.spyOn(auditService, "log").mockResolvedValue(undefined);
+    try {
+      const hook = requirePermission("records.write");
+      await expect(
+        (hook as (req: unknown, reply: unknown) => Promise<unknown>)(
+          deniedRequest({ permissions: ["records.read"] }),
+          {},
+        ),
+      ).rejects.toThrow("Acceso denegado");
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actorUsername: "alice",
+          action: "PERMISSION_DENIED",
+          category: "SECURITY",
+          severity: "WARNING",
+          outcome: "BLOCKED",
+          details: expect.objectContaining({
+            permissions: ["records.write"],
+            reason: "missing_permission",
+            method: "POST",
+            path: "/api/records",
+          }),
+        }),
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("registra el corte por MFA como missing_mfa", async () => {
+    const spy = vi.spyOn(auditService, "log").mockResolvedValue(undefined);
+    try {
+      const hook = requirePermission("admin.restore");
+      await expect(
+        (hook as (req: unknown, reply: unknown) => Promise<unknown>)(
+          deniedRequest({ permissions: ["admin.restore"], mfaEnabled: false }),
+          {},
+        ),
+      ).rejects.toThrow("requiere MFA");
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "PERMISSION_DENIED",
+          details: expect.objectContaining({
+            reason: "missing_mfa",
+            permissions: ["admin.restore"],
+          }),
+        }),
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("no audita denegación cuando la autorización pasa", async () => {
+    const usageSpy = vi.spyOn(permissionUsageTracker, "record").mockImplementation(() => undefined);
+    const auditSpy = vi.spyOn(auditService, "log").mockResolvedValue(undefined);
+    try {
+      const hook = requirePermission("records.read");
+      await (hook as (req: unknown, reply: unknown) => Promise<unknown>)(
+        deniedRequest({ permissions: ["records.read"] }),
+        {},
+      );
+      expect(auditSpy).not.toHaveBeenCalled();
+    } finally {
+      usageSpy.mockRestore();
+      auditSpy.mockRestore();
     }
   });
 });
