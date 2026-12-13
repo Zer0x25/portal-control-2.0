@@ -106,7 +106,7 @@ export function createEmployeeFlows(deps: EmployeeFlowDependencies) {
         if (old.status !== txResult.row.status)
           await deps.audit({
             actorUsername,
-            action: `EMPLEADO_ESTADO_CAMBIADO: ${txResult.row.status}`,
+            action: "EMPLEADO_ESTADO_CAMBIADO",
             category: "OPERATIONS",
             severity: "WARNING",
             details: {

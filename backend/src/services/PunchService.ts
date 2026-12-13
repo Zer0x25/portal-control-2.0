@@ -501,7 +501,7 @@ export class PunchService {
     // 2. Post-Punch Operations (Audit/Notifications)
     auditService.log({
       actorUsername: user.username,
-      action: `Marcaje Exitoso: ${result.action}`,
+      action: "MARCAJE_EXITOSO",
       category: "CTRL_HOURS",
       severity: "INFO",
       outcome: "SUCCESS",
