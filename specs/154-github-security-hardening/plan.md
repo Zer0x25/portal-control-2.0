@@ -7,8 +7,10 @@ ADR: `docs/adr/0044-github-security-hardening.md`.
 
 1. Toggles de seguridad vía API (`gh api`): vulnerability alerts,
    automated security fixes y private vulnerability reporting. Los que la
-   API ignora en Free (validity checks, non-provider patterns, automatic
-   dependency submission) quedan documentados como paso manual de UI.
+   API ignora en Free quedaron así: automatic dependency submission se
+   activó luego por navegador (Settings → Advanced Security), mientras
+   validity checks y non-provider patterns ni siquiera se ofrecen en la
+   UI de Free.
 2. Workflows nuevos versionados en `.github/workflows/`: CodeQL
    (`build-mode: none`, queries `security-extended`), nightly que reutiliza
    `ci.yml`, dependency review y labeler con `pull_request_target` sin

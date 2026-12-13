@@ -40,9 +40,10 @@ generaban hasta 25 PRs semanales con CI completo.
    `dependency-review` con `fail-on-severity: moderate`.
 6. Las imágenes GHCR publicadas llevan artifact attestations de
    provenance y SBOM (`anchore/sbom-action` + `attest-build-provenance`),
-   verificables sin claves propias. Los toggles sin endpoint público en
-   Free (validity checks, non-provider patterns, automatic dependency
-   submission) quedan como paso manual de UI documentado.
+   verificables sin claves propias. Automatic dependency submission (sin
+   endpoint público) se activó por la UI de Settings. Validity checks y
+   non-provider patterns no se ofrecen en plan Free: la API los ignora y
+   sus filas no aparecen en la UI de Advanced Security.
 
 ## Alternativas consideradas
 
@@ -74,9 +75,9 @@ Negativas / costos aceptados:
   falsos positivos ocasionales en JS/TS.
 - El nightly diario consume minutos (ilimitados en público) y puede
   notificar fallos de drift ajenos al trabajo en curso.
-- Automatic dependency submission sigue siendo toggle manual de UI:
-  `dependency-review` necesita snapshots del dependency graph en la rama
-  base para comparar; sin ese toggle el job puede fallar hasta activarlo.
+- `dependency-review` necesita snapshots del dependency graph en la rama
+  base para comparar: se generan con cada push a `main` tras activar
+  automatic dependency submission por la UI (2026-12-13).
 
 ## Referencias
 

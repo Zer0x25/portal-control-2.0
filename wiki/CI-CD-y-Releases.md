@@ -162,7 +162,7 @@ Desde la spec 154 / [ADR-0044](https://github.com/Zer0x25/portal-control-2.0/blo
 | Ruleset de `main`                   | Settings → Rules                                        | Exige PR (0 aprobaciones) + `CI requerido` + `Wiki drift gate`; bypass exclusivo de la app del pin-bot.     |
 | Reporte privado de vulnerabilidades | `SECURITY.md`                                           | Canal privado vía Security → Advisories.                                                                    |
 
-Pendiente manual (sin endpoint en la API de Free): activar **Automatic dependency submission** en Settings → Security and quality → Advanced Security para que `dependency-review` tenga snapshots del dependency graph en la rama base.
+**Automatic dependency submission** está activado en Settings → Security and quality → Advanced Security (toggle de UI sin endpoint en la API de Free): genera snapshots del dependency graph en cada push a `main` para que `dependency-review` compare. Validity checks y non-provider patterns no se ofrecen en plan Free.
 
 ## Rollback
 

@@ -66,9 +66,10 @@ moderate` y resumen en el PR.
 - [ ] AC7: `deploy.yml` genera provenance y SBOM attestations para los
       digests multiarch publicados, con permisos mínimos
       (`id-token: write`, `attestations: write`) solo en ese job.
-- [ ] AC8: Existen `SECURITY.md`, templates de issue y `labeler.yml`;
-      toggles de UI pendientes documentados (automatic dependency
-      submission) porque no tienen endpoint público.
+- [x] AC8: Existen `SECURITY.md`, templates de issue y `labeler.yml`. El
+      toggle de UI sin endpoint público (automatic dependency submission)
+      se activó por navegador; validity checks y non-provider patterns no
+      se ofrecen en plan Free (ausentes en API y en la UI).
 - [ ] AC9: `actionlint`, `npm run spec:check` y `npm run docs:check` pasan;
       la wiki `CI-CD-y-Releases` y `Despliegue-y-Operacion` se actualizan
       en el mismo cambio.
