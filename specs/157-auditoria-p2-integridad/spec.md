@@ -23,11 +23,12 @@ Dentro:
 
 - **Hash-chain en `audit_logs`:** columnas `integrity_hash` /
   `integrity_prev_hash` / `integrity_algo` / `integrity_version` espejando
-  `time_records`. El hash lo computa un trigger `BEFORE INSERT` con función
-  plpgsql compartida (`audit_chain_hash`) para **todas** las vías de
-  inserción (manual vía `auditService`, auto-audit de la extensión y triggers
-  de dominio), serializado con `pg_advisory_xact_lock`. Backfill de filas
-  existentes en la misma migración.
+  `time_records`. El hash lo computa un constraint trigger diferido al
+  commit con función plpgsql compartida (`audit_chain_hash`) para **todas**
+  las vías de inserción (manual vía `auditService`, auto-audit de la
+  extensión y triggers de dominio), serializado con `pg_advisory_xact_lock`
+  solo en el tail del commit. Backfill de filas existentes en la misma
+  migración.
 - **Verificación:** función SQL `verify_audit_chain()` que sigue los enlaces
   `prev_hash` por segmentos (anchors tolerantes a la purga por retención),
   detecta mismatch de contenido, forks y ciclos. `auditService.verifyAuditChain()`

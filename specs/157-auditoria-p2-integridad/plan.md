@@ -9,9 +9,9 @@ Spec: `./spec.md`. Constitución: `../constitution.md`.
    `(integrity_prev_hash, timestamp)`. Migración: columnas → función
    `audit_chain_hash(...)` (sha256 hex sobre campos con separadores chr(31),
    `details::text` jsonb) → backfill DO en orden `(timestamp, id)` →
-   `SET NOT NULL` en hash/algo/version → trigger BEFORE INSERT con
-   `pg_advisory_xact_lock(hashtext('audit_logs_chain'))` y tip por
-   "hash no referenciado como prev, último por (timestamp,id)" → función
+   `SET NOT NULL` en hash/algo/version → constraint trigger diferido al
+   commit con `pg_advisory_xact_lock(hashtext('audit_logs_chain'))` solo en
+   el tail (tip excluyendo filas sin estampar) → función
    `verify_audit_chain()` que camina segmentos por enlaces detectando
    mismatch/fork/ciclo.
 2. **Superficie TS (AC2):** `auditService.verifyAuditChain()` vía

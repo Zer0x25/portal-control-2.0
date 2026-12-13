@@ -22,9 +22,13 @@ la tabla única sin particiones degrada la retención de 5 años.
    (`integrity_hash`, `integrity_prev_hash`, `integrity_algo='SHA256-CHAIN'`,
    `integrity_version=1`). Una única función plpgsql `audit_chain_hash`
    canonicaliza la fila (campos con separador chr(31), `details::text` jsonb,
-   `prev_hash` incluido) y la hashea con sha256. Un trigger `BEFORE INSERT`
-   en `audit_logs` toma `pg_advisory_xact_lock` por cadena, busca la punta
-   (hash no referenciado como prev, último por timestamp/id) y estampa
+   `prev_hash` incluido) y la hashea con sha256. Un constraint trigger
+   `DEFERRABLE INITIALLY DEFERRED` en `audit_logs` estampa al commit: toma
+   `pg_advisory_xact_lock` por cadena solo en el tail de la transacción
+   (nunca durante la ejecución que inserta — una versión previa con lock
+   retenido hasta el commit bloqueaba a todo el sistema desde txs largas de
+   seed/punch), busca la punta excluyendo filas aún sin estampar (hash no
+   referenciado como prev, último por timestamp/id) y estampa
    prev/hash/algo/version **siempre**, incluso si el insert trae valores:
    ninguna vía puede falsear la cadena. El backfill histórico sigue el orden
    `(timestamp, id)`.
@@ -78,9 +82,9 @@ Positivas:
 
 Negativas / costos aceptados:
 
-- Cada insert de auditoría serializa brevemente por el advisory lock de
-  cadena (solo dura lo que su transacción; deadlock improbable por orden de
-  locks consistente fila-de-dominio → cadena).
+- Cada commit que inserta auditoría serializa brevemente por el advisory
+  lock de cadena en su tail diferido (el lock nunca se retiene durante la
+  ejecución de la transacción; orden de locks consistente: cadena al final).
 - Los anchors de purga son puntos donde la continuidad no es demostrable
   solo con la tabla (aceptado; follow-up: digest externo periódico).
 - Prisma no modela particionado: `migrate dev` futuro puede proponer drift
