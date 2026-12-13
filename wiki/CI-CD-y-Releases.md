@@ -146,6 +146,24 @@ El ancla del reporte de deriva es el último merge (cadena first-parent de `main
 
 La red de seguridad nunca sobrescribe trabajo humano: si la rama `chore/wiki-drift-auto` ya tiene commits de autor no-bot fuera de `main` (la prosa pusheada para que CI corriera en el PR), el workflow aborta con warning y deja rama y PR intactos (spec 153).
 
+## Seguridad de GitHub y workflows
+
+Desde la spec 154 / [ADR-0044](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0044-github-security-hardening.md), el repo (público, plan Free) activa las protecciones gratuitas de ese plan:
+
+| Pieza                               | Dónde                                                   | Qué hace                                                                                                    |
+| :---------------------------------- | :------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------- |
+| CodeQL                              | `.github/workflows/codeql.yml`                          | Análisis semántico JS/TS + actions en push, PR y semanal.                                                   |
+| Nightly completo                    | `.github/workflows/nightly.yml`                         | Diario (07:00 UTC): reutiliza `ci.yml` con `full: true` para cubrir lo que el push a `main` omite.          |
+| Dependency review                   | `.github/workflows/dependency-review.yml`               | Bloquea PRs con dependencias vulnerables `moderate` o mayor.                                                |
+| Labeler por paths                   | `.github/workflows/labeler.yml` + `.github/labeler.yml` | Etiquetas `backend`, `frontend`, `stack`, `ci`, `docs`, `dependencies` sin ejecutar código del head del PR. |
+| Alertas de Dependabot + auto-fixes  | Settings del repo (API)                                 | Alertas pasivas y PRs de corrección; sin version updates de npm (ADR-0014).                                 |
+| Dependabot de acciones              | `.github/dependabot.yml`                                | Solo `github-actions`, mensual y en un PR agrupado.                                                         |
+| Secret scanning + push protection   | Settings del repo                                       | Bloquean pushes con credenciales; complementan `npm run secrets:scan`.                                      |
+| Ruleset de `main`                   | Settings → Rules                                        | Exige PR (0 aprobaciones) + `CI requerido` + `Wiki drift gate`; bypass exclusivo de la app del pin-bot.     |
+| Reporte privado de vulnerabilidades | `SECURITY.md`                                           | Canal privado vía Security → Advisories.                                                                    |
+
+**Automatic dependency submission** está activado en Settings → Security and quality → Advanced Security (toggle de UI sin endpoint en la API de Free): genera snapshots del dependency graph en cada push a `main` para que `dependency-review` compare. Validity checks y non-provider patterns no se ofrecen en plan Free.
+
 ## Rollback
 
 1. Identificar el último tag sano y sus digests.
@@ -172,6 +190,7 @@ La red de seguridad nunca sobrescribe trabajo humano: si la rama `chore/wiki-dri
 - [ADR-0035: wiki publicada desde wiki/](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0035-wiki-publicada-desde-wiki.md)
 - [ADR-0042: wiki sin deriva](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0042-wiki-sin-deriva.md)
 - [ADR-0043: CI requerido, filtro stack y guard anti-deriva](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0043-ci-requerido-stack-guard.md)
+- [ADR-0044: GitHub security hardening](https://github.com/Zer0x25/portal-control-2.0/blob/main/docs/adr/0044-github-security-hardening.md)
 - [Workflow CI](https://github.com/Zer0x25/portal-control-2.0/blob/main/.github/workflows/ci.yml)
 - [Workflow CD](https://github.com/Zer0x25/portal-control-2.0/blob/main/.github/workflows/deploy.yml)
 - [Pruebas y Calidad](Pruebas-y-Calidad.md) y [Despliegue y Operación](Despliegue-y-Operacion.md)

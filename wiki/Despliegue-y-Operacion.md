@@ -111,6 +111,14 @@ Las migraciones de Prisma son hacia adelante; un rollback de imagen con una migr
 
 ## Seguridad operativa
 
+- Cada digest publicado lleva attestations firmadas de provenance y SBOM (spec 154 / ADR-0044), generadas en el job multiarch de `deploy.yml`. Verifícalas antes de desplegar un digest nuevo:
+
+  ```bash
+  gh attestation verify \
+    oci://ghcr.io/zer0x25/portal-control-2-0-backend@sha256:<digest> \
+    --owner Zer0x25
+  ```
+
 - Sin `build:` en producción.
 - Sin puertos publicados para `db`, `pgbouncer`, `frontend` o `gateway` (el gateway se expone solo por `proxy_net`).
 - Secretos en el orquestador, nunca en el repositorio.

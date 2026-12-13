@@ -1,0 +1,21 @@
+name: Feature request
+description: Propón una mejora o capacidad nueva
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    attributes:
+      label: Problema que resuelve
+      description: Qué necesidad existe hoy y por qué el workaround no basta.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Propuesta
+      description: Comportamiento esperado, pantallas o endpoints involucrados.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Alternativas consideradas
+      description: Otras formas de resolverlo y por qué no.

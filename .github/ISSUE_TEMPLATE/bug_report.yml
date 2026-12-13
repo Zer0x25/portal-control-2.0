@@ -1,0 +1,32 @@
+name: Bug report
+description: Reporta un comportamiento incorrecto, error o regresión
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    attributes:
+      label: Descripción
+      description: Qué pasó, qué esperabas que pasara.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Reproducción
+      description: Pasos concretos para reproducir (área, datos, resultado).
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: Área
+      options:
+        - backend (Fastify/Prisma)
+        - frontend (React)
+        - stack (compose/nginx/imágenes)
+        - CI/CD
+        - documentación
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Evidencia
+      description: Logs, capturas o salida de comandos (sin secretos).

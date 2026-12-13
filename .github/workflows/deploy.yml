@@ -200,6 +200,10 @@ jobs:
       contents: read
       actions: read
       packages: write
+      # Solo para firmar attestations de provenance/SBOM (spec 154): OIDC de
+      # corta vida vía Sigstore, sin claves persistentes.
+      id-token: write
+      attestations: write
     outputs:
       manifest_artifact_id: ${{ steps.manifest.outputs.artifact-id }}
     steps:
@@ -246,6 +250,89 @@ jobs:
         env:
           TAG_INPUT: ${{ inputs.tag_name || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
         run: node scripts/release-images.cjs publish-multiarch
+      # Provenance + SBOM firmados sobre los digests multiarch ya
+      # publicados (spec 154). Se atestan los `published` del manifiesto,
+      # no las patas amd64/arm64 por separado: son los digests pineados
+      # en compose.yaml.
+      - name: Resolve published image digests
+        id: digests
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const m = JSON.parse(fs.readFileSync("release-images.json", "utf8"));
+            for (const svc of ["backend", "frontend", "gateway"]) {
+              const ref = m.images?.[svc]?.published ?? "";
+              const [name, digest] = ref.split("@");
+              if (!name || !/^sha256:[a-f0-9]{64}$/.test(digest ?? "")) throw new Error(`Invalid published reference for ${svc}`);
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, `${svc}_name=${name}\n${svc}_digest=${digest}\n`);
+            }
+          '
+      - name: Attest backend provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ steps.digests.outputs.backend_name }}
+          subject-digest: ${{ steps.digests.outputs.backend_digest }}
+          push-to-registry: true
+      - name: Attest frontend provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ steps.digests.outputs.frontend_name }}
+          subject-digest: ${{ steps.digests.outputs.frontend_digest }}
+          push-to-registry: true
+      - name: Attest gateway provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ steps.digests.outputs.gateway_name }}
+          subject-digest: ${{ steps.digests.outputs.gateway_digest }}
+          push-to-registry: true
+      - name: Generate backend SBOM
+        if: always()
+        id: sbom-backend
+        uses: anchore/sbom-action@v0.24.4
+        with:
+          image: ${{ steps.digests.outputs.backend_name }}@${{ steps.digests.outputs.backend_digest }}
+          format: spdx-json
+          output-file: sbom-backend.spdx.json
+          upload-artifact: false
+      - name: Attest backend SBOM
+        uses: actions/attest-sbom@v4
+        with:
+          subject-name: ${{ steps.digests.outputs.backend_name }}
+          subject-digest: ${{ steps.digests.outputs.backend_digest }}
+          sbom-path: sbom-backend.spdx.json
+          push-to-registry: true
+      - name: Generate frontend SBOM
+        if: always()
+        id: sbom-frontend
+        uses: anchore/sbom-action@v0.24.4
+        with:
+          image: ${{ steps.digests.outputs.frontend_name }}@${{ steps.digests.outputs.frontend_digest }}
+          format: spdx-json
+          output-file: sbom-frontend.spdx.json
+          upload-artifact: false
+      - name: Attest frontend SBOM
+        uses: actions/attest-sbom@v4
+        with:
+          subject-name: ${{ steps.digests.outputs.frontend_name }}
+          subject-digest: ${{ steps.digests.outputs.frontend_digest }}
+          sbom-path: sbom-frontend.spdx.json
+          push-to-registry: true
+      - name: Generate gateway SBOM
+        if: always()
+        id: sbom-gateway
+        uses: anchore/sbom-action@v0.24.4
+        with:
+          image: ${{ steps.digests.outputs.gateway_name }}@${{ steps.digests.outputs.gateway_digest }}
+          format: spdx-json
+          output-file: sbom-gateway.spdx.json
+          upload-artifact: false
+      - name: Attest gateway SBOM
+        uses: actions/attest-sbom@v4
+        with:
+          subject-name: ${{ steps.digests.outputs.gateway_name }}
+          subject-digest: ${{ steps.digests.outputs.gateway_digest }}
+          sbom-path: sbom-gateway.spdx.json
+          push-to-registry: true
       - name: Save published manifest for pinning
         id: manifest
         uses: actions/upload-artifact@v4

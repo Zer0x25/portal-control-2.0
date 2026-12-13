@@ -13,6 +13,15 @@ on:
   push:
     branches:
       - main
+  # Invocado por nightly.yml (spec 154): con full=true se fuerzan las tres
+  # áreas y corre la batería completa aunque no haya PR abierto.
+  workflow_call:
+    inputs:
+      full:
+        description: "Forzar backend, frontend y stack (corrida nightly)"
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -29,16 +38,16 @@ env:
 jobs:
   changes:
     name: Detect changes
-    if: ${{ github.event_name == 'pull_request' }}
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_call' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
     outputs:
-      backend: ${{ steps.filter.outputs.backend }}
-      frontend: ${{ steps.filter.outputs.frontend }}
-      stack: ${{ steps.filter.outputs.stack }}
+      backend: ${{ (github.event_name == 'workflow_call' && inputs.full && steps.force.outputs.backend) || steps.filter.outputs.backend }}
+      frontend: ${{ (github.event_name == 'workflow_call' && inputs.full && steps.force.outputs.frontend) || steps.filter.outputs.frontend }}
+      stack: ${{ (github.event_name == 'workflow_call' && inputs.full && steps.force.outputs.stack) || steps.filter.outputs.stack }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -51,7 +60,16 @@ jobs:
       # escaneos de gobernanza) y no paga 4 min de verify por lado.
       # `stack` (spec 153): compose/bake/nginx/Dockerfiles validan su
       # sintaxis en el PR con el job Stack config, sin construir imagenes.
+      - name: Force all areas (nightly)
+        if: ${{ github.event_name == 'workflow_call' && inputs.full }}
+        id: force
+        run: |
+          echo "backend=true" >> "$GITHUB_OUTPUT"
+          echo "frontend=true" >> "$GITHUB_OUTPUT"
+          echo "stack=true" >> "$GITHUB_OUTPUT"
+
       - name: Detect changed paths
+        if: ${{ github.event_name == 'pull_request' }}
         id: filter
         uses: dorny/paths-filter@v3
         with:
@@ -253,7 +271,8 @@ jobs:
     name: Stack config
     needs: [changes]
     if: >-
-      ${{ !cancelled() && github.event_name == 'pull_request' &&
+      ${{ !cancelled() &&
+        (github.event_name == 'pull_request' || github.event_name == 'workflow_call') &&
         needs.changes.outputs.stack == 'true'
       }}
     runs-on: ubuntu-latest
@@ -308,7 +327,7 @@ jobs:
     # `!cancelled()` evita que un `needs` en skipped cancele la evaluación del resto de la condición.
     if: >-
       ${{ !cancelled() && needs.gates.result == 'success' && needs.changes.outputs.backend == 'true' &&
-        github.event_name == 'pull_request'
+        (github.event_name == 'pull_request' || github.event_name == 'workflow_call')
       }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -398,7 +417,7 @@ jobs:
     # En push a main se salta por diseño (ADR-0013): el PR ya validó la batería pesada.
     if: >-
       ${{ !cancelled() && needs.gates.result == 'success' && needs.changes.outputs.frontend == 'true' &&
-        github.event_name == 'pull_request'
+        (github.event_name == 'pull_request' || github.event_name == 'workflow_call')
       }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -452,7 +471,7 @@ jobs:
   ci-required:
     name: CI requerido
     needs: [changes, gates, wiki-drift, verify-backend, verify-frontend, stack]
-    if: ${{ always() && github.event_name == 'pull_request' }}
+    if: ${{ always() && (github.event_name == 'pull_request' || github.event_name == 'workflow_call') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

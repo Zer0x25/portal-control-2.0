@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Wiki del proyecto
+    url: https://github.com/Zer0x25/portal-control-2.0/wiki
+    about: Documentación funcional, despliegue y operación
+  - name: Reportar una vulnerabilidad (privado)
+    url: https://github.com/Zer0x25/portal-control-2.0/security/advisories/new
+    about: No uses issues públicos para vulnerabilidades; ver SECURITY.md
