@@ -39,6 +39,7 @@ Las rutas `/api/admin/*` y `/api/maintenance/*` exigen `Super_Administrador`. La
 ## Integridad
 
 - Cada `TimeRecord` tiene un hash encadenado por empleado.
+- La propia tabla de auditoría tiene una cadena SHA256 única (`audit_logs`, spec 157/ADR-0047): cada fila estampa su hash al commit y el snapshot de integridad expone su verificación por segmentos en el campo `auditChain` (los anchors que deja la purga de retención se aceptan como puntos de reinicio; cerrarlos con un digest externo anclado fuera de la BD es un follow-up documentado). Alterar el contenido de una fila histórica se detecta al verificar, con el `id` de la primera fila rota.
 - `GET /api/audit-logs/integrity-status` entrega el snapshot actual.
 - `GET /api/audit-logs/verify-integrity` ejecuta la verificación global.
 - `GET /api/records/integrity/verify` verifica la cadena desde el módulo de registros.

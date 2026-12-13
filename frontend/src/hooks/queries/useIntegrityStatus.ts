@@ -22,6 +22,14 @@ export interface IntegrityStatusSnapshot {
     lastAlertAt: string | null;
     suppressedCount: number;
   };
+  auditChain?: {
+    lastRunAt: string | null;
+    ok: boolean | null;
+    checked: number;
+    anchors: number;
+    brokenAt: string | null;
+    reason: string | null;
+  };
 }
 
 export const useIntegrityStatus = () => {

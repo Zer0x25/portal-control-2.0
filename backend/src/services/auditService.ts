@@ -19,6 +19,14 @@ export function getAuditWriteFailureCount(): number {
   return auditWriteFailures;
 }
 
+export interface AuditChainVerification {
+  ok: boolean;
+  checked: number;
+  anchors: number;
+  brokenAt: string | null;
+  reason: string;
+}
+
 interface AuditLogEntry {
   actorUsername: string;
   action: string;
@@ -336,6 +344,31 @@ export const auditService = {
     return {
       count: result.count,
       cutoffDate,
+    };
+  },
+
+  /**
+   * Verifica la cadena hash de audit_logs (spec 157): la función SQL sigue
+   * los enlaces prev_hash por segmentos y recomputa cada hash.
+   */
+  async verifyAuditChain(): Promise<AuditChainVerification> {
+    const rows = await prisma.$queryRaw<
+      Array<{
+        ok: boolean;
+        checked: number | bigint;
+        anchors: number | bigint;
+        broken_at: string | null;
+        reason: string;
+      }>
+    >`SELECT ok, checked, anchors, broken_at, reason FROM verify_audit_chain()`;
+    const row = rows[0];
+    if (!row) return { ok: true, checked: 0, anchors: 0, brokenAt: null, reason: "empty" };
+    return {
+      ok: row.ok,
+      checked: Number(row.checked),
+      anchors: Number(row.anchors),
+      brokenAt: row.broken_at,
+      reason: row.reason,
     };
   },
 

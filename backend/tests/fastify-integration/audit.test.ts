@@ -199,6 +199,76 @@ describe("Spec022 audit on Fastify", () => {
     expect(rows[0].details).toMatchObject({ format: "json" });
     expect(typeof (rows[0].details as { count?: unknown } | null)?.count).toBe("number");
   });
+  it("audit_logs is monthly partitioned and new rows land in the current month (spec 157)", async () => {
+    const partitions = await prismaDirect.$queryRaw<Array<{ relname: string }>>`
+      SELECT inhrelid::regclass::text AS relname
+        FROM pg_inherits WHERE inhparent = 'audit_logs'::regclass`;
+    expect(partitions.map((p) => p.relname)).toContain("audit_logs_default");
+
+    expect((await http("POST", "/api/audit-logs", manual)).status).toBe(201);
+    const landed = await prismaDirect.$queryRaw<Array<{ landed_in: string }>>`
+      SELECT tableoid::regclass::text AS landed_in
+        FROM audit_logs WHERE action = 'MANUAL' ORDER BY timestamp DESC LIMIT 1`;
+    expect(landed[0].landed_in).toMatch(/^audit_logs_y\d{4}m\d{2}$/);
+
+    // Idempotente: llamarla dos veces no falla ni duplica.
+    await prismaDirect.$executeRaw`SELECT ensure_audit_partitions()`;
+    await prismaDirect.$executeRaw`SELECT ensure_audit_partitions()`;
+  });
+  it("trigger stores only changed fields on UPDATE (spec 157)", async () => {
+    const emp = await prismaDirect.employee.create({
+      data: {
+        id: "trig-emp-1",
+        name: "Trigger Test",
+        rut: "11.111.111-1",
+        position: "Viejo",
+        area: "Area A",
+        workdayType: "5x2",
+        pin: "1111",
+      },
+    });
+
+    await prismaDirect.employee.update({ where: { id: emp.id }, data: { position: "Nuevo" } });
+    const afterPosition = await prismaDirect.auditLog.findFirstOrThrow({
+      where: { action: "employees_UPDATED_RAW" },
+      orderBy: { timestamp: "desc" },
+    });
+    expect(afterPosition.details).toMatchObject({
+      changedFields: ["position"],
+      old: { position: "Viejo" },
+      new: { position: "Nuevo" },
+    });
+
+    await prismaDirect.employee.update({ where: { id: emp.id }, data: { pin: "2222" } });
+    const afterPin = await prismaDirect.auditLog.findFirstOrThrow({
+      where: {
+        action: "employees_UPDATED_RAW",
+        details: { path: ["changedFields"], array_contains: ["pin"] },
+      },
+    });
+    expect(afterPin.details).toMatchObject({ changedFields: ["pin"], old: {}, new: {} });
+    expect(JSON.stringify(afterPin.details)).not.toContain("2222");
+  });
+  it("hash chain covers manual inserts and detects tampering (spec 157)", async () => {
+    expect((await http("POST", "/api/audit-logs", manual)).status).toBe(201);
+    const row = await prismaDirect.auditLog.findFirstOrThrow({
+      where: { action: "MANUAL" },
+      orderBy: { timestamp: "desc" },
+    });
+    expect(row.integrityHash).toHaveLength(64);
+    expect(row.integrityAlgo).toBe("SHA256-CHAIN");
+
+    const intact = await auditService.verifyAuditChain();
+    expect(intact.ok).toBe(true);
+    expect(intact.checked).toBeGreaterThanOrEqual(1);
+
+    await prismaDirect.auditLog.update({
+      where: { id: row.id },
+      data: { details: { tampered: true } },
+    });
+    const broken = await auditService.verifyAuditChain();
+    expect(broken).toMatchObject({ ok: false, brokenAt: row.id, reason: "hash_mismatch" });
+  });
   it("rejects incomplete manual schema before creating a log", async () => {
     expect((await http("POST", "/api/audit-logs", { action: "MANUAL" })).status).toBe(400);
     expect(await prismaDirect.auditLog.count({ where: { action: "MANUAL" } })).toBe(0);

@@ -84,3 +84,4 @@ Reglas:
   | [0044](0044-github-security-hardening.md) | Propuesto | Github Security Hardening |
   | [0045](0045-auditoria-generacion-hardening.md) | Propuesto | Auditoria Generacion Hardening |
   | [0046](0046-auditoria-generacion-p1.md) | Propuesto | Auditoria Generacion P1 |
+  | [0047](0047-auditoria-p2-integridad.md) | Propuesto | Auditoria P2 Integridad |
