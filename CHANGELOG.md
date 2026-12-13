@@ -1,5 +1,31 @@
 # Changelog
 
+## [8.54.0](https://github.com/Zer0x25/portal-control-2.0/compare/v8.53.2...v8.54.0) (2026-12-13)
+
+
+### Features
+
+* **auditoria:** endurecer la generación de auditoría (spec 155/156) ([f2884ef](https://github.com/Zer0x25/portal-control-2.0/commit/f2884efc5fdf44787cb3a218052aadb39e9a6eb4))
+* **auditoria:** hash-chain SHA256 en audit_logs con verificación ([a385b2c](https://github.com/Zer0x25/portal-control-2.0/commit/a385b2c59cc1c9a71d9e4470011bc17111ba940f))
+* **auditoria:** hash-chain, particionado y triggers con diff (spec 157) ([7937514](https://github.com/Zer0x25/portal-control-2.0/commit/79375140be1c9c4f9917f88be941936c98fe3d90))
+* **auditoria:** particionado mensual de audit_logs ([08e6497](https://github.com/Zer0x25/portal-control-2.0/commit/08e649718413da890ba4485d2446609629710ce9))
+* **auditoria:** registrar denegaciones de permisos y exportaciones ([f90b08a](https://github.com/Zer0x25/portal-control-2.0/commit/f90b08a5dc899b03dbfcf528888e607951d033c4))
+* **auditoria:** socket selectivo por categoría de auditoría ([b1a1d9f](https://github.com/Zer0x25/portal-control-2.0/commit/b1a1d9f4fdde9a977f082d915be237347b80467c))
+* **auditoria:** triggers de dominio con diff acotado en UPDATE ([75a4f89](https://github.com/Zer0x25/portal-control-2.0/commit/75a4f89aa3977750a55dc69229d6872675378aac))
+
+
+### Bug Fixes
+
+* **auditoria:** await de feriados dentro de skipTrigger (thenables Prisma) ([daa1de2](https://github.com/Zer0x25/portal-control-2.0/commit/daa1de2f5b3c0d7b4550c79c6896cc9bab7a2a06))
+* **auditoria:** corregir test legacy a la allowlist de auto-auditoria ([d697d5f](https://github.com/Zer0x25/portal-control-2.0/commit/d697d5fc8a5bfdb393f342d4a0f3e211006d6182))
+* **auditoria:** estampado de cadena diferido al commit ([548ea2d](https://github.com/Zer0x25/portal-control-2.0/commit/548ea2dd09a2a351f185540084d69545cf743db9))
+* **auditoria:** fallos de escritura con logger y contador; índice por acción ([11afdd6](https://github.com/Zer0x25/portal-control-2.0/commit/11afdd68fe31b671f2fa914d99af6c99f065a309))
+* **auditoria:** fuente única por evento en usuarios, feriados y rotación ([d998d4c](https://github.com/Zer0x25/portal-control-2.0/commit/d998d4cbf7cb1f598f0ecbfc8a915e32b840f061))
+* **auditoria:** respetar fronteras de módulos al tipar categorías ([bf00c7d](https://github.com/Zer0x25/portal-control-2.0/commit/bf00c7da775b13883b80b06b96cdbe3d46f78e16))
+* **auth:** parsear el header Bearer sin regex con backtracking ([0391a3e](https://github.com/Zer0x25/portal-control-2.0/commit/0391a3ece00dbd592d2dd385393d2b7b09a3e047))
+* **deps:** forzar unzipper parchado sobre exceljs ([7ab6b37](https://github.com/Zer0x25/portal-control-2.0/commit/7ab6b37996fa5d731f30da2d4421017cfedc4527))
+* **permisos:** no auditar el upsert periódico de permission_usage ([5cc35c4](https://github.com/Zer0x25/portal-control-2.0/commit/5cc35c4f764378b2e5d16c0c03e383ef3265863c))
+
 ## [8.53.2](https://github.com/Zer0x25/portal-control-2.0/compare/v8.53.1...v8.53.2) (2026-12-13)
 
 
