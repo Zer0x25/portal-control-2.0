@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { classifyFile, evaluateChangedFiles, parseFlowsIndex, renderFlowsTable, parseTableTuples, extractSection, replaceSection, evaluateGenerated, writeGenerated, parsePorcelainZ } = require("./wiki-drift.cjs");
+const { classifyFile, evaluateChangedFiles, parseFlowsIndex, renderFlowsTable, parseTableTuples, extractSection, replaceSection, evaluateGenerated, writeGenerated, parsePorcelainZ, findWikiSyncAnchor } = require("./wiki-drift.cjs");
 
 test("classifyFile: fuentes y contrato disparan; tests y generados no", () => {
   assert.equal(classifyFile("backend/src/services/PunchService.ts").relevant, true);
@@ -70,6 +70,19 @@ test("replaceSection es idempotente y extractSection lee el contenido", () => {
 test("parsePorcelainZ: rutas con codigo XY con espacio inicial", () => {
   const text = " M wiki/Home.md\0?? scripts/wiki-drift.cjs\0A  specs/152-wiki-sin-deriva/spec.md\0";
   assert.deepEqual(parsePorcelainZ(text), ["wiki/Home.md", "scripts/wiki-drift.cjs", "specs/152-wiki-sin-deriva/spec.md"]);
+});
+
+test("findWikiSyncAnchor: trailer Wiki-not-required y salto a merge con wiki", () => {
+  const logTrailer = "mergefix\x1fMerge pull request #999\n\nWiki-not-required: fix solo de script\x1eoldwiki\x1fdocs(wiki): x\x1e";
+  const runTrailer = (args) => {
+    if (args[0] === "log") return logTrailer;
+    throw new Error("con trailer no debe consultar diff-tree");
+  };
+  assert.equal(findWikiSyncAnchor("HEAD", runTrailer), "mergefix");
+
+  const logMerge = "feat\x1ffeat(ci): x\x1ewikimerge\x1fMerge pull request #230\x1e";
+  const runMerge = (args) => (args[0] === "log" ? logMerge : args.join(" ").includes("feat") ? "scripts/wiki-drift.cjs\n" : "wiki/Home.md\n");
+  assert.equal(findWikiSyncAnchor("HEAD", runMerge), "wikimerge");
 });
 
 test("evaluateGenerated/writeGenerated sobre fixture en disco", (t) => {

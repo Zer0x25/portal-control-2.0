@@ -255,8 +255,38 @@ function changedFilesBetween(base, head) {
   }).map(normalize);
 }
 
-function lastWikiCommit(ref = "HEAD") {
-  return git(["log", "-1", "--format=%H", ref, "--", "wiki"])[0] || null;
+function runGitRaw(args) {
+  return execFileSync("git", args, { cwd: ROOT, encoding: "utf8" });
+}
+
+// Ancla de sincronizacion de la wiki en main: el commit mas reciente de la
+// cadena first-parent que toco wiki/ frente a su primer padre, o cuyo mensaje
+// lleva el trailer `Wiki-not-required:` (merge bypaseado con la wiki revisada).
+// First-parent evita contar como deriva los commits posteriores de una misma
+// rama cuyo merge si actualizo la wiki (falso positivo #231: el ancla era el
+// commit docs interno al PR y el feat posterior contaba como deriva).
+function findWikiSyncAnchor(ref = "HEAD", runGit = runGitRaw) {
+  const log = runGit(["log", "--first-parent", "-n", "300", "--format=%H%x1f%B%x1e", ref]);
+  for (const record of log.split("\x1e")) {
+    const [hashRaw, ...bodyParts] = record.trim().split("\x1f");
+    const hash = (hashRaw || "").trim();
+    if (!hash) continue;
+    if (/^Wiki-not-required:/m.test(bodyParts.join("\x1f"))) return hash;
+    // Diff contra el primer padre: sirve para merges y commits normales.
+    // (diff-tree sin -m no lista archivos en merges.) Raiz: ls-tree completo.
+    let diffOut;
+    try {
+      diffOut = runGit(["diff", "--name-only", `${hash}^1`, hash]);
+    } catch {
+      diffOut = runGit(["ls-tree", "-r", "--name-only", hash]);
+    }
+    const files = diffOut
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (files.some((f) => normalize(f).startsWith("wiki/"))) return hash;
+  }
+  return null;
 }
 
 // Parsea `git status --porcelain=v1 -z` sin trim por entrada: el codigo XY
@@ -284,7 +314,7 @@ function commitsBetween(base, head) {
 function buildReport({ base, head, files, evaluation, commits }) {
   const specs = files.filter((f) => /^specs\/[^/]+\/spec\.md$/.test(f));
   const adrs = files.filter((f) => /^docs\/adr\/\d{4}-.*\.md$/.test(f));
-  const lines = ["# Reporte de deriva de la wiki", "", `- Último commit que tocó \`wiki/\`: \`${base.slice(0, 9)}\``, `- Hasta: \`${head.slice(0, 9)}\``, `- Archivos relevantes sin actualizar la wiki: **${evaluation.drift ? "sí" : "no"}**`, `- Áreas afectadas: ${evaluation.relevantAreas.join(", ") || "—"}`, "", "## Páginas a revisar", "", ...(evaluation.pages.length ? evaluation.pages.map((p) => `- [ ] \`${p}\``) : ["- (sin páginas — sin deriva)"]), "", "## Specs nuevas o modificadas", "", ...(specs.length ? specs.map((f) => `- \`${f}\``) : ["- (ninguna)"]), "", "## ADR nuevos o modificados", "", ...(adrs.length ? adrs.map((f) => `- \`${f}\``) : ["- (ninguno)"]), "", `## Commits desde el último wiki/ (${commits.length})`, "", ...(commits.length ? commits.slice(0, 50).map((c) => `- ${c}`) : ["- (ninguno)"]), "", `## Archivos relevantes (${evaluation.triggerFiles.length})`, "", ...(evaluation.triggerFiles.length ? evaluation.triggerFiles.slice(0, 100).map((t) => `- \`${t.file}\` (${t.areas.join(", ")})`) : ["- (ninguno)"]), ""];
+  const lines = ["# Reporte de deriva de la wiki", "", `- Última sincronización de la wiki (merge que tocó \`wiki/\` o con trailer \`Wiki-not-required:\`): \`${base.slice(0, 9)}\``, `- Hasta: \`${head.slice(0, 9)}\``, `- Archivos relevantes sin actualizar la wiki: **${evaluation.drift ? "sí" : "no"}**`, `- Áreas afectadas: ${evaluation.relevantAreas.join(", ") || "—"}`, "", "## Páginas a revisar", "", ...(evaluation.pages.length ? evaluation.pages.map((p) => `- [ ] \`${p}\``) : ["- (sin páginas — sin deriva)"]), "", "## Specs nuevas o modificadas", "", ...(specs.length ? specs.map((f) => `- \`${f}\``) : ["- (ninguna)"]), "", "## ADR nuevos o modificados", "", ...(adrs.length ? adrs.map((f) => `- \`${f}\``) : ["- (ninguno)"]), "", `## Commits desde el último wiki/ (${commits.length})`, "", ...(commits.length ? commits.slice(0, 50).map((c) => `- ${c}`) : ["- (ninguno)"]), "", `## Archivos relevantes (${evaluation.triggerFiles.length})`, "", ...(evaluation.triggerFiles.length ? evaluation.triggerFiles.slice(0, 100).map((t) => `- \`${t.file}\` (${t.areas.join(", ")})`) : ["- (ninguno)"]), ""];
   return lines.join("\n");
 }
 
@@ -336,7 +366,7 @@ function main(argv = process.argv.slice(2)) {
   let commits = [];
 
   if (args.sinceLastWiki) {
-    base = lastWikiCommit("HEAD");
+    base = findWikiSyncAnchor("HEAD");
     if (!base) {
       console.error("wiki-drift: ningún commit tocó wiki/ todavía; nada contra qué comparar.");
       return 2;
@@ -401,6 +431,7 @@ module.exports = {
   evaluateGenerated,
   writeGenerated,
   parsePorcelainZ,
+  findWikiSyncAnchor,
   buildReport,
   main,
 };

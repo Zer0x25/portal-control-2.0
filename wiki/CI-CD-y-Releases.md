@@ -125,6 +125,8 @@ La publicación anterior no basta: si un cambio no toca `wiki/`, la wiki publica
 
 `scripts/wiki-drift.cjs` es la única fuente de clasificación para los tres mecanismos (sin dependencias; tests en `scripts/wiki-drift.test.cjs`). Comandos locales: `npm run wiki:drift`, `npm run wiki:generated:check`, `npm run wiki:generated:update`.
 
+El ancla del reporte de deriva es el último merge (cadena first-parent de `main`) que tocó `wiki/`, o cuyo mensaje lleva el trailer `Wiki-not-required:` — ese trailer se deja en el merge commit de un PR bypaseado (`gh pr merge --body "Wiki-not-required: <motivo>"`) para que la red de seguridad no vuelva a reportar ese cambio como deriva. Usar first-parent evita contar como deriva los commits de una misma rama cuyo merge sí actualizó la wiki.
+
 ## Rollback
 
 1. Identificar el último tag sano y sus digests.
