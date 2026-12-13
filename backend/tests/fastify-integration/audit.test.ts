@@ -199,6 +199,22 @@ describe("Spec022 audit on Fastify", () => {
     expect(rows[0].details).toMatchObject({ format: "json" });
     expect(typeof (rows[0].details as { count?: unknown } | null)?.count).toBe("number");
   });
+  it("audit_logs is monthly partitioned and new rows land in the current month (spec 157)", async () => {
+    const partitions = await prismaDirect.$queryRaw<Array<{ relname: string }>>`
+      SELECT inhrelid::regclass::text AS relname
+        FROM pg_inherits WHERE inhparent = 'audit_logs'::regclass`;
+    expect(partitions.map((p) => p.relname)).toContain("audit_logs_default");
+
+    expect((await http("POST", "/api/audit-logs", manual)).status).toBe(201);
+    const landed = await prismaDirect.$queryRaw<Array<{ landed_in: string }>>`
+      SELECT tableoid::regclass::text AS landed_in
+        FROM audit_logs WHERE action = 'MANUAL' ORDER BY timestamp DESC LIMIT 1`;
+    expect(landed[0].landed_in).toMatch(/^audit_logs_y\d{4}m\d{2}$/);
+
+    // Idempotente: llamarla dos veces no falla ni duplica.
+    await prismaDirect.$executeRaw`SELECT ensure_audit_partitions()`;
+    await prismaDirect.$executeRaw`SELECT ensure_audit_partitions()`;
+  });
   it("trigger stores only changed fields on UPDATE (spec 157)", async () => {
     const emp = await prismaDirect.employee.create({
       data: {

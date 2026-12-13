@@ -35,6 +35,8 @@ export class MaintenanceService {
   private async rotateAuditLogsInternal(): Promise<void> {
     logger.info("Iniciando rotación de logs y datos operacionales");
     try {
+      // Particiones del mes corriente y siguientes (spec 157), idempotente.
+      await prisma.$executeRaw`SELECT ensure_audit_partitions()`;
       const now = new Date();
       const policy = AUDIT_RETENTION_POLICY;
 
