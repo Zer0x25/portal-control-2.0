@@ -55,6 +55,8 @@ export interface UserFlowDependencies {
   };
   hash(password: string): string;
   id(): string;
+  /** Ejecuta mutaciones con auto-audit Prisma desactivado: el flujo ya audita manual (spec 155). */
+  withoutTriggers<T>(run: () => Promise<T>): Promise<T>;
   audit(entry: {
     actorUsername: string;
     action: string;
@@ -89,14 +91,16 @@ export function createUserFlows(deps: UserFlowDependencies) {
       };
     },
     async createUser(input: CreateUserDto, actorUsername: string) {
-      const user = await deps.repository.create({
-        id: input.id || deps.id(),
-        username: input.username.toLowerCase(),
-        passwordHash: deps.hash(input.password),
-        role: mapUserRole(input.role),
-        employeeId: input.employeeId,
-        isForcePasswordChange: true,
-      });
+      const user = await deps.withoutTriggers(() =>
+        deps.repository.create({
+          id: input.id || deps.id(),
+          username: input.username.toLowerCase(),
+          passwordHash: deps.hash(input.password),
+          role: mapUserRole(input.role),
+          employeeId: input.employeeId,
+          isForcePasswordChange: true,
+        }),
+      );
       const result = toPublicUser(user);
       await deps.audit({
         actorUsername,
@@ -136,9 +140,11 @@ export function createUserFlows(deps: UserFlowDependencies) {
         data.isForcePasswordChange = input.mustChangePassword;
       if (input.isForcePasswordChange !== undefined)
         data.isForcePasswordChange = input.isForcePasswordChange;
-      const user = actorContext
-        ? await deps.repository.update(id, data, actorContext)
-        : await deps.repository.update(id, data);
+      const user = await deps.withoutTriggers(() =>
+        actorContext
+          ? deps.repository.update(id, data, actorContext)
+          : deps.repository.update(id, data),
+      );
       const result = toPublicUser(user);
       // Keep the legacy audit's Prisma relation field name without importing Prisma.
       const updatedFields = Object.keys(data).map((field) =>
@@ -160,7 +166,7 @@ export function createUserFlows(deps: UserFlowDependencies) {
         const message = "Acceso denegado: No puede eliminar usuarios Super_Administrador";
         throw deps.forbidden ? deps.forbidden(message) : new Error(message);
       }
-      await deps.repository.delete(id, actorRole);
+      await deps.withoutTriggers(() => deps.repository.delete(id, actorRole));
       await deps.audit({
         actorUsername,
         action: "USER_DELETE",

@@ -12,6 +12,7 @@ import {
   type HolidayOptions,
 } from "../modules/holidays";
 import { logger } from "../utils/logger";
+import { requestContext } from "../utils/context";
 
 /** Payload fields `upsertHoliday` reads. */
 export interface HolidayUpsertData {
@@ -52,12 +53,26 @@ export class HolidayService {
 
   private commands() {
     return createHolidayCommands({
+      // Los comandos ya auditan manual (HOLIDAY_*); sin skipTrigger la
+      // extensión duplicaría cada escritura (spec 155).
       repository: createPrismaHolidayCommands({
-        create: (args) => prisma.holiday.create(args),
-        update: (args) => prisma.holiday.update(args),
-        upsert: (args) => prisma.holiday.upsert(args),
+        create: (args) =>
+          requestContext.run({ ...requestContext.getStore(), skipTrigger: true }, () =>
+            prisma.holiday.create(args),
+          ),
+        update: (args) =>
+          requestContext.run({ ...requestContext.getStore(), skipTrigger: true }, () =>
+            prisma.holiday.update(args),
+          ),
+        upsert: (args) =>
+          requestContext.run({ ...requestContext.getStore(), skipTrigger: true }, () =>
+            prisma.holiday.upsert(args),
+          ),
         findUnique: (args) => prisma.holiday.findUnique(args),
-        delete: (args) => prisma.holiday.delete(args),
+        delete: (args) =>
+          requestContext.run({ ...requestContext.getStore(), skipTrigger: true }, () =>
+            prisma.holiday.delete(args),
+          ),
       }),
       provider: createBoostrProvider(
         (input, init) =>

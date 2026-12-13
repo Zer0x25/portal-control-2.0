@@ -82,6 +82,11 @@ describe("db connection and pool configuration (anti-regression)", () => {
       }
     });
 
+    it("excludes bookkeeping models (legacy sessions, derived stats cache)", () => {
+      expect(auditIgnoredModels).toContain("Session");
+      expect(auditIgnoredModels).toContain("MonthlyEmployeeStats");
+    });
+
     it("does not exclude domain models that must stay audited", () => {
       expect(auditIgnoredModels).not.toContain("Holiday");
       expect(auditIgnoredModels).not.toContain("User");

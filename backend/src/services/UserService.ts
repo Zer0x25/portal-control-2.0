@@ -5,6 +5,7 @@ import { SocketService } from "./socketService";
 import { auditService } from "./auditService";
 import { UserRole, Prisma } from "../generated/prisma/client";
 import { ForbiddenError, NotFoundError } from "../utils/AppError";
+import { requestContext } from "../utils/context";
 import { ASSIGNABLE_ROLES } from "../platform/fastify/permissions/catalog";
 
 import {
@@ -297,6 +298,8 @@ export class UserService {
     },
     hash: (password) => bcrypt.hashSync(password, 10),
     id: ulid,
+    withoutTriggers: (run) =>
+      requestContext.run({ ...requestContext.getStore(), skipTrigger: true }, run),
     audit: (entry) => auditService.log(entry),
     emit: (user) => SocketService.emit("user:updated", user),
     forbidden: (message) => new ForbiddenError(message),
@@ -335,19 +338,25 @@ export class UserService {
     const username = await this.generateUniqueEmployeeUsername(data.fullName, db);
     const passwordHash = await bcrypt.hash(data.defaultPassword || DEFAULT_TEMPORARY_PASSWORD, 10);
 
-    const createdUser = await db.user.create({
-      select: publicUserSelect,
-      data: {
-        id: ulid(),
-        username,
-        passwordHash,
-        role: this.mapRoleFromFrontend(data.role || "Usuario"),
-        employeeId: data.employeeId,
-        isForcePasswordChange: true,
+    // El audit manual USER_CREATE de abajo es la única fila (spec 155).
+    const createdUser = await requestContext.run(
+      { ...requestContext.getStore(), skipTrigger: true },
+      async () => {
+        const created = await db.user.create({
+          select: publicUserSelect,
+          data: {
+            id: ulid(),
+            username,
+            passwordHash,
+            role: this.mapRoleFromFrontend(data.role || "Usuario"),
+            employeeId: data.employeeId,
+            isForcePasswordChange: true,
+          },
+        });
+        await syncRoleAssignment(db, created.id, created.role);
+        return created;
       },
-    });
-
-    await syncRoleAssignment(db, createdUser.id, createdUser.role);
+    );
 
     await auditService.log({
       actorUsername,

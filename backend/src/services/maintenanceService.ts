@@ -4,6 +4,7 @@ import { ulid } from "ulid";
 import { AuthService } from "./AuthService";
 import { ForbiddenError, ConflictError } from "../utils/AppError";
 import { logger } from "../utils/logger";
+import { requestContext } from "../utils/context";
 
 /** Snapshot returned by {@link MaintenanceService.checkSystemHealth}. */
 type SystemHealthSummary = {
@@ -18,6 +19,19 @@ export class MaintenanceService {
    * @param years Number of years to keep logs for.
    */
   async rotateAuditLogs(): Promise<void> {
+    // La propia limpieza no se auto-audita (spec 155): sus deleteMany no deben
+    // generar filas *_DELETEMANY en audit_logs.
+    return requestContext.run(
+      {
+        ...requestContext.getStore(),
+        username: requestContext.getStore()?.username ?? "SYSTEM",
+        skipTrigger: true,
+      },
+      () => this.rotateAuditLogsInternal(),
+    );
+  }
+
+  private async rotateAuditLogsInternal(): Promise<void> {
     logger.info("Iniciando rotación de logs y datos operacionales");
     try {
       const now = new Date();

@@ -103,6 +103,9 @@ export const auditIgnoredModels: readonly string[] = [
   "SeedingJob",
   "SeedingJobLog",
   "PermissionUsage",
+  // Sesiones legadas y caché estadística derivada: bookkeeping sin valor forense.
+  "Session",
+  "MonthlyEmployeeStats",
 ];
 
 function createExtendedClient(client: PrismaClient) {
